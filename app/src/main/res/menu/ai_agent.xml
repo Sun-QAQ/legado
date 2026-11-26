@@ -17,6 +17,7 @@
 
     <item
         android:id="@+id/menu_hermes_connection"
+        android:icon="@drawable/ic_outline_cloud_24"
         android:title="@string/agent_hermes_connection"
         app:showAsAction="never" />
 
