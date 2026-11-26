@@ -5,7 +5,7 @@ import com.google.gson.JsonObject
 /**
  * Agent 工具执行上下文，由 ViewModel 提供运行时能力和状态
  */
-interface AgentToolContext : AgentReadingToolContext {
+interface AgentToolContext {
     suspend fun webSearch(query: String, count: Int, freshness: String): String
 
     suspend fun searchBooks(key: String, group: String, limit: Int): String
@@ -42,9 +42,7 @@ interface AgentToolContext : AgentReadingToolContext {
     ): String
 
     suspend fun generateImage(prompt: String, size: String): String
-}
 
-interface AgentReadingToolContext {
     suspend fun listBookshelf(query: String, offset: Int, limit: Int): String
 
     suspend fun listBookChapters(bookQuery: String, offset: Int, limit: Int): String
@@ -59,11 +57,11 @@ interface AgentReadingToolContext {
 /**
  * Agent 工具：名称、描述、参数 schema 和执行函数
  */
-class AgentTool<in Context>(
+class AgentTool(
     val name: String,
     val description: String,
     val parameters: JsonObject,
-    val execute: suspend Context.(JsonObject) -> String
+    val execute: suspend AgentToolContext.(JsonObject) -> String
 ) {
 
     fun toJson(): JsonObject = JsonObject().apply {

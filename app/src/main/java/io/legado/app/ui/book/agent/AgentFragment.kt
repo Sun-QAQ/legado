@@ -852,7 +852,6 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                 showDialogFragment<AgentConversationHistoryDialog>()
             }
             R.id.menu_hermes_connection -> showHermesConnections()
-            R.id.menu_mcp_service -> showMcpServiceDialog()
             R.id.menu_manage_supplier -> startActivity<AiSourceManageActivity>()
             R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
             R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()

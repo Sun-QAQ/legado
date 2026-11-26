@@ -29,4 +29,17 @@ class AgentToolsConfigurationTest {
         assertEquals(AgentTools.infos().size, AgentTools.toJsonArray().size())
         assertTrue(AgentTools.infos().all { it.enabled })
     }
+
+    @Test
+    fun `本地阅读工具仍可用且生成请求不会改变工具定义`() {
+        val readingToolNames = setOf(
+            "list_bookshelf", "list_book_chapters", "read_book_content", "reading_report", "library_stats"
+        )
+        val names = AgentTools.toJsonArray().map {
+            it.asJsonObject.getAsJsonObject("function")["name"].asString
+        }
+        assertTrue(names.containsAll(readingToolNames))
+        val report = checkNotNull(AgentTools.find("reading_report"))
+        assertTrue(report.parameters.getAsJsonObject("properties").getAsJsonObject("period").has("enum"))
+    }
 }

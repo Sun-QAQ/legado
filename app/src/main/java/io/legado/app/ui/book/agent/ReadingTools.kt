@@ -7,21 +7,17 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.isLocal
-import io.legado.app.help.book.isNotShelf
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 
-/** Shared by the in-app agent and the MCP tool server. */
-internal class ReadingTools(
-    private val context: Context,
-    private val shelfOnly: Boolean = false
-) : AgentReadingToolContext {
+/** Bookshelf and chapter operations for the in-app agent. */
+internal class ReadingTools(private val context: Context) {
     private val provider = ReadingContextProvider()
 
-    override suspend fun listBookshelf(query: String, offset: Int, limit: Int): String = withContext(Dispatchers.IO) {
+    suspend fun listBookshelf(query: String, offset: Int, limit: Int): String = withContext(Dispatchers.IO) {
         val keyword = query.trim()
         val books = appDb.bookDao.flowByGroup(BookGroup.IdAll).first().filter {
             keyword.isEmpty() || it.name.contains(keyword, ignoreCase = true) || it.author.contains(keyword, ignoreCase = true)
@@ -31,7 +27,7 @@ internal class ReadingTools(
         }
     }
 
-    override suspend fun listBookChapters(bookQuery: String, offset: Int, limit: Int): String = withContext(Dispatchers.IO) {
+    suspend fun listBookChapters(bookQuery: String, offset: Int, limit: Int): String = withContext(Dispatchers.IO) {
         val book = requireBook(bookQuery)
         val chapters = provider.getBookChapters(book)
         bookPage("chapters", chapters, offset, limit) { index, chapter ->
@@ -39,14 +35,11 @@ internal class ReadingTools(
         }
     }
 
-    override suspend fun readingReport(period: String): String =
+    suspend fun readingReport(period: String): String =
         withContext(Dispatchers.IO) { ReadingReport.build(period) }
 
-    override suspend fun getLibraryStats(): String =
+    suspend fun getLibraryStats(): String =
         withContext(Dispatchers.IO) { LibraryStats.build() }
-
-    override suspend fun readBookContent(bookQuery: String, startIndex: Int, count: Int, maxChars: Int): String =
-        readBook(bookQuery, startIndex, count, maxChars).text
 
     suspend fun readBook(bookQuery: String, startIndex: Int, count: Int, maxChars: Int): ChapterRead =
         withContext(Dispatchers.IO) {
@@ -66,11 +59,8 @@ internal class ReadingTools(
                     ?: context.getString(R.string.agent_book_content_missing)
                 "【第${chapter.index + 1}章 ${chapter.title}】\n$text"
             }.joinToString("\n\n")
-            val budget = if (shelfOnly) {
-                maxChars.takeIf { it > 0 }?.coerceAtMost(MAX_MCP_CHARS) ?: MAX_MCP_CHARS
-            } else maxChars
-            val truncated = budget > 0 && content.length > budget
-            val finalContent = if (truncated) content.take(budget) + "\n\n（内容过长，已截断至前${budget}字）" else content
+            val truncated = maxChars > 0 && content.length > maxChars
+            val finalContent = if (truncated) content.take(maxChars) + "\n\n（内容过长，已截断至前${maxChars}字）" else content
             val result = "书名：《${book.name}》 作者：${book.author}，全书共${chapters.size}章，" +
                 "已返回第${from + 1}章到第${to + 1}章（共${selected.size}章）：\n\n$finalContent"
             ChapterRead(
@@ -93,18 +83,16 @@ internal class ReadingTools(
     private suspend fun resolveBook(query: String): Book? {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return null
-        appDb.bookDao.getBook(trimmed)?.takeIf(::canRead)?.let { return it }
+        appDb.bookDao.getBook(trimmed)?.let { return it }
         val name = trimmed.substringBefore(",").trim()
         val author = trimmed.substringAfter(",", "").trim()
         if (name.isBlank()) return null
         if (author.isNotBlank()) {
-            appDb.bookDao.getBook(name, author)?.takeIf(::canRead)?.let { return it }
+            appDb.bookDao.getBook(name, author)?.let { return it }
         }
-        val candidates = appDb.bookDao.flowSearch(name).firstOrNull().orEmpty().filter(::canRead)
+        val candidates = appDb.bookDao.flowSearch(name).firstOrNull().orEmpty()
         return candidates.firstOrNull { it.name == name } ?: candidates.firstOrNull()
     }
-
-    private fun canRead(book: Book) = !shelfOnly || !book.isNotShelf
 
     private fun <T> bookPage(
         key: String, items: List<T>, offset: Int, limit: Int, transform: (Int, T) -> Map<String, Any>
@@ -116,8 +104,4 @@ internal class ReadingTools(
     }
 
     data class ChapterRead(val text: String, val contentLength: Int, val context: ChapterContext)
-
-    companion object {
-        private const val MAX_MCP_CHARS = 50_000
-    }
 }

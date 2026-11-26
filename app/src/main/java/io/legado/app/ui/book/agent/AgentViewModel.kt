@@ -2606,7 +2606,7 @@ class AgentViewModel @JvmOverloads constructor(
         requestTurns: List<AgentChatTurn>,
         systemPrompt: String,
         disabledTools: Set<String>,
-        currentChapterTool: AgentTool<AgentToolContext>? = null
+        currentChapterTool: AgentTool? = null
     ): JsonObject {
         val root = JsonObject()
         root.addProperty("model", supplier.model)

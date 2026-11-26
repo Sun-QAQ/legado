@@ -512,10 +512,6 @@ android:icon="@mipmap/ic_launcher"
             android:name=".service.WebService"
             android:foregroundServiceType="dataSync" />
         <service
-            android:name=".service.McpService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <service
             android:name=".service.WebTileService"
             android:exported="true"
             android:foregroundServiceType="dataSync"
