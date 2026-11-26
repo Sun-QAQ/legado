@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -94,6 +95,8 @@ private fun Fragment.showMcpRelayEditor() {
         form.relayAddress.setText(config.address)
         form.relayToken.setText(config.token)
     }
+    form.relayAddress.doAfterTextChanged { form.relayAddressLayout.error = null }
+    form.relayToken.doAfterTextChanged { form.relayTokenLayout.error = null }
     val dialog = context.alert(R.string.agent_mcp_relay) {
         setCustomView(form.root)
         negativeButton(android.R.string.cancel)
@@ -102,12 +105,12 @@ private fun Fragment.showMcpRelayEditor() {
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         val url = McpRelayConfig.parseAddress(form.relayAddress.text.toString())
         if (url == null) {
-            form.relayAddress.error = getString(R.string.agent_mcp_relay_invalid_address)
+            form.relayAddressLayout.error = getString(R.string.agent_mcp_relay_invalid_address)
             return@setOnClickListener
         }
         val token = form.relayToken.text.toString().trim()
         if (!McpRelayConfig.validToken(token)) {
-            form.relayToken.error = getString(R.string.agent_mcp_relay_invalid_token)
+            form.relayTokenLayout.error = getString(R.string.agent_mcp_relay_invalid_token)
             return@setOnClickListener
         }
         runCatching {

@@ -12,6 +12,7 @@
         android:paddingEnd="24dp">
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/relay_address_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/agent_mcp_relay_address">
@@ -25,6 +26,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/relay_token_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/agent_mcp_relay_token"
