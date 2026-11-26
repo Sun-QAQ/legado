@@ -2,6 +2,7 @@ package io.legado.app.ui.book.agent
 
 import android.app.Application
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -33,12 +34,12 @@ import io.legado.app.model.analyzeRule.RuleData
 import io.legado.app.model.ReadBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.GSON
+import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefLong
-import io.legado.app.utils.putPrefString
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
@@ -79,6 +80,9 @@ class AgentViewModel @JvmOverloads constructor(
     private val conversationPreferenceKey: String = PreferKey.aiConversationId,
     private val restoreLatestConversation: Boolean = true
 ) : BaseViewModel(application), AgentToolContext {
+
+    private val agentConnectionPreferenceKey =
+        PreferKey.aiHermesConnectionId.takeIf { conversationPreferenceKey == PreferKey.aiConversationId }
 
     private val _messages = MutableStateFlow<List<AgentMessage>>(emptyList())
     val messages: StateFlow<List<AgentMessage>> = _messages
@@ -296,8 +300,18 @@ class AgentViewModel @JvmOverloads constructor(
                 }
                 candidate?.takeIf(allowRestore)
             }
+            val rememberedHermes = if (conversation == null) {
+                agentConnectionPreferenceKey?.let { key ->
+                    context.getPrefString(key)?.let { id ->
+                        withContext(Dispatchers.IO) {
+                            runCatching { HermesConnectionStore.read(context, id) }.getOrNull()
+                        }
+                    }
+                }
+            } else null
             if (selection == conversationSelection && _messages.value.isEmpty()) {
                 if (conversation == null) {
+                    _hermes.value = rememberedHermes?.newConversation()
                     rememberConversationId(null)
                 } else {
                     restoreConversation(conversation)
@@ -307,17 +321,26 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     /**
-     * 记录当前对话，保证重启后能回到同一会话；空值表示停留在新对话状态
+     * 空对话也要记录选中的连接，便于重启后继续使用同一个 Agent。
      */
     private fun rememberConversationId(id: String?) {
-        context.putPrefString(conversationPreferenceKey, id ?: "")
+        context.defaultSharedPreferences.edit {
+            putString(conversationPreferenceKey, id.orEmpty())
+            agentConnectionPreferenceKey?.let { putString(it, _hermes.value?.connectionId) }
+        }
     }
 
     internal fun isNewConversation(): Boolean =
         _currentConversationId.value == null && _messages.value.isEmpty() && canSwitchAgent()
 
     internal suspend fun switchAgent(connectionId: String?) {
-        if (connectionId == _hermes.value?.connectionId) return
+        if (connectionId == _hermes.value?.connectionId) {
+            if (connectionId == null && isNewConversation()) {
+                ++conversationSelection
+                rememberConversationId(null)
+            }
+            return
+        }
         check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
         val connection = connectionId?.let { id ->
             withContext(Dispatchers.IO) {
@@ -329,9 +352,8 @@ class AgentViewModel @JvmOverloads constructor(
         persistConversationNow()
         if (selection != conversationSelection) return
         check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
-        resetConversationState()
+        resetConversationState(connection?.newConversation())
         _draftAttachments.value = emptyList()
-        _hermes.value = connection?.newConversation()
     }
 
     private fun HermesConnection.newConversation() =
@@ -340,6 +362,7 @@ class AgentViewModel @JvmOverloads constructor(
     internal fun applyHermesConnection(previousId: String, connection: HermesConnection) {
         if (_hermes.value?.connectionId == previousId && isNewConversation()) {
             _hermes.value = connection.newConversation()
+            rememberConversationId(null)
         }
     }
 
@@ -360,9 +383,10 @@ class AgentViewModel @JvmOverloads constructor(
                 withContext(Dispatchers.IO) { HermesConnectionStore.read(context, hermes.connectionId) }
             }
             if (selection == conversationSelection) {
-                resetConversationState()
-                _hermes.value = connection?.newConversation() ?: previousHermes?.copy(
-                    sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null
+                resetConversationState(
+                    connection?.newConversation() ?: previousHermes?.copy(
+                        sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null
+                    )
                 )
             }
         }
@@ -469,8 +493,8 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun resetConversationState() {
-        _hermes.value = null
+    private fun resetConversationState(hermes: HermesConversation? = null) {
+        _hermes.value = hermes
         _hermesNotice.value = null
         _hermesStopping.value = false
         activeSteps.clear()
@@ -512,13 +536,12 @@ class AgentViewModel @JvmOverloads constructor(
 
     private fun restoreConversation(restored: RestoredAgentConversation) {
         val conversation = restored.metadata
-        resetConversationState()
+        resetConversationState(conversation.hermesStateJson?.let { GSON.fromJson(it, HermesConversation::class.java) })
         _currentConversationId.value = conversation.id
         conversationCreatedAt = conversation.createdAt
         rememberConversationId(conversation.id)
         _messages.value = restored.content.messages
         history.addAll(restored.content.turns)
-        _hermes.value = conversation.hermesStateJson?.let { GSON.fromJson(it, HermesConversation::class.java) }
         if (isHermes) {
             _draftAttachments.value = emptyList()
             if (_hermes.value?.protocol == HermesProtocol.RUNS && _hermes.value?.pending != null) resumeHermes()

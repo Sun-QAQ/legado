@@ -1,8 +1,15 @@
 package io.legado.app.ui.book.agent
 
+import android.app.Application
 import android.content.ContextWrapper
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.legado.app.constant.PreferKey
+import io.legado.app.utils.defaultSharedPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -12,6 +19,56 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class HermesConnectionStorageTest {
+    @Test
+    fun remembersTheSelectedAgentWhenRestartingWithoutMessages() = runBlocking {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = target.defaultSharedPreferences
+        val oldConversation = preferences.getString(PreferKey.aiConversationId, null)
+        val oldConnection = preferences.getString(PreferKey.aiHermesConnectionId, null)
+        val fixture = HermesConnection.create(
+            "https://hermes-selection.example/", "test-selection", HermesProtocol.RESPONSES, null,
+            name = "选择记忆测试"
+        )
+        try {
+            HermesConnectionStore.save(target, fixture, previousId = null)
+            preferences.edit {
+                putString(PreferKey.aiConversationId, "")
+                remove(PreferKey.aiHermesConnectionId)
+            }
+
+            val initial = restoreAgent(target.applicationContext as Application)
+            withContext(Dispatchers.Main) { initial.switchAgent(fixture.id) }
+            assertEquals(fixture.id, preferences.getString(PreferKey.aiHermesConnectionId, null))
+            assertNull(initial.currentConversationId.value)
+            assertEquals(emptyList<AgentMessage>(), initial.messages.value)
+
+            val restarted = restoreAgent(target.applicationContext as Application)
+            assertEquals(fixture.id, restarted.hermes.value?.connectionId)
+            assertEquals(HermesProtocol.RESPONSES, restarted.hermes.value?.protocol)
+            assertNull(restarted.currentConversationId.value)
+
+            withContext(Dispatchers.Main) { restarted.switchAgent(null) }
+            assertNull(restoreAgent(target.applicationContext as Application).hermes.value)
+
+            preferences.edit { putString(PreferKey.aiHermesConnectionId, fixture.id) }
+            HermesConnectionStore.delete(target, fixture.id)
+            assertNull(restoreAgent(target.applicationContext as Application).hermes.value)
+            assertNull(preferences.getString(PreferKey.aiHermesConnectionId, null))
+        } finally {
+            preferences.edit {
+                putString(PreferKey.aiConversationId, oldConversation)
+                putString(PreferKey.aiHermesConnectionId, oldConnection)
+            }
+            if (HermesConnectionStore.read(target, fixture.id) != null) {
+                HermesConnectionStore.delete(target, fixture.id)
+            }
+        }
+    }
+
+    private suspend fun restoreAgent(application: Application) = AgentViewModel(
+        application, restoreLatestConversation = false
+    ).also { it.startConversationHistory()?.join() }
+
     @Test
     fun existingConnectionCanBeRenamedAndKeepsItsIdentityBesideAnotherConnection() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext

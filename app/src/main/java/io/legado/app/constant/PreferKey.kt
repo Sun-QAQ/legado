@@ -43,6 +43,7 @@ object PreferKey {
     const val aiPresetId = "aiPresetId"
     // 当前 AI 对话（空串表示新对话状态）
     const val aiConversationId = "aiConversationId"
+    const val aiHermesConnectionId = "aiHermesConnectionId"
     const val aiImageSourceId = "aiImageSourceId"
     const val aiSearchSourceId = "aiSearchSourceId"
     const val aiDisabledTools = "aiDisabledTools"
