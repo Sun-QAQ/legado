@@ -9,6 +9,7 @@ import io.legado.app.ui.book.agent.AgentViewModel
 import io.legado.app.ui.book.agent.AgentAttachments
 import io.legado.app.ui.book.agent.AgentAttachmentUpload
 import io.legado.app.ui.book.agent.AiSourceHelper
+import io.legado.app.ui.book.agent.canAccessHermesConversation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withTimeout
@@ -22,7 +23,7 @@ import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
 /** Web 仅传输对话状态；供应商凭据与请求始终留在 App。生命周期随 WebService。 */
-class AiChatController(private val hermesAuthorized: Boolean = false) {
+class AiChatController(private val hermesConnectionId: String? = null) {
     private val store = ViewModelStore()
     private val mutex = Mutex()
     private var model: AgentViewModel? = null
@@ -30,6 +31,12 @@ class AiChatController(private val hermesAuthorized: Boolean = false) {
     private val availableModels = mutableMapOf<Long, List<String>>()
     private val selectedModels = mutableMapOf<Long, String>()
     private val stateTracker = AiChatStateTracker()
+    private val hermesAuthorized get() = hermesConnectionId != null
+    private val conversationPreferenceKey = when {
+        hermesConnectionId == null -> "webAiConversationId"
+        hermesConnectionId.startsWith("https://") -> "webHermesConversationId"
+        else -> "webHermesConversationId.$hermesConnectionId"
+    }
 
     private suspend fun <T : Any> withAgent(block: suspend (AgentViewModel) -> T): ReturnData =
         try {
@@ -38,12 +45,14 @@ class AiChatController(private val hermesAuthorized: Boolean = false) {
                     check(!closed) { "Web 服务已停止" }
                     val agent = model ?: AgentViewModel(
                         appCtx.applicationContext as Application,
-                        conversationPreferenceKey = if (hermesAuthorized) "webHermesConversationId" else "webAiConversationId",
+                        conversationPreferenceKey = conversationPreferenceKey,
                         restoreLatestConversation = false
                     ).also {
                         store.put("web-ai-chat", it)
                         model = it
-                        it.startConversationHistory()?.join()
+                        it.startConversationHistory { saved ->
+                            canAccessHermesConversation(saved.hermesStateJson, hermesConnectionId)
+                        }?.join()
                         refreshSelection(it)
                     }
                     ReturnData().setData(block(agent))
@@ -99,7 +108,9 @@ class AiChatController(private val hermesAuthorized: Boolean = false) {
 
     suspend fun history(): ReturnData = withAgent {
         withContext(Dispatchers.IO) {
-            appDb.aiConversationDao.observeAll().first().filter { hermesAuthorized || !it.isHermes }.map {
+            appDb.aiConversationDao.observeAll().first().filter {
+                canAccessHermesConversation(it.hermesStateJson, hermesConnectionId)
+            }.map {
                 mapOf("id" to it.id, "title" to it.title, "updatedAt" to it.updatedAt)
             }
         }
@@ -141,7 +152,7 @@ class AiChatController(private val hermesAuthorized: Boolean = false) {
                 val backend = text("backend")
                 require(backend == "local" || backend == "hermes") { "未知 Agent" }
                 check(backend != "hermes" || hermesAuthorized) { "请先授权网页访问 Hermes" }
-                agent.switchAgent(backend == "hermes")
+                agent.switchAgent(hermesConnectionId.takeIf { backend == "hermes" })
             }
             "new" -> {
                 check(agent.canChangeConversation()) { "请等待当前回复完成或停止生成" }
@@ -151,7 +162,9 @@ class AiChatController(private val hermesAuthorized: Boolean = false) {
                 check(agent.canChangeConversation()) { "请等待当前回复完成或停止生成" }
                 val id = text("id")
                 val summary = withContext(Dispatchers.IO) { appDb.aiConversationDao.summary(id) }
-                check(summary != null && (hermesAuthorized || !summary.isHermes)) { "对话不存在" }
+                check(summary != null && canAccessHermesConversation(summary.hermesStateJson, hermesConnectionId)) {
+                    "对话不存在"
+                }
                 agent.openConversation(id)?.join()
             }
             "supplier" -> {

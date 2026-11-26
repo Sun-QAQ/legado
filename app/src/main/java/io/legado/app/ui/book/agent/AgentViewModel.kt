@@ -279,7 +279,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    fun startConversationHistory(): Job? {
+    fun startConversationHistory(allowRestore: (AiConversation) -> Boolean = { true }): Job? {
         if (conversationHistoryStarted) return null
         conversationHistoryStarted = true
         conversationHistoryEnabled = true
@@ -287,13 +287,14 @@ class AgentViewModel @JvmOverloads constructor(
         return viewModelScope.launch {
             val rememberedId = context.getPrefString(conversationPreferenceKey)
             val conversation = conversationPersistence.load(getString(R.string.agent_interrupted)) {
-                if (rememberedId.isNullOrEmpty()) {
+                val candidate = if (rememberedId.isNullOrEmpty()) {
                     // 空串表示上次退出时处于新对话状态，保持空白；null 为旧版本无记录，兼容恢复最近会话
                     if (rememberedId == null && restoreLatestConversation) appDb.aiConversationDao.latest() else null
                 } else {
                     appDb.aiConversationDao.get(rememberedId)
                         ?: if (restoreLatestConversation) appDb.aiConversationDao.latest() else null
                 }
+                candidate?.takeIf(allowRestore)
             }
             if (selection == conversationSelection && _messages.value.isEmpty()) {
                 if (conversation == null) {
@@ -315,12 +316,14 @@ class AgentViewModel @JvmOverloads constructor(
     internal fun isNewConversation(): Boolean =
         _currentConversationId.value == null && _messages.value.isEmpty() && canSwitchAgent()
 
-    internal suspend fun switchAgent(cloud: Boolean) {
-        if (cloud == isHermes) return
+    internal suspend fun switchAgent(connectionId: String?) {
+        if (connectionId == _hermes.value?.connectionId) return
         check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
-        val connection = if (cloud) withContext(Dispatchers.IO) {
-            checkNotNull(HermesConnectionStore.read(context)) { getString(R.string.agent_hermes_configure_first) }
-        } else null
+        val connection = connectionId?.let { id ->
+            withContext(Dispatchers.IO) {
+                checkNotNull(HermesConnectionStore.read(context, id)) { getString(R.string.agent_hermes_connection_changed) }
+            }
+        }
         check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
         val selection = ++conversationSelection
         persistConversationNow()
@@ -334,8 +337,10 @@ class AgentViewModel @JvmOverloads constructor(
     private fun HermesConnection.newConversation() =
         HermesConversation(id, protocol, UUID.randomUUID().toString())
 
-    internal fun applyHermesConnection(connection: HermesConnection) {
-        if (isHermes && isNewConversation()) _hermes.value = connection.newConversation()
+    internal fun applyHermesConnection(previousId: String, connection: HermesConnection) {
+        if (_hermes.value?.connectionId == previousId && isNewConversation()) {
+            _hermes.value = connection.newConversation()
+        }
     }
 
     private fun canSwitchAgent() =
@@ -351,8 +356,8 @@ class AgentViewModel @JvmOverloads constructor(
             val previousHermes = _hermes.value
             stopActiveRequest()
             persistConversationNow()
-            val connection = previousHermes?.let {
-                withContext(Dispatchers.IO) { HermesConnectionStore.read(context) }
+            val connection = previousHermes?.let { hermes ->
+                withContext(Dispatchers.IO) { HermesConnectionStore.read(context, hermes.connectionId) }
             }
             if (selection == conversationSelection) {
                 resetConversationState()
@@ -653,9 +658,8 @@ class AgentViewModel @JvmOverloads constructor(
                     if (hasSnapshot && appDb.aiConversationDao.hermesState(id) != GSON.toJson(conversation)) {
                         throw IOException(getString(R.string.agent_hermes_reopen))
                     }
-                    HermesConnectionStore.read(context)
-                }?.takeIf { it.id == conversation.connectionId }
-                    ?: throw IOException(getString(R.string.agent_hermes_connection_changed))
+                    HermesConnectionStore.read(context, conversation.connectionId)
+                } ?: throw IOException(getString(R.string.agent_hermes_connection_changed))
                 val client = HermesClient(connection)
                 hermesClient = client
                 val userText: String

@@ -15,13 +15,13 @@ private const val TEXT_CHUNK_BYTES = 256 * 1024
 @Dao
 interface AiConversationDao {
 
-    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes from aiConversations order by updatedAt desc")
+    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations order by updatedAt desc")
     fun observeAll(): Flow<List<AiConversationSummary>>
 
     @Query("select id from aiConversations order by updatedAt desc limit 1")
     fun latestId(): String?
 
-    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes from aiConversations where id = :id")
+    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations where id = :id")
     fun summary(id: String): AiConversationSummary?
 
     @Query("select title from aiConversations where id = :id")
@@ -45,7 +45,7 @@ interface AiConversationDao {
             readText { offset -> turnsChunk(id, offset, TEXT_CHUNK_BYTES) },
             info.supplierId, info.personaId, info.personaName,
             readText { offset -> personaPromptChunk(id, offset, TEXT_CHUNK_BYTES) },
-            info.createdAt, info.updatedAt, hermesState(id))
+            info.createdAt, info.updatedAt, info.hermesStateJson)
     }
 
     // 使用 BLOB 按 UTF-8 字节分块，拼接后统一解码，保留跨分块的汉字、emoji 和 NUL。

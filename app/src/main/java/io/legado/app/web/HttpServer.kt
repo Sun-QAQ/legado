@@ -28,11 +28,21 @@ import java.io.File
 class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.serve() }) : NanoHTTPD("::", port) {
     private val assetsWeb = AssetsWeb("web")
     private val aiChat = AiChatController()
-    private val authorizedAiChat = AiChatController(hermesAuthorized = true)
+    private val hermesChats = mutableMapOf<String, AiChatController>()
+    private var chatClosed = false
 
+    @Synchronized
     fun closeChat() {
+        chatClosed = true
         aiChat.close()
-        authorizedAiChat.close()
+        hermesChats.values.forEach(AiChatController::close)
+        hermesChats.clear()
+    }
+
+    @Synchronized
+    private fun chatFor(connectionId: String?): AiChatController {
+        if (connectionId == null || chatClosed) return aiChat
+        return hermesChats.getOrPut(connectionId) { AiChatController(connectionId) }
     }
 
     override fun serve(session: IHTTPSession): Response {
@@ -43,7 +53,7 @@ class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.ser
         var uri = session.uri
         val chat by lazy {
             val key = session.headers["authorization"]?.takeIf { it.startsWith("Bearer ") }?.substring(7)
-            if (HermesConnectionStore.authorizesWeb(appCtx, key)) authorizedAiChat else aiChat
+            chatFor(HermesConnectionStore.webConnectionId(appCtx, key))
         }
 
         val startAt = System.currentTimeMillis()

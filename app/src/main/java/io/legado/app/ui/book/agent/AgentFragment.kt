@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
+import android.text.InputFilter
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -201,7 +202,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             override fun handleOnBackPressed() = closeInputPanels()
         }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         binding.tvSupplierModel.setOnClickListener {
-            if (viewModel.isHermes) showHermesConnection()
+            if (viewModel.isHermes) showHermesConnections()
             else if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
         }
         agentSwitchView.setOnClickListener { showAgentPicker(it) }
@@ -252,9 +253,14 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) { runCatching { HermesConnectionStore.readAll(requireContext().applicationContext) } }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                combine(viewModel.waiting, viewModel.hermes, viewModel.hermesNotice, viewModel.hermesStopping) {
-                    waiting, hermes, notice, stopping ->
+                combine(
+                    viewModel.waiting, viewModel.hermes, viewModel.hermesNotice, viewModel.hermesStopping,
+                    HermesConnectionStore.names
+                ) { waiting, hermes, notice, stopping, connectionNames ->
                     val action = when {
                         waiting && hermes?.protocol == HermesProtocol.RESPONSES -> R.string.agent_hermes_stop_receiving
                         waiting -> R.string.agent_interrupt
@@ -268,7 +274,9 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                     }
                     binding.btnSend.setImageResource(icon)
                     binding.btnSend.contentDescription = getString(action)
-                    agentSwitchView.setText(if (hermes != null) R.string.agent_cloud_hermes else R.string.agent_local)
+                    agentSwitchView.text = if (hermes == null) getString(R.string.agent_local) else {
+                        connectionNames[hermes.connectionId] ?: getString(R.string.agent_cloud_hermes)
+                    }
                     agentSwitchView.contentDescription = getString(
                         R.string.agent_switch_backend, agentSwitchView.text
                     )
@@ -539,112 +547,229 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
     }
 
     private fun showAgentPicker(anchor: View) {
-        val popup = PopupMenu(requireContext(), anchor)
-        popup.menu.add(0, 1, 0, R.string.agent_local)
-        popup.menu.add(0, 2, 1, R.string.agent_cloud_hermes)
-        popup.menu.setGroupCheckable(0, true, true)
-        popup.menu.findItem(if (viewModel.isHermes) 2 else 1).isChecked = true
-        popup.setOnMenuItemClickListener { item ->
-            val cloud = item.itemId == 2
-            viewLifecycleOwner.lifecycleScope.launch {
-                try {
-                    if (cloud && withContext(Dispatchers.IO) { HermesConnectionStore.read(requireContext()) } == null) {
-                        showHermesConnection(switchOnSave = true)
-                    } else {
-                        val changed = cloud != viewModel.isHermes
-                        viewModel.switchAgent(cloud)
-                        if (changed && cloud == viewModel.isHermes) binding.etInput.setText("")
-                        autoScroll?.followLatest()
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    toastOnUi(e.localizedMessage.orEmpty())
-                }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val connections = loadHermesConnections() ?: return@launch
+            if (!anchor.isEnabled || !anchor.isAttachedToWindow) return@launch
+            val selectedId = viewModel.hermes.value?.connectionId
+            val popup = PopupMenu(requireContext(), anchor)
+            popup.menu.add(0, 1, 0, R.string.agent_local)
+            if (connections.isEmpty()) {
+                popup.menu.add(0, 2, 1, R.string.agent_cloud_hermes)
             }
-            true
+            connections.forEachIndexed { index, connection ->
+                popup.menu.add(0, index + 2, index + 1, connection.name)
+            }
+            popup.menu.setGroupCheckable(0, true, true)
+            val selectedItem = if (selectedId == null) 1 else {
+                connections.indexOfFirst { it.id == selectedId }.takeIf { it >= 0 }?.plus(2)
+            }
+            selectedItem?.let { popup.menu.findItem(it).isChecked = true }
+            popup.setOnMenuItemClickListener { item ->
+                if (item.itemId == 1) {
+                    selectAgent(null)
+                } else if (connections.isEmpty()) {
+                    showHermesConnectionEditor(null, selectOnSave = true)
+                } else {
+                    selectAgent(connections[item.itemId - 2].id)
+                }
+                true
+            }
+            popup.show()
         }
-        popup.show()
     }
 
-    private fun showHermesConnection(switchOnSave: Boolean = false) {
-        val owner = viewLifecycleOwner
+    private fun selectAgent(connectionId: String?) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                switchAgent(connectionId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toastOnUi(e.localizedMessage.orEmpty())
+            }
+        }
+    }
+
+    private suspend fun switchAgent(connectionId: String?) {
+        val previous = viewModel.hermes.value?.connectionId
+        viewModel.switchAgent(connectionId)
+        if (previous != connectionId && viewModel.hermes.value?.connectionId == connectionId) {
+            binding.etInput.setText("")
+            autoScroll?.followLatest()
+        }
+    }
+
+    private suspend fun loadHermesConnections(): List<HermesConnection>? {
         val appContext = requireContext().applicationContext
-        owner.lifecycleScope.launch {
-            val existing = withContext(Dispatchers.IO) { runCatching { HermesConnectionStore.read(appContext) }.getOrNull() }
-            val form = DialogHermesConnectionBinding.inflate(layoutInflater)
-            form.hermesAddress.setText(existing?.url?.toString())
-            form.hermesKey.setText(existing?.token)
-            form.hermesProtocol.check(if (existing?.protocol == HermesProtocol.RESPONSES) R.id.hermes_responses else R.id.hermes_runs)
-            form.hermesWebAccess.isChecked = existing?.webKey != null
-            form.hermesCopyWebKey.isVisible = existing?.webKey != null
-            form.hermesWebAccess.setOnCheckedChangeListener { _, checked ->
-                form.hermesCopyWebKey.isVisible = checked && existing?.webKey != null
-            }
-            form.hermesCopyWebKey.setOnClickListener {
-                val key = existing?.webKey ?: return@setOnClickListener
-                val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("Hermes", key)
-                if (android.os.Build.VERSION.SDK_INT >= 24) {
-                    clip.description.extras = android.os.PersistableBundle().apply {
-                        putBoolean("android.content.extra.IS_SENSITIVE", true)
-                    }
-                }
-                clipboard.setPrimaryClip(clip)
-                toastOnUi(R.string.agent_hermes_web_key_copied)
-            }
+        return try {
+            withContext(Dispatchers.IO) { HermesConnectionStore.readAll(appContext) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toastOnUi(getString(R.string.agent_hermes_connections_load_failed))
+            null
+        }
+    }
+
+    private fun showHermesConnections() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val connections = loadHermesConnections() ?: return@launch
             val dialog = AlertDialog.Builder(requireContext())
                 .setTitle(R.string.agent_hermes_connection)
-                .setView(form.root)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.agent_hermes_test_save, null)
-                .create()
-            var saveJob: kotlinx.coroutines.Job? = null
-            dialog.setOnDismissListener { saveJob?.cancel() }
-            dialog.show()
-            dialog.window?.apply {
-                val padding = Rect()
-                decorView.background?.getPadding(padding)
-                setBackgroundDrawable(
-                    InsetDrawable(context.filletBackground, padding.left, padding.top, padding.right, padding.bottom)
-                )
-            }
-            val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            button.setOnClickListener {
-                val protocol = if (form.hermesProtocol.checkedRadioButtonId == R.id.hermes_responses) {
-                    HermesProtocol.RESPONSES
-                } else {
-                    HermesProtocol.RUNS
+                .setNegativeButton(R.string.close, null)
+                .setPositiveButton(R.string.agent_hermes_add_connection) { _, _ ->
+                    showHermesConnectionEditor(null, backToList = true)
                 }
-                val address = form.hermesAddress.text.toString()
-                val key = form.hermesKey.text.toString().trim()
-                val allowWeb = form.hermesWebAccess.isChecked
-                button.isEnabled = false
-                form.hermesConnectionStatus.isVisible = true
-                form.hermesConnectionStatus.setText(R.string.agent_hermes_testing)
-                saveJob = owner.lifecycleScope.launch {
-                    try {
-                        val connection = HermesConnection.create(address, key, protocol, existing, allowWeb)
+            if (connections.isEmpty()) {
+                dialog.setMessage(R.string.agent_hermes_no_connections)
+            } else {
+                val adapter = object : ArrayAdapter<HermesConnection>(
+                    requireContext(), android.R.layout.simple_list_item_2, android.R.id.text1, connections
+                ) {
+                    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                        val row = super.getView(position, convertView, parent)
+                        val connection = connections[position]
+                        row.findViewById<TextView>(android.R.id.text1).text = connection.name
+                        row.findViewById<TextView>(android.R.id.text2).text =
+                            getString(R.string.agent_hermes_connection_detail, connection.protocol.label, connection.url)
+                        return row
+                    }
+                }
+                dialog.setAdapter(adapter) { _, position ->
+                    showHermesConnectionEditor(connections[position], backToList = true)
+                }
+            }
+            dialog.create().showRoundedHermesDialog()
+        }
+    }
+
+    private fun showHermesConnectionEditor(
+        existing: HermesConnection?,
+        selectOnSave: Boolean = false,
+        backToList: Boolean = false
+    ) {
+        val owner = viewLifecycleOwner
+        val appContext = requireContext().applicationContext
+        val form = DialogHermesConnectionBinding.inflate(layoutInflater)
+        form.hermesName.filters = arrayOf(InputFilter.LengthFilter(HermesConnection.MAX_NAME_LENGTH))
+        form.hermesName.setText(existing?.name)
+        form.hermesAddress.setText(existing?.url?.toString())
+        form.hermesKey.setText(existing?.token)
+        form.hermesProtocol.check(if (existing?.protocol == HermesProtocol.RESPONSES) R.id.hermes_responses else R.id.hermes_runs)
+        form.hermesWebAccess.isChecked = existing?.webKey != null
+        form.hermesCopyWebKey.isVisible = existing?.webKey != null
+        form.hermesWebAccess.setOnCheckedChangeListener { _, checked ->
+            form.hermesCopyWebKey.isVisible = checked && existing?.webKey != null
+        }
+        form.hermesCopyWebKey.setOnClickListener {
+            val key = existing?.webKey ?: return@setOnClickListener
+            val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = ClipData.newPlainText("Hermes", key)
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                clip.description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+            clipboard.setPrimaryClip(clip)
+            toastOnUi(R.string.agent_hermes_web_key_copied)
+        }
+        val dialog = AlertDialog.Builder(requireContext())
+            .setTitle(if (existing == null) R.string.agent_hermes_add_connection else R.string.agent_hermes_edit_connection)
+            .setView(form.root)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(if (existing == null) R.string.agent_hermes_test_save else R.string.action_save, null)
+            .apply { if (existing != null) setNeutralButton(R.string.delete, null) }
+            .create()
+        var saveJob: kotlinx.coroutines.Job? = null
+        dialog.setOnDismissListener {
+            saveJob?.cancel()
+            if (backToList && isAdded && view != null) showHermesConnections()
+        }
+        dialog.showRoundedHermesDialog()
+        val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val deleteButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        if (existing != null) {
+            deleteButton.setOnClickListener {
+                alert(R.string.delete) {
+                    setMessage(getString(R.string.agent_hermes_delete_confirm, existing.name))
+                    noButton()
+                    yesButton {
+                        button.isEnabled = false
+                        deleteButton.isEnabled = false
+                        saveJob = owner.lifecycleScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { HermesConnectionStore.delete(appContext, existing.id) }
+                                dialog.dismiss()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                toastOnUi(e.localizedMessage.orEmpty())
+                                button.isEnabled = true
+                                deleteButton.isEnabled = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        button.setOnClickListener {
+            val protocol = if (form.hermesProtocol.checkedRadioButtonId == R.id.hermes_responses) {
+                HermesProtocol.RESPONSES
+            } else {
+                HermesProtocol.RUNS
+            }
+            val address = form.hermesAddress.text.toString()
+            val key = form.hermesKey.text.toString().trim()
+            val name = form.hermesName.text.toString().trim()
+            if (name.isEmpty()) {
+                form.hermesName.error = getString(R.string.agent_hermes_name_required)
+                form.hermesName.requestFocus()
+                return@setOnClickListener
+            }
+            val allowWeb = form.hermesWebAccess.isChecked
+            button.isEnabled = false
+            deleteButton?.isEnabled = false
+            form.hermesConnectionStatus.isVisible = false
+            saveJob = owner.lifecycleScope.launch {
+                try {
+                    val connection = HermesConnection.create(address, key, protocol, existing, allowWeb, name)
+                    if (existing == null || connection.credentialId != existing.credentialId || protocol != existing.protocol) {
+                        form.hermesConnectionStatus.isVisible = true
+                        form.hermesConnectionStatus.setText(R.string.agent_hermes_testing)
                         check(HermesClient(connection).supports(protocol)) {
                             getString(R.string.agent_hermes_unsupported, protocol.label)
                         }
-                        withContext(Dispatchers.IO) { HermesConnectionStore.save(appContext, connection) }
-                        if (switchOnSave) {
-                            viewModel.switchAgent(cloud = true)
-                            binding.etInput.setText("")
-                        } else {
-                            viewModel.applyHermesConnection(connection)
-                        }
-                        toastOnUi(R.string.agent_hermes_saved)
-                        dialog.dismiss()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        form.hermesConnectionStatus.text = e.localizedMessage
-                        button.isEnabled = true
                     }
+                    withContext(Dispatchers.IO) {
+                        HermesConnectionStore.save(appContext, connection, previousId = existing?.id)
+                    }
+                    if (selectOnSave) {
+                        selectAgent(connection.id)
+                    } else if (existing != null) {
+                        viewModel.applyHermesConnection(existing.id, connection)
+                    }
+                    toastOnUi(R.string.agent_hermes_saved)
+                    dialog.dismiss()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    form.hermesConnectionStatus.isVisible = true
+                    form.hermesConnectionStatus.text = e.localizedMessage
+                    button.isEnabled = true
+                    deleteButton?.isEnabled = true
                 }
             }
+        }
+    }
+
+    private fun AlertDialog.showRoundedHermesDialog() {
+        show()
+        window?.apply {
+            val padding = Rect()
+            decorView.background?.getPadding(padding)
+            setBackgroundDrawable(
+                InsetDrawable(context.filletBackground, padding.left, padding.top, padding.right, padding.bottom)
+            )
         }
     }
 
@@ -732,7 +857,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                 autoScroll?.followLatest()
                 showDialogFragment<AgentConversationHistoryDialog>()
             }
-            R.id.menu_hermes_connection -> showHermesConnection()
+            R.id.menu_hermes_connection -> showHermesConnections()
             R.id.menu_manage_supplier -> startActivity<AiSourceManageActivity>()
             R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
             R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()

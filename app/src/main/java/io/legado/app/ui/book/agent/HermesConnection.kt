@@ -3,8 +3,11 @@ package io.legado.app.ui.book.agent
 import android.content.Context
 import android.util.AtomicFile
 import androidx.annotation.Keep
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
@@ -22,18 +25,24 @@ internal class HermesConnection(
     val token: String,
     val protocol: HermesProtocol,
     val credentialId: String,
-    val webKey: String? = null
+    val webKey: String?,
+    val id: String,
+    val name: String
 ) {
-    val id: String get() = url.toString()
-
     companion object {
+        const val DEFAULT_NAME = "Cloud Hermes"
+        const val MAX_NAME_LENGTH = 60
+
         fun create(
             address: String,
             token: String,
             protocol: HermesProtocol,
             existing: HermesConnection?,
-            allowWeb: Boolean = false
+            allowWeb: Boolean = false,
+            name: String = existing?.name ?: DEFAULT_NAME
         ): HermesConnection {
+            val alias = name.trim()
+            require(alias.isNotBlank() && alias.length <= MAX_NAME_LENGTH)
             val parsed = address.trim().toHttpUrlOrNull()
             require(parsed != null && parsed.isHttps && parsed.username.isEmpty() &&
                 parsed.password.isEmpty() && parsed.query == null && parsed.fragment == null
@@ -41,44 +50,59 @@ internal class HermesConnection(
             require(token.isNotBlank() && token.all { it.code in 33..126 }) { "请输入有效的 Hermes API Key" }
             val path = parsed.encodedPath.trimEnd('/').removeSuffix("/v1")
             val url = parsed.newBuilder().encodedPath("$path/").build()
-            val credentialId = existing?.takeIf { it.url == url && it.token == token }?.credentialId
+            val sameEndpoint = existing?.takeIf { it.url == url }
+            val credentialId = sameEndpoint?.takeIf { it.token == token }?.credentialId
                 ?: UUID.randomUUID().toString()
             val webKey = if (allowWeb) {
                 existing?.takeIf { it.credentialId == credentialId }?.webKey ?: UUID.randomUUID().toString()
             } else null
-            return HermesConnection(url, token, protocol, credentialId, webKey)
+            return HermesConnection(
+                url, token, protocol, credentialId, webKey, sameEndpoint?.id ?: UUID.randomUUID().toString(), alias
+            )
         }
     }
 }
 
 /** Private to the installation and excluded from the App's exported preferences. */
 internal object HermesConnectionStore {
+    private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
+    val names = _names.asStateFlow()
+
     @Synchronized
-    fun read(context: Context): HermesConnection? {
-        val data = try {
-            JsonParser.parseString(file(context).readFully().toString(Charsets.UTF_8)).asJsonObject
+    fun readAll(context: Context): List<HermesConnection> {
+        val connections = try {
+            decodeHermesConnections(file(context).readFully().toString(Charsets.UTF_8))
         } catch (_: FileNotFoundException) {
-            return null
+            emptyList()
         }
-        return HermesConnection(
-            checkNotNull(data.string("url")?.toHttpUrlOrNull()),
-            checkNotNull(data.string("token")),
-            HermesProtocol.valueOf(checkNotNull(data.string("protocol"))),
-            checkNotNull(data.string("credentialId")),
-            data.string("webKey")
-        )
+        _names.value = connections.associate { it.id to it.name }
+        return connections
+    }
+
+    fun read(context: Context, id: String): HermesConnection? =
+        readAll(context).firstOrNull { it.id == id }
+
+    @Synchronized
+    fun save(context: Context, connection: HermesConnection, previousId: String?) {
+        val connections = readAll(context).toMutableList()
+        if (previousId == null) {
+            connections.add(connection)
+        } else {
+            val index = connections.indexOfFirst { it.id == previousId }
+            check(index >= 0) { "这条 Hermes 连接已删除" }
+            connections[index] = connection
+        }
+        write(context, connections)
     }
 
     @Synchronized
-    fun save(context: Context, connection: HermesConnection) {
+    fun delete(context: Context, id: String) {
+        write(context, readAll(context).filterNot { it.id == id })
+    }
+
+    private fun write(context: Context, connections: List<HermesConnection>) {
         val file = file(context)
-        val data = JsonObject().apply {
-            addProperty("url", connection.url.toString())
-            addProperty("token", connection.token)
-            addProperty("protocol", connection.protocol.name)
-            addProperty("credentialId", connection.credentialId)
-            connection.webKey?.let { addProperty("webKey", it) }
-        }.toString().toByteArray(Charsets.UTF_8)
+        val data = encodeHermesConnections(connections).toByteArray(Charsets.UTF_8)
         val output = file.startWrite()
         try {
             output.write(data)
@@ -87,16 +111,60 @@ internal object HermesConnectionStore {
             file.failWrite(output)
             throw e
         }
+        _names.value = connections.associate { it.id to it.name }
     }
 
-    fun authorizesWeb(context: Context, key: String?): Boolean {
-        if (key == null || key.length != 36) return false
-        val expected = runCatching { read(context)?.webKey }.getOrNull() ?: return false
-        return MessageDigest.isEqual(expected.toByteArray(), key.toByteArray())
+    fun webConnectionId(context: Context, key: String?): String? {
+        if (key == null || key.length != 36) return null
+        return runCatching { authorizedHermesConnectionId(readAll(context), key) }.getOrNull()
     }
 
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "hermes-connection.json"))
 }
+
+internal fun decodeHermesConnections(json: String): List<HermesConnection> {
+    val root = JsonParser.parseString(json)
+    val legacy = root.isJsonObject
+    val entries = if (legacy) listOf(root) else root.asJsonArray.toList()
+    return entries.map { entry ->
+        val data = entry.asJsonObject
+        val url = checkNotNull(data.string("url")?.toHttpUrlOrNull())
+        HermesConnection(
+            url,
+            checkNotNull(data.string("token")),
+            HermesProtocol.valueOf(checkNotNull(data.string("protocol"))),
+            checkNotNull(data.string("credentialId")),
+            data.string("webKey"),
+            if (legacy) url.toString() else checkNotNull(data.string("id")),
+            if (legacy) HermesConnection.DEFAULT_NAME else checkNotNull(data.string("name"))
+        )
+    }
+}
+
+internal fun encodeHermesConnections(connections: List<HermesConnection>): String = JsonArray().apply {
+    connections.forEach { connection ->
+        add(JsonObject().apply {
+            addProperty("id", connection.id)
+            addProperty("name", connection.name)
+            addProperty("url", connection.url.toString())
+            addProperty("token", connection.token)
+            addProperty("protocol", connection.protocol.name)
+            addProperty("credentialId", connection.credentialId)
+            connection.webKey?.let { addProperty("webKey", it) }
+        })
+    }
+}.toString()
+
+internal fun authorizedHermesConnectionId(connections: List<HermesConnection>, key: String): String? {
+    val supplied = key.toByteArray(Charsets.UTF_8)
+    return connections.firstOrNull { connection ->
+        connection.webKey?.let { MessageDigest.isEqual(it.toByteArray(Charsets.UTF_8), supplied) } == true
+    }?.id
+}
+
+internal fun canAccessHermesConversation(state: String?, connectionId: String?): Boolean =
+    state == null || (connectionId != null &&
+        runCatching { JsonParser.parseString(state).asJsonObject.string("connectionId") }.getOrNull() == connectionId)
 
 @Keep
 internal data class HermesConversation(

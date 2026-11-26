@@ -125,7 +125,7 @@ class HermesClientTest {
     @Test
     fun `web access is opt in and a new server receives new credentials`() {
         assertNull(connection.webKey)
-        val authorized = HermesConnection.create(connection.id, connection.token, HermesProtocol.RUNS, connection, true)
+        val authorized = HermesConnection.create(connection.url.toString(), connection.token, HermesProtocol.RUNS, connection, true)
         val changed = HermesConnection.create("https://other.example", connection.token, HermesProtocol.RUNS, authorized, true)
         assertEquals(connection.credentialId, authorized.credentialId)
         assertNotEquals(authorized.credentialId, changed.credentialId)
