@@ -44,7 +44,9 @@ Android 对话中，用户消息、AI 回复、附件和结果卡片均可长按
 
 ### 连接云端 Hermes
 
-在 AI 页的「⋮ → MCP 工具服务」中启动服务，然后点击「复制 Hermes 配置」。将 `legado` 条目合并到当前 Hermes profile 的 `mcp_servers`。地址使用 Hermes 能访问的私网地址或 HTTPS 代理地址。启动服务后可用 `hermes mcp test legado` 检查工具是否可发现。
+手机在移动网络或没有公网地址时，在 Hermes 主机上部署 [Legado MCP 云端中继](../../../../../../../../../../modules/mcp-relay/README.md)。在 AI 页打开「⋮ → MCP 工具服务 → 云端中继」，填入中继 WSS 地址和手机连接令牌，保存并连接。Hermes 在云端连接中继的 MCP 入口。
+
+两端已有可达的私网时，也可以在同一面板使用「启动服务 → 复制 Hermes 配置」。将 `legado` 条目合并到当前 Hermes profile 的 `mcp_servers`，使用 Hermes 能访问的私网地址或 HTTPS 代理地址。启动服务后可用 `hermes mcp test legado` 检查工具是否可发现。
 
 MCP 使用独立的 `1124/mcp` 端口和访问令牌。它开放书架、目录、正文、阅读报告和书库统计，AI 菜单的工具开关同时作用于两种入口。正文按目录索引读取，索引从 0 开始，MCP 每次最多返回 50,000 字。
 

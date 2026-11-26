@@ -2,11 +2,22 @@
 <resources>
     <string name="agent_mcp_service">MCP 工具服务</string>
     <string name="agent_mcp_read_only">只读访问书架、章节正文和阅读统计</string>
-    <string name="agent_mcp_description">远程 Agent 可用独立访问令牌读取书架、章节正文和阅读统计。请通过私网或 HTTPS 代理连接。AI 菜单中的工具开关也适用于 MCP。</string>
+    <string name="agent_mcp_description">允许 Agent 只读访问书架、章节正文和阅读统计。手机与 Hermes 不在同一网络时，选择「云端中继」。</string>
     <string name="agent_mcp_running">服务地址\n%1$s\n\n复制 Hermes 配置可获取地址和访问令牌。</string>
     <string name="agent_mcp_start">启动服务</string>
     <string name="agent_mcp_stop">停止服务</string>
     <string name="agent_mcp_copy">复制 Hermes 配置</string>
     <string name="agent_mcp_copied">已复制 Hermes 配置</string>
     <string name="agent_mcp_start_failed">无法在端口 1124 启动 MCP 服务。</string>
+    <string name="agent_mcp_relay">云端中继</string>
+    <string name="agent_mcp_relay_address">中继 WebSocket 地址（wss://）</string>
+    <string name="agent_mcp_relay_token">手机连接令牌</string>
+    <string name="agent_mcp_relay_connect">保存并连接</string>
+    <string name="agent_mcp_relay_invalid_address">请输入带路径的 WSS 中继地址</string>
+    <string name="agent_mcp_relay_invalid_token">请输入服务器分配给手机的中继令牌</string>
+    <string name="agent_mcp_relay_connecting">正在连接云端中继…</string>
+    <string name="agent_mcp_relay_connected">云端中继已连接。已获授权的 Hermes 可以读取书架和章节正文。</string>
+    <string name="agent_mcp_relay_reconnecting">云端中继暂不可用，正在自动重连…</string>
+    <string name="agent_mcp_relay_rejected">中继拒绝连接。请检查地址和手机连接令牌。</string>
+    <string name="agent_mcp_relay_start_failed">无法启动云端中继连接。</string>
 </resources>
