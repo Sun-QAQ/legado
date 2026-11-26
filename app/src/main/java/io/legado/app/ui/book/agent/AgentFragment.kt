@@ -202,8 +202,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             override fun handleOnBackPressed() = closeInputPanels()
         }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         binding.tvSupplierModel.setOnClickListener {
-            if (viewModel.isHermes) showHermesConnections()
-            else if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
+            if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
         }
         agentSwitchView.setOnClickListener { showAgentPicker(it) }
         binding.btnThinking.setOnClickListener {
@@ -283,7 +282,6 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                     binding.tvHermesNotice.text = if (stopping) getString(R.string.agent_hermes_stopping) else notice
                     binding.tvHermesNotice.isVisible = !binding.tvHermesNotice.text.isNullOrBlank()
                 }.collect {
-                    updateSupplierControl()
                     updateAttachmentControls()
                 }
             }
@@ -350,22 +348,18 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
     }
 
     private fun updateSupplierControl() {
-        val hermes = viewModel.hermes.value
         val source = currentThinkingSource
-        binding.tvSupplierModel.text = when {
-            hermes != null -> hermes.protocol.label
-            source == null -> getString(R.string.ai_source_select_use)
-            else -> getString(
+        binding.tvSupplierModel.text = if (source == null) {
+            getString(R.string.ai_source_select_use)
+        } else {
+            getString(
                 R.string.agent_supplier_model,
                 source.name.ifBlank { getString(R.string.ai_source_supplier) },
                 source.model.ifBlank { getString(R.string.agent_model_not_selected) }
             )
         }
-        binding.tvSupplierModel.contentDescription = if (hermes != null) {
-            getString(R.string.agent_hermes_connection)
-        } else {
+        binding.tvSupplierModel.contentDescription =
             getString(R.string.agent_change_supplier_model, binding.tvSupplierModel.text)
-        }
     }
 
     private fun setModelListExpanded(expanded: Boolean) {
@@ -529,17 +523,17 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             isEnabled = !busy && !waiting
             alpha = if (isEnabled) 1f else 0.4f
         }
-        binding.tvSupplierModel.isEnabled = !busy && !waiting
+        binding.localModelControls.isVisible = !cloud
+        binding.tvSupplierModel.isEnabled = !cloud && !busy && !waiting
         binding.tvSupplierModel.alpha = if (binding.tvSupplierModel.isEnabled) 1f else 0.4f
         binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_persona)?.apply {
             isVisible = !cloud
-            isEnabled = !cloud && binding.tvSupplierModel.isEnabled
+            isEnabled = binding.tvSupplierModel.isEnabled
             alpha = if (isEnabled) 1f else 0.4f
         }
-        binding.btnThinking.isVisible = !cloud
-        binding.btnThinking.isEnabled = !cloud && binding.tvSupplierModel.isEnabled && !currentThinkingSource?.model.isNullOrBlank()
+        binding.btnThinking.isEnabled = binding.tvSupplierModel.isEnabled && !currentThinkingSource?.model.isNullOrBlank()
         binding.btnThinking.alpha = if (binding.btnThinking.isEnabled) 1f else 0.4f
-        if (cloud || !binding.tvSupplierModel.isEnabled) closeInputPanels()
+        if (!binding.tvSupplierModel.isEnabled) closeInputPanels()
         else if (!binding.btnThinking.isEnabled) setThinkingExpanded(false)
         for (index in 0 until binding.llAttachments.childCount) {
             binding.llAttachments.getChildAt(index).findViewById<View>(R.id.btn_remove).isEnabled = !busy
