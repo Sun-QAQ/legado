@@ -1,20 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/tv_agent_persona"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:layout_gravity="center"
-    android:minWidth="80dp"
-    android:minHeight="48dp"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:background="@drawable/bg_agent_control_ripple"
-    android:clickable="true"
-    android:focusable="true"
-    android:gravity="center"
-    android:ellipsize="end"
-    android:maxWidth="180dp"
-    android:maxLines="1"
-    android:textAppearance="@style/ToolbarTitle"
-    tools:text="阅读助手" />
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <androidx.appcompat.widget.AppCompatTextView
+        android:id="@+id/tv_agent_backend"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="start|center_vertical"
+        android:minWidth="48dp"
+        android:maxWidth="132dp"
+        android:maxLines="1"
+        android:background="@drawable/bg_agent_control_ripple"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:text="@string/agent_local"
+        android:textAppearance="@style/ToolbarTitle"
+        android:textSize="14sp"
+        app:drawableEndCompat="@drawable/ic_arrow_drop_down"
+        app:drawableTint="?attr/colorAccent" />
+
+    <TextView
+        android:id="@+id/tv_agent_persona"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:minWidth="80dp"
+        android:minHeight="48dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:background="@drawable/bg_agent_control_ripple"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:ellipsize="end"
+        android:maxWidth="180dp"
+        android:maxLines="1"
+        android:textAppearance="@style/ToolbarTitle"
+        tools:text="阅读助手" />
+
+</merge>

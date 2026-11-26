@@ -165,6 +165,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         pendingCameraPath = savedInstanceState?.getString("agentCameraPath")
         setSupportToolbar(binding.titleBar.toolbar)
+        val agentSwitchView = binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_backend)
         val personaTitleView = binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_persona)
         val personaAdapter = ArrayAdapter<String>(requireContext(), R.layout.item_agent_persona_option)
         binding.personaList.adapter = personaAdapter
@@ -203,7 +204,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             if (viewModel.isHermes) showHermesConnection()
             else if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
         }
-        binding.tvAgentBackend.setOnClickListener { showAgentPicker() }
+        agentSwitchView.setOnClickListener { showAgentPicker(it) }
         binding.btnThinking.setOnClickListener {
             if (binding.btnThinking.isEnabled) setThinkingExpanded(!binding.thinkingPanel.isVisible)
         }
@@ -267,9 +268,9 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                     }
                     binding.btnSend.setImageResource(icon)
                     binding.btnSend.contentDescription = getString(action)
-                    binding.tvAgentBackend.setText(if (hermes != null) R.string.agent_cloud_hermes else R.string.agent_local)
-                    binding.tvAgentBackend.contentDescription = getString(
-                        R.string.agent_switch_backend, binding.tvAgentBackend.text
+                    agentSwitchView.setText(if (hermes != null) R.string.agent_cloud_hermes else R.string.agent_local)
+                    agentSwitchView.contentDescription = getString(
+                        R.string.agent_switch_backend, agentSwitchView.text
                     )
                     binding.tvHermesNotice.text = if (stopping) getString(R.string.agent_hermes_stopping) else notice
                     binding.tvHermesNotice.isVisible = !binding.tvHermesNotice.text.isNullOrBlank()
@@ -516,7 +517,10 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
         binding.btnUpload.isEnabled = !busy && !waiting
         binding.btnUpload.alpha = if (binding.btnUpload.isEnabled) 1f else 0.4f
         binding.btnSend.isEnabled = (!busy || waiting) && !viewModel.hermesStopping.value
-        binding.tvAgentBackend.isEnabled = !busy && !waiting
+        binding.titleBar.toolbar.findViewById<View>(R.id.tv_agent_backend).apply {
+            isEnabled = !busy && !waiting
+            alpha = if (isEnabled) 1f else 0.4f
+        }
         binding.tvSupplierModel.isEnabled = !busy && !waiting
         binding.tvSupplierModel.alpha = if (binding.tvSupplierModel.isEnabled) 1f else 0.4f
         binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_persona)?.apply {
@@ -534,8 +538,8 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
         }
     }
 
-    private fun showAgentPicker() {
-        val popup = PopupMenu(requireContext(), binding.tvAgentBackend)
+    private fun showAgentPicker(anchor: View) {
+        val popup = PopupMenu(requireContext(), anchor)
         popup.menu.add(0, 1, 0, R.string.agent_local)
         popup.menu.add(0, 2, 1, R.string.agent_cloud_hermes)
         popup.menu.setGroupCheckable(0, true, true)

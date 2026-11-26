@@ -13,8 +13,7 @@
         app:attachToActivity="false"
         app:contentInsetStartWithNavigation="0dp"
         app:contentLayout="@layout/view_agent_title"
-        app:layout_constraintTop_toTopOf="parent"
-        app:title="@string/agent" />
+        app:layout_constraintTop_toTopOf="parent" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view"
@@ -45,20 +44,6 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/tv_agent_backend"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_agent_control_ripple"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="10dp"
-                android:text="@string/agent_local"
-                android:textSize="12sp"
-                app:drawableEndCompat="@drawable/ic_arrow_drop_up"
-                app:drawableTint="?attr/colorAccent" />
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/tv_supplier_model"
