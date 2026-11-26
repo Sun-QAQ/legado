@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 
 /** Web 仅传输对话状态；供应商凭据与请求始终留在 App。生命周期随 WebService。 */
-class AiChatController {
+class AiChatController(private val hermesAuthorized: Boolean = false) {
     private val store = ViewModelStore()
     private val mutex = Mutex()
     private var model: AgentViewModel? = null
@@ -38,7 +38,7 @@ class AiChatController {
                     check(!closed) { "Web 服务已停止" }
                     val agent = model ?: AgentViewModel(
                         appCtx.applicationContext as Application,
-                        conversationPreferenceKey = "webAiConversationId",
+                        conversationPreferenceKey = if (hermesAuthorized) "webHermesConversationId" else "webAiConversationId",
                         restoreLatestConversation = false
                     ).also {
                         store.put("web-ai-chat", it)
@@ -90,7 +90,8 @@ class AiChatController {
             "suppliers" to suppliers,
             "personas" to personas.map { mapOf("id" to it.id.toString(), "name" to it.name) },
             "supplierId" to agent.currentSupplierId.value.toString(),
-            "personaId" to agent.currentPersonaId.value.toString()
+            "personaId" to agent.currentPersonaId.value.toString(),
+            "hermesAuthorized" to hermesAuthorized
         )
     }
 
@@ -98,7 +99,7 @@ class AiChatController {
 
     suspend fun history(): ReturnData = withAgent {
         withContext(Dispatchers.IO) {
-            appDb.aiConversationDao.observeAll().first().map {
+            appDb.aiConversationDao.observeAll().first().filter { hermesAuthorized || !it.isHermes }.map {
                 mapOf("id" to it.id, "title" to it.title, "updatedAt" to it.updatedAt)
             }
         }
@@ -114,6 +115,14 @@ class AiChatController {
                 val uploads = json.getAsJsonArray("attachments")?.map { item ->
                     AgentAttachmentUpload(item.asJsonObject.get("name").asString, item.asJsonObject.get("dataUrl").asString)
                 }.orEmpty()
+                if (agent.isHermes) {
+                    check(hermesAuthorized) { "请先授权网页访问 Hermes" }
+                    require(uploads.isEmpty()) { "Cloud Hermes 支持文本消息" }
+                    val message = text("text").trim()
+                    require(message.isNotEmpty() && message.length <= 32000) { "请输入 1 至 32000 字" }
+                    agent.send(message)
+                    return@withAgent snapshot(agent)
+                }
                 val prepared = withContext(Dispatchers.IO) { AgentAttachments.prepare(uploads) }
                 val message = text("text").trim().ifEmpty { if (prepared.isNotEmpty()) "请分析这些附件。" else "" }
                 require(message.isNotEmpty() && message.length <= 32000) { "请输入消息或添加附件，文字不超过 32000 字" }
@@ -124,10 +133,25 @@ class AiChatController {
                 if (prepared.isEmpty()) agent.send(message, modelOverride = selectedModel) else agent.sendAttachments(message, prepared, selectedModel)
             }
             "cancel" -> agent.cancel()
-            "new" -> agent.newConversation().join()
+            "resumeHermes" -> {
+                check(hermesAuthorized && agent.isHermes) { "请先授权网页访问 Hermes" }
+                agent.resumeHermes()
+            }
+            "agent" -> {
+                val backend = text("backend")
+                require(backend == "local" || backend == "hermes") { "未知 Agent" }
+                check(backend != "hermes" || hermesAuthorized) { "请先授权网页访问 Hermes" }
+                agent.switchAgent(backend == "hermes")
+            }
+            "new" -> {
+                check(agent.canChangeConversation()) { "请等待当前回复完成或停止生成" }
+                agent.newConversation().join()
+            }
             "open" -> {
+                check(agent.canChangeConversation()) { "请等待当前回复完成或停止生成" }
                 val id = text("id")
-                check(withContext(Dispatchers.IO) { appDb.aiConversationDao.exists(id) }) { "对话不存在" }
+                val summary = withContext(Dispatchers.IO) { appDb.aiConversationDao.summary(id) }
+                check(summary != null && (hermesAuthorized || !summary.isHermes)) { "对话不存在" }
                 agent.openConversation(id)?.join()
             }
             "supplier" -> {
@@ -167,13 +191,18 @@ class AiChatController {
             appDb.aiSourceDao.get(agent.currentSupplierId.value)?.model.orEmpty()
         }),
         "personaId" to agent.currentPersonaId.value.toString(),
+        "agent" to if (agent.isHermes) "hermes" else "local",
+        "hermesProtocol" to agent.hermes.value?.protocol?.label,
+        "hermesPending" to (agent.hermes.value?.pending != null),
+        "hermesStopping" to agent.hermesStopping.value,
+        "hermesNotice" to agent.hermesNotice.value,
         "messages" to agent.messages.value.mapIndexed { index, message -> AiChatPayload.message(message, agent.streamingText.value, "legacy:$index") }
     ), revision)
 
     /** 由 WebService 在主线程销毁，取消流式请求和后台任务。 */
     fun close() {
         closed = true
-        model?.cancel()
+        model?.detachRequest()
         store.clear()
         model = null
     }

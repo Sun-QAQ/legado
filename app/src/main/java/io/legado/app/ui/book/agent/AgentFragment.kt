@@ -1,6 +1,9 @@
 package io.legado.app.ui.book.agent
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -19,6 +22,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.appcompat.widget.PopupMenu
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -36,6 +40,7 @@ import io.legado.app.data.entities.AiModelThinking
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.FragmentAgentBinding
+import io.legado.app.databinding.DialogHermesConnectionBinding
 import io.legado.app.databinding.ItemAgentAttachmentBinding
 import io.legado.app.databinding.ItemAgentThinkingOptionBinding
 import io.legado.app.lib.dialogs.alert
@@ -55,12 +60,14 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -190,8 +197,10 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             override fun handleOnBackPressed() = closeInputPanels()
         }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         binding.tvSupplierModel.setOnClickListener {
-            if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
+            if (viewModel.isHermes) showHermesConnection()
+            else if (binding.tvSupplierModel.isEnabled) setModelListExpanded(!binding.modelList.isVisible)
         }
+        binding.tvAgentBackend.setOnClickListener { showAgentPicker() }
         binding.btnThinking.setOnClickListener {
             if (binding.btnThinking.isEnabled) setThinkingExpanded(!binding.thinkingPanel.isVisible)
         }
@@ -240,14 +249,29 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                viewModel.waiting.collect { waiting ->
-                    if (waiting) {
-                        binding.btnSend.setImageResource(R.drawable.ic_stop_black_24dp)
-                        binding.btnSend.contentDescription = getString(R.string.agent_interrupt)
-                    } else {
-                        binding.btnSend.setImageResource(R.drawable.ic_send)
-                        binding.btnSend.contentDescription = getString(R.string.agent_send)
+                combine(viewModel.waiting, viewModel.hermes, viewModel.hermesNotice, viewModel.hermesStopping) {
+                    waiting, hermes, notice, stopping ->
+                    val action = when {
+                        waiting && hermes?.protocol == HermesProtocol.RESPONSES -> R.string.agent_hermes_stop_receiving
+                        waiting -> R.string.agent_interrupt
+                        hermes?.pending != null -> R.string.agent_hermes_resume
+                        else -> R.string.agent_send
                     }
+                    val icon = when {
+                        waiting -> R.drawable.ic_stop_black_24dp
+                        hermes?.pending != null -> R.drawable.ic_refresh_black_24dp
+                        else -> R.drawable.ic_send
+                    }
+                    binding.btnSend.setImageResource(icon)
+                    binding.btnSend.contentDescription = getString(action)
+                    binding.tvAgentBackend.setText(if (hermes != null) R.string.agent_cloud_hermes else R.string.agent_local)
+                    binding.tvAgentBackend.contentDescription = getString(
+                        R.string.agent_switch_backend, binding.tvAgentBackend.text
+                    )
+                    binding.tvHermesNotice.text = if (stopping) getString(R.string.agent_hermes_stopping) else notice
+                    binding.tvHermesNotice.isVisible = !binding.tvHermesNotice.text.isNullOrBlank()
+                }.collect {
+                    updateSupplierControl()
                     updateAttachmentControls()
                 }
             }
@@ -305,22 +329,30 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                         setThinkingExpanded(false)
                     }
                     currentThinkingSource = source
-                    binding.tvSupplierModel.text = if (source == null) {
-                        getString(R.string.ai_source_select_use)
-                    } else {
-                        getString(
-                            R.string.agent_supplier_model,
-                            source.name.ifBlank { getString(R.string.ai_source_supplier) },
-                            source.model.ifBlank { getString(R.string.agent_model_not_selected) }
-                        )
-                    }
-                    binding.tvSupplierModel.contentDescription = getString(
-                        R.string.agent_change_supplier_model, binding.tvSupplierModel.text
-                    )
+                    updateSupplierControl()
                     updateThinkingControl()
                     updateAttachmentControls()
                 }
             }
+        }
+    }
+
+    private fun updateSupplierControl() {
+        val hermes = viewModel.hermes.value
+        val source = currentThinkingSource
+        binding.tvSupplierModel.text = when {
+            hermes != null -> hermes.protocol.label
+            source == null -> getString(R.string.ai_source_select_use)
+            else -> getString(
+                R.string.agent_supplier_model,
+                source.name.ifBlank { getString(R.string.ai_source_supplier) },
+                source.model.ifBlank { getString(R.string.agent_model_not_selected) }
+            )
+        }
+        binding.tvSupplierModel.contentDescription = if (hermes != null) {
+            getString(R.string.agent_hermes_connection)
+        } else {
+            getString(R.string.agent_change_supplier_model, binding.tvSupplierModel.text)
         }
     }
 
@@ -451,6 +483,11 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             viewModel.cancel()
             return
         }
+        if (viewModel.hermes.value?.pending != null) {
+            autoScroll?.followLatest()
+            viewModel.resumeHermes()
+            return
+        }
         val text = binding.etInput.text?.toString()?.trim().orEmpty()
         if (viewModel.attachmentBusy.value) return
         if (viewModel.draftAttachments.value.isNotEmpty()) {
@@ -470,21 +507,130 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
 
     private fun updateAttachmentControls() {
         val busy = viewModel.attachmentBusy.value
-        binding.btnUpload.isEnabled = !busy && !viewModel.waiting.value
+        val cloud = viewModel.isHermes
+        val waiting = viewModel.waiting.value
+        binding.btnUpload.isVisible = !cloud
+        binding.btnUpload.isEnabled = !busy && !waiting
         binding.btnUpload.alpha = if (binding.btnUpload.isEnabled) 1f else 0.4f
-        binding.btnSend.isEnabled = !busy || viewModel.waiting.value
-        binding.tvSupplierModel.isEnabled = !busy && !viewModel.waiting.value
+        binding.btnSend.isEnabled = (!busy || waiting) && !viewModel.hermesStopping.value
+        binding.tvAgentBackend.isEnabled = !busy && !waiting
+        binding.tvSupplierModel.isEnabled = !busy && !waiting
         binding.tvSupplierModel.alpha = if (binding.tvSupplierModel.isEnabled) 1f else 0.4f
         binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_persona)?.apply {
-            isEnabled = binding.tvSupplierModel.isEnabled
+            isVisible = !cloud
+            isEnabled = !cloud && binding.tvSupplierModel.isEnabled
             alpha = if (isEnabled) 1f else 0.4f
         }
-        binding.btnThinking.isEnabled = binding.tvSupplierModel.isEnabled && !currentThinkingSource?.model.isNullOrBlank()
+        binding.btnThinking.isVisible = !cloud
+        binding.btnThinking.isEnabled = !cloud && binding.tvSupplierModel.isEnabled && !currentThinkingSource?.model.isNullOrBlank()
         binding.btnThinking.alpha = if (binding.btnThinking.isEnabled) 1f else 0.4f
-        if (!binding.tvSupplierModel.isEnabled) closeInputPanels()
+        if (cloud || !binding.tvSupplierModel.isEnabled) closeInputPanels()
         else if (!binding.btnThinking.isEnabled) setThinkingExpanded(false)
         for (index in 0 until binding.llAttachments.childCount) {
             binding.llAttachments.getChildAt(index).findViewById<View>(R.id.btn_remove).isEnabled = !busy
+        }
+    }
+
+    private fun showAgentPicker() {
+        val popup = PopupMenu(requireContext(), binding.tvAgentBackend)
+        popup.menu.add(0, 1, 0, R.string.agent_local)
+        popup.menu.add(0, 2, 1, R.string.agent_cloud_hermes)
+        popup.menu.setGroupCheckable(0, true, true)
+        popup.menu.findItem(if (viewModel.isHermes) 2 else 1).isChecked = true
+        popup.setOnMenuItemClickListener { item ->
+            val cloud = item.itemId == 2
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    if (cloud && withContext(Dispatchers.IO) { HermesConnectionStore.read(requireContext()) } == null) {
+                        showHermesConnection(switchOnSave = true)
+                    } else {
+                        val changed = cloud != viewModel.isHermes
+                        viewModel.switchAgent(cloud)
+                        if (changed && cloud == viewModel.isHermes) binding.etInput.setText("")
+                        autoScroll?.followLatest()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    toastOnUi(e.localizedMessage.orEmpty())
+                }
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun showHermesConnection(switchOnSave: Boolean = false) {
+        val owner = viewLifecycleOwner
+        val appContext = requireContext().applicationContext
+        owner.lifecycleScope.launch {
+            val existing = withContext(Dispatchers.IO) { runCatching { HermesConnectionStore.read(appContext) }.getOrNull() }
+            val form = DialogHermesConnectionBinding.inflate(layoutInflater)
+            form.hermesAddress.setText(existing?.url?.toString())
+            form.hermesKey.setText(existing?.token)
+            form.hermesProtocol.check(if (existing?.protocol == HermesProtocol.RESPONSES) R.id.hermes_responses else R.id.hermes_runs)
+            form.hermesWebAccess.isChecked = existing?.webKey != null
+            form.hermesCopyWebKey.isVisible = existing?.webKey != null
+            form.hermesWebAccess.setOnCheckedChangeListener { _, checked ->
+                form.hermesCopyWebKey.isVisible = checked && existing?.webKey != null
+            }
+            form.hermesCopyWebKey.setOnClickListener {
+                val key = existing?.webKey ?: return@setOnClickListener
+                val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newPlainText("Hermes", key)
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    clip.description.extras = android.os.PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+                }
+                clipboard.setPrimaryClip(clip)
+                toastOnUi(R.string.agent_hermes_web_key_copied)
+            }
+            val dialog = AlertDialog.Builder(requireContext())
+                .setTitle(R.string.agent_hermes_connection)
+                .setView(form.root)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.agent_hermes_test_save, null)
+                .create()
+            var saveJob: kotlinx.coroutines.Job? = null
+            dialog.setOnDismissListener { saveJob?.cancel() }
+            dialog.show()
+            val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            button.setOnClickListener {
+                val protocol = if (form.hermesProtocol.checkedRadioButtonId == R.id.hermes_responses) {
+                    HermesProtocol.RESPONSES
+                } else {
+                    HermesProtocol.RUNS
+                }
+                val address = form.hermesAddress.text.toString()
+                val key = form.hermesKey.text.toString().trim()
+                val allowWeb = form.hermesWebAccess.isChecked
+                button.isEnabled = false
+                form.hermesConnectionStatus.isVisible = true
+                form.hermesConnectionStatus.setText(R.string.agent_hermes_testing)
+                saveJob = owner.lifecycleScope.launch {
+                    try {
+                        val connection = HermesConnection.create(address, key, protocol, existing, allowWeb)
+                        check(HermesClient(connection).supports(protocol)) {
+                            getString(R.string.agent_hermes_unsupported, protocol.label)
+                        }
+                        withContext(Dispatchers.IO) { HermesConnectionStore.save(appContext, connection) }
+                        if (switchOnSave) {
+                            viewModel.switchAgent(cloud = true)
+                            binding.etInput.setText("")
+                        } else {
+                            viewModel.applyHermesConnection(connection)
+                        }
+                        toastOnUi(R.string.agent_hermes_saved)
+                        dialog.dismiss()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        form.hermesConnectionStatus.text = e.localizedMessage
+                        button.isEnabled = true
+                    }
+                }
+            }
         }
     }
 
@@ -556,7 +702,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem) {
-        if (viewModel.attachmentBusy.value && item.itemId in listOf(
+        if (!viewModel.canChangeConversation() && item.itemId in listOf(
                 R.id.menu_new_chat, R.id.menu_chat_history, R.id.menu_clear_chat
             )) return
         when (item.itemId) {
@@ -572,6 +718,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
                 autoScroll?.followLatest()
                 showDialogFragment<AgentConversationHistoryDialog>()
             }
+            R.id.menu_hermes_connection -> showHermesConnection()
             R.id.menu_manage_supplier -> startActivity<AiSourceManageActivity>()
             R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
             R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()

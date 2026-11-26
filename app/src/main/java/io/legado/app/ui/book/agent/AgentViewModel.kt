@@ -63,7 +63,9 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
@@ -90,7 +92,7 @@ class AgentViewModel @JvmOverloads constructor(
     val attachmentBusy: StateFlow<Boolean> = _attachmentBusy
 
     internal fun addDraftAttachment(uri: Uri, temporaryFile: java.io.File? = null) {
-        if (_attachmentBusy.value || _waiting.value) {
+        if (isHermes || _attachmentBusy.value || _waiting.value) {
             temporaryFile?.delete()
             return
         }
@@ -141,6 +143,17 @@ class AgentViewModel @JvmOverloads constructor(
 
     private val _currentConversationId = MutableStateFlow<String?>(null)
     val currentConversationId: StateFlow<String?> = _currentConversationId
+
+    private val _hermes = MutableStateFlow<HermesConversation?>(null)
+    internal val hermes: StateFlow<HermesConversation?> = _hermes
+    internal val isHermes get() = _hermes.value != null
+    private val _hermesNotice = MutableStateFlow<String?>(null)
+    internal val hermesNotice: StateFlow<String?> = _hermesNotice
+    private val _hermesStopping = MutableStateFlow(false)
+    internal val hermesStopping: StateFlow<Boolean> = _hermesStopping
+    private var hermesClient: HermesClient? = null
+    private var hermesRunId: String? = null
+    private var hermesStopJob: Job? = null
 
     private val supplierSelection = AgentSupplierSelection(
         load = { context.getPrefLong(PreferKey.aiSupplierId) },
@@ -300,19 +313,58 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal fun isNewConversation(): Boolean =
-        _currentConversationId.value == null && _messages.value.isEmpty() && canModifyMessages()
+        _currentConversationId.value == null && _messages.value.isEmpty() && canSwitchAgent()
+
+    internal suspend fun switchAgent(cloud: Boolean) {
+        if (cloud == isHermes) return
+        check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
+        val connection = if (cloud) withContext(Dispatchers.IO) {
+            checkNotNull(HermesConnectionStore.read(context)) { getString(R.string.agent_hermes_configure_first) }
+        } else null
+        check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
+        val selection = ++conversationSelection
+        persistConversationNow()
+        if (selection != conversationSelection) return
+        check(canSwitchAgent()) { getString(R.string.agent_message_busy) }
+        resetConversationState()
+        _draftAttachments.value = emptyList()
+        _hermes.value = connection?.newConversation()
+    }
+
+    private fun HermesConnection.newConversation() =
+        HermesConversation(id, protocol, UUID.randomUUID().toString())
+
+    internal fun applyHermesConnection(connection: HermesConnection) {
+        if (isHermes && isNewConversation()) _hermes.value = connection.newConversation()
+    }
+
+    private fun canSwitchAgent() =
+        !_waiting.value && !_attachmentBusy.value && requestTracker.job?.isActive != true
+
+    internal fun canChangeConversation(): Boolean =
+        !_attachmentBusy.value && (!isHermes || !_waiting.value)
 
     fun newConversation(): Job {
+        if (!canChangeConversation()) return viewModelScope.launch {}
         val selection = ++conversationSelection
         return viewModelScope.launch {
+            val previousHermes = _hermes.value
             stopActiveRequest()
             persistConversationNow()
-            if (selection == conversationSelection) resetConversationState()
+            val connection = previousHermes?.let {
+                withContext(Dispatchers.IO) { HermesConnectionStore.read(context) }
+            }
+            if (selection == conversationSelection) {
+                resetConversationState()
+                _hermes.value = connection?.newConversation() ?: previousHermes?.copy(
+                    sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null
+                )
+            }
         }
     }
 
     fun openConversation(id: String): Job? {
-        if (id == _currentConversationId.value) return null
+        if (!canChangeConversation() || (id == _currentConversationId.value && !isHermes)) return null
         val selection = ++conversationSelection
         return viewModelScope.launch {
             stopActiveRequest()
@@ -325,6 +377,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun deleteConversation(id: String) {
+        if (id in activeHermesConversations) return
         conversationPersistence.invalidate(id)
         val selection = if (id == _currentConversationId.value) ++conversationSelection else conversationSelection
         viewModelScope.launch {
@@ -374,6 +427,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun deleteAllConversations() {
+        if (activeHermesConversations.isNotEmpty()) return
         _currentConversationId.value?.let(conversationPersistence::invalidate)
         conversationPersistence.invalidateAll()
         val selection = ++conversationSelection
@@ -392,6 +446,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun clearChat() {
+        if (_currentConversationId.value?.let { it in activeHermesConversations } == true) return
         _currentConversationId.value?.let(conversationPersistence::invalidate)
         val selection = ++conversationSelection
         viewModelScope.launch {
@@ -410,6 +465,9 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun resetConversationState() {
+        _hermes.value = null
+        _hermesNotice.value = null
+        _hermesStopping.value = false
         activeSteps.clear()
         stepStartTimes.clear()
         history.clear()
@@ -455,6 +513,12 @@ class AgentViewModel @JvmOverloads constructor(
         rememberConversationId(conversation.id)
         _messages.value = restored.content.messages
         history.addAll(restored.content.turns)
+        _hermes.value = conversation.hermesStateJson?.let { GSON.fromJson(it, HermesConversation::class.java) }
+        if (isHermes) {
+            _draftAttachments.value = emptyList()
+            if (_hermes.value?.protocol == HermesProtocol.RUNS && _hermes.value?.pending != null) resumeHermes()
+            return
+        }
         if (conversation.supplierId > 0) {
             supplierSelection.select(conversation.supplierId)
             selectedSupplierId = conversation.supplierId
@@ -474,14 +538,14 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun scheduleConversationSave() {
-        if (!conversationHistoryEnabled) return
+        if (!conversationHistoryEnabled || isHermes) return
         val snapshot = currentConversationSnapshot()
         val id = snapshot?.metadata?.id ?: _currentConversationId.value ?: return
         conversationPersistence.schedule(id, snapshot)
     }
 
-    private suspend fun persistConversationNow() {
-        if (!conversationHistoryEnabled) return
+    private suspend fun persistConversationNow(includeHermes: Boolean = false) {
+        if (!conversationHistoryEnabled || (isHermes && !includeHermes)) return
         val snapshot = currentConversationSnapshot() ?: return
         conversationPersistence.saveNow(snapshot)
     }
@@ -490,11 +554,7 @@ class AgentViewModel @JvmOverloads constructor(
         val messages = _messages.value.filterNot { it.placeholder || it.streaming }
         if (messages.isEmpty()) return null
         val now = System.currentTimeMillis()
-        val id = _currentConversationId.value ?: UUID.randomUUID().toString().also {
-            _currentConversationId.value = it
-            conversationCreatedAt = now
-            rememberConversationId(it)
-        }
+        val id = ensureConversationId()
         val firstQuestion = messages.firstOrNull { it.isUser }?.text.orEmpty()
         val metadata = AiConversation(
             id = id,
@@ -509,12 +569,23 @@ class AgentViewModel @JvmOverloads constructor(
             personaName = _currentPersonaName.value,
             personaPrompt = currentPersonaPrompt,
             createdAt = conversationCreatedAt.takeIf { it > 0 } ?: now,
-            updatedAt = now
+            updatedAt = now,
+            hermesStateJson = _hermes.value?.let { GSON.toJson(it) }
         )
         return AgentConversationSnapshot.capture(metadata, messages, history)
     }
 
+    private fun ensureConversationId(): String =
+        _currentConversationId.value ?: UUID.randomUUID().toString().also(::assignConversationId)
+
+    private fun assignConversationId(id: String) {
+        _currentConversationId.value = id
+        conversationCreatedAt = System.currentTimeMillis()
+        rememberConversationId(id)
+    }
+
     internal suspend fun sendAttachments(text: String, prepared: List<PreparedAgentAttachment>, modelOverride: String? = null) {
+        check(!isHermes) { getString(R.string.agent_hermes_text_only) }
         check(!_waiting.value) { "请等待当前回复完成" }
         val id = _currentConversationId.value ?: UUID.randomUUID().toString()
         val files = arrayListOf<AgentAttachment>()
@@ -539,6 +610,12 @@ class AgentViewModel @JvmOverloads constructor(
     fun send(text: String, attachments: List<AgentAttachment> = emptyList(), modelOverride: String? = null) {
         val key = text.trim()
         if (key.isEmpty() || _waiting.value) return
+        if (isHermes) {
+            check(attachments.isEmpty()) { getString(R.string.agent_hermes_text_only) }
+            check(_hermes.value?.pending == null) { getString(R.string.agent_hermes_resume) }
+            startHermesTurn(key)
+            return
+        }
         cancelRequested = false
         addUserMessage(key, attachments)
         requestTracker.track(viewModelScope.launch {
@@ -555,10 +632,188 @@ class AgentViewModel @JvmOverloads constructor(
         })
     }
 
+    internal fun resumeHermes() {
+        if (!_waiting.value && _hermes.value?.pending != null) startHermesTurn(null)
+    }
+
+    private fun startHermesTurn(input: String?) {
+        val conversation = _hermes.value ?: return
+        val hasSnapshot = _messages.value.isNotEmpty()
+        val id = _currentConversationId.value ?: UUID.randomUUID().toString()
+        if (!activeHermesConversations.add(id)) {
+            _hermesNotice.value = getString(R.string.agent_hermes_busy_elsewhere)
+            return
+        }
+        _waiting.value = true
+        _hermesNotice.value = null
+        requestTracker.track(viewModelScope.launch {
+            var turn = conversation.pending
+            try {
+                val connection = withContext(Dispatchers.IO) {
+                    if (hasSnapshot && appDb.aiConversationDao.hermesState(id) != GSON.toJson(conversation)) {
+                        throw IOException(getString(R.string.agent_hermes_reopen))
+                    }
+                    HermesConnectionStore.read(context)
+                }?.takeIf { it.id == conversation.connectionId }
+                    ?: throw IOException(getString(R.string.agent_hermes_connection_changed))
+                val client = HermesClient(connection)
+                hermesClient = client
+                val userText: String
+                if (input != null) {
+                    if (_currentConversationId.value == null) assignConversationId(id)
+                    val newTurn = HermesPendingTurn(UUID.randomUUID().toString(), connection.credentialId, System.currentTimeMillis())
+                    addUserMessage(input, id = newTurn.messageId)
+                    updateHermesPending(newTurn)
+                    turn = newTurn
+                    userText = input
+                } else {
+                    val pending = checkNotNull(turn)
+                    userText = _messages.value.firstOrNull { it.id == pending.messageId && it.isUser }?.text
+                        ?: throw IOException(getString(R.string.agent_hermes_reopen))
+                }
+                val pending = checkNotNull(turn)
+                beginLiveReply()
+                when (conversation.protocol) {
+                    HermesProtocol.RUNS -> {
+                        if (pending.remoteId == null && (pending.credentialId != connection.credentialId ||
+                                System.currentTimeMillis() - pending.submittedAt !in 0 until HERMES_RETRY_WINDOW_MS)
+                        ) {
+                            throw IOException(getString(R.string.agent_hermes_run_unknown))
+                        }
+                        val runId = pending.remoteId ?: client.submitRun(conversation, pending, userText).also {
+                            turn = pending.copy(remoteId = it)
+                            updateHermesPending(turn)
+                        }
+                        hermesRunId = runId
+                        requestHermesStop()
+                        val toolSteps = mutableMapOf<String, ArrayDeque<String>>()
+                        val result = client.awaitRun(runId) { event ->
+                            when (event.type) {
+                                "message.delta" -> event.data.string("delta")?.let(::appendLiveText)
+                                "tool.started" -> event.data.string("tool")?.let { tool ->
+                                    toolSteps.getOrPut(tool) { ArrayDeque() }.addLast(startStep(tool))
+                                }
+                                "tool.completed", "tool.failed" -> event.data.string("tool")?.let { tool ->
+                                    val step = toolSteps[tool]?.removeFirstOrNull() ?: startStep(tool)
+                                    if (event.type == "tool.failed" || event.data.get("error")?.asBoolean == true) {
+                                        failStep(step, IOException(getString(R.string.agent_hermes_tool_failed)))
+                                    } else {
+                                        finishStep(step)
+                                    }
+                                }
+                                "approval.request" -> _hermesNotice.value = getString(R.string.agent_hermes_approval_pending)
+                            }
+                        }
+                        completeHermesTurn(result)
+                    }
+                    HermesProtocol.RESPONSES -> {
+                        if (input == null && pending.remoteId == null) {
+                            completeHermesTurn(HermesResult("interrupted", getString(R.string.agent_hermes_response_unknown)))
+                        } else {
+                            val result = client.awaitResponse(conversation, pending, userText, onId = { remoteId ->
+                                turn = pending.copy(remoteId = remoteId)
+                                updateHermesPending(turn)
+                            }, onDelta = ::appendLiveText)
+                            completeHermesTurn(result)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val rejectedRun = conversation.protocol == HermesProtocol.RUNS &&
+                    e is HermesHttpException && e.code in HERMES_REJECTED_REQUESTS
+                val lastTurn = turn
+                if (lastTurn != null && lastTurn.remoteId == null && (rejectedRun ||
+                        conversation.protocol == HermesProtocol.RESPONSES && liveReply != null)
+                ) {
+                    val message = if (e is HermesHttpException) e.message.orEmpty()
+                        else getString(R.string.agent_hermes_response_unknown)
+                    completeHermesTurn(HermesResult("failed", message))
+                } else {
+                    _hermesNotice.value = getString(
+                        R.string.agent_hermes_error, e.localizedMessage ?: getString(R.string.agent_hermes_failed)
+                    )
+                }
+            } finally {
+                hermesStopJob?.cancel()
+                hermesStopJob = null
+                hermesClient = null
+                hermesRunId = null
+                liveReply = null
+                emitLive()
+                _streamingText.value = null
+                stepStartTimes.clear()
+                _hermesStopping.value = false
+                _waiting.value = false
+                activeHermesConversations.remove(id)
+            }
+        })
+    }
+
+    private suspend fun updateHermesPending(turn: HermesPendingTurn?) {
+        _hermes.value = checkNotNull(_hermes.value).copy(pending = turn)
+        withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
+    }
+
+    private suspend fun completeHermesTurn(result: HermesResult) {
+        val conversation = checkNotNull(_hermes.value)
+        val fallback = when (result.status) {
+            "cancelled", "interrupted" -> getString(R.string.agent_interrupted)
+            "completed" -> getString(R.string.agent_hermes_empty)
+            else -> getString(R.string.agent_hermes_failed)
+        }
+        val reply = liveReply
+        if (reply != null) {
+            liveReply = reply.copy(steps = reply.steps.map {
+                if (it.state == AgentStepState.RUNNING) it.copy(state = AgentStepState.FAILED, summary = fallback) else it
+            })
+            finalizeLive(result.text.ifBlank { if (result.status == "cancelled") reply.text.ifBlank { fallback } else fallback })
+        }
+        val previousResponseId = result.responseId?.takeIf {
+            result.status == "completed" || result.status == "incomplete"
+        } ?: conversation.previousResponseId
+        _hermes.value = conversation.copy(previousResponseId = previousResponseId, pending = null)
+        withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
+        _hermesNotice.value = if (result.status == "completed") null else fallback
+    }
+
+    private fun requestHermesStop() {
+        if (!_hermesStopping.value || hermesStopJob?.isActive == true) return
+        val runId = hermesRunId ?: return
+        val client = hermesClient ?: return
+        hermesStopJob = viewModelScope.launch {
+            try {
+                client.stop(runId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _hermesStopping.value = false
+                _hermesNotice.value = getString(R.string.agent_hermes_error, e.localizedMessage.orEmpty())
+            }
+        }
+    }
+
     /**
      * 中断当前正在进行的请求或搜索
      */
     fun cancel() {
+        if (isHermes) {
+            when (_hermes.value?.protocol) {
+                HermesProtocol.RUNS -> {
+                    if (!_waiting.value || _hermesStopping.value) return
+                    _hermesStopping.value = true
+                    requestHermesStop()
+                }
+                HermesProtocol.RESPONSES -> requestTracker.cancel()
+                null -> Unit
+            }
+            return
+        }
+        detachRequest()
+    }
+
+    internal fun detachRequest() {
         cancelRequested = true
         currentCall?.cancel()
         requestTracker.cancel()
@@ -631,8 +886,11 @@ class AgentViewModel @JvmOverloads constructor(
         })
     }
 
-    private fun addUserMessage(text: String, attachments: List<AgentAttachment> = emptyList()) {
-        val id = UUID.randomUUID().toString()
+    private fun addUserMessage(
+        text: String,
+        attachments: List<AgentAttachment> = emptyList(),
+        id: String = UUID.randomUUID().toString()
+    ) {
         history.add(AgentChatTurn(ROLE_USER, text, attachments = attachments, messageId = id))
         _messages.value = _messages.value.map { it.copy(canLoadMore = false) } +
             AgentMessage(true, text, attachments = attachments, id = id)
@@ -650,7 +908,8 @@ class AgentViewModel @JvmOverloads constructor(
         scheduleConversationSave()
     }
 
-    internal fun canModifyMessages(): Boolean = !_waiting.value && requestTracker.job?.isActive != true
+    internal fun canModifyMessages(): Boolean =
+        !isHermes && !_waiting.value && requestTracker.job?.isActive != true
 
     fun editMessage(id: String, text: String): Boolean {
         if (!canModifyMessages()) {
@@ -3058,6 +3317,9 @@ class AgentViewModel @JvmOverloads constructor(
     )
 
     companion object {
+        private val activeHermesConversations = ConcurrentHashMap.newKeySet<String>()
+        private const val HERMES_RETRY_WINDOW_MS = 23L * 60 * 60 * 1000
+        private val HERMES_REJECTED_REQUESTS = setOf(400, 401, 403, 404, 405, 413)
         private const val ROLE_USER = "user"
         private const val ROLE_ASSISTANT = "assistant"
         private const val ROLE_TOOL = "tool"

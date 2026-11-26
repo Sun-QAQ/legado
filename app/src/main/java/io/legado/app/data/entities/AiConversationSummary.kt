@@ -8,5 +8,6 @@ data class AiConversationSummary(
     val personaId: Long,
     val personaName: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val isHermes: Boolean
 )

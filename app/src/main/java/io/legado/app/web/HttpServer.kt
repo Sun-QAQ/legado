@@ -11,6 +11,7 @@ import io.legado.app.api.controller.ReplaceRuleController
 import io.legado.app.api.controller.RssSourceController
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.service.WebService
+import io.legado.app.ui.book.agent.HermesConnectionStore
 import io.legado.app.utils.GSON
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.stackTraceStr
@@ -19,6 +20,7 @@ import io.legado.app.web.utils.CoverResponse
 import kotlinx.coroutines.runBlocking
 import okio.Pipe
 import okio.buffer
+import splitties.init.appCtx
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -26,8 +28,12 @@ import java.io.File
 class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.serve() }) : NanoHTTPD("::", port) {
     private val assetsWeb = AssetsWeb("web")
     private val aiChat = AiChatController()
+    private val authorizedAiChat = AiChatController(hermesAuthorized = true)
 
-    fun closeChat() = aiChat.close()
+    fun closeChat() {
+        aiChat.close()
+        authorizedAiChat.close()
+    }
 
     override fun serve(session: IHTTPSession): Response {
         onRequest()
@@ -35,6 +41,10 @@ class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.ser
         val ct = ContentType(session.headers["content-type"]).tryUTF8()
         session.headers["content-type"] = ct.contentTypeHeader
         var uri = session.uri
+        val chat by lazy {
+            val key = session.headers["authorization"]?.takeIf { it.startsWith("Bearer ") }?.substring(7)
+            if (HermesConnectionStore.authorizesWeb(appCtx, key)) authorizedAiChat else aiChat
+        }
 
         val startAt = System.currentTimeMillis()
         LogUtils.d(TAG) {
@@ -60,7 +70,7 @@ class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.ser
 
                     returnData = runBlocking {
                         when (uri) {
-                            "/aiChat" -> aiChat.action(postData)
+                            "/aiChat" -> chat.action(postData)
                             "/saveBookSource" -> BookSourceController.saveSource(postData)
                             "/saveBookSources" -> BookSourceController.saveSources(postData)
                             "/deleteBookSources" -> BookSourceController.deleteSources(postData)
@@ -85,9 +95,9 @@ class HttpServer(port: Int, private val onRequest: () -> Unit = { WebService.ser
                     val parameters = session.parameters
 
                     returnData = when (uri) {
-                        "/getAiChatConfig" -> runBlocking { aiChat.config() }
-                        "/getAiChat" -> runBlocking { aiChat.state(parameters["revision"]?.firstOrNull()) }
-                        "/getAiChatHistory" -> runBlocking { aiChat.history() }
+                        "/getAiChatConfig" -> runBlocking { chat.config() }
+                        "/getAiChat" -> runBlocking { chat.state(parameters["revision"]?.firstOrNull()) }
+                        "/getAiChatHistory" -> runBlocking { chat.history() }
                         "/getBookSource" -> BookSourceController.getSource(parameters)
                         "/getBookSources" -> BookSourceController.sources
                         "/getBookSourceGroups" -> BookSourceController.enabledGroups

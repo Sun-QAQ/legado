@@ -2,6 +2,17 @@
   <section class="ai-chat" aria-label="AI 对话" :aria-busy="loading">
     <header class="chat-toolbar">
       <el-select
+        class="agent-select"
+        :model-value="state.agent || 'local'"
+        aria-label="切换 Agent"
+        :disabled="locked"
+        @change="selectAgent"
+      >
+        <el-option value="local" label="Local Agent" />
+        <el-option value="hermes" label="Cloud Hermes" />
+      </el-select>
+      <el-select
+        v-if="!isHermes"
         :model-value="selectedModelKey"
         filterable
         aria-label="AI 供应商与模型"
@@ -16,8 +27,12 @@
           :label="option.label"
         />
       </el-select>
+      <span v-else-if="state.hermesProtocol" class="muted">{{
+        state.hermesProtocol
+      }}</span>
       <div class="chat-actions">
         <el-select
+          v-if="!isHermes"
           :model-value="state.personaId"
           aria-label="AI 角色"
           :disabled="locked"
@@ -35,7 +50,7 @@
           :icon="Clock"
           aria-label="对话历史"
           title="对话历史"
-          :disabled="loading || commandBusy"
+          :disabled="loading || commandBusy || (isHermes && state.waiting)"
           @click="openHistory"
         />
         <el-button
@@ -63,7 +78,7 @@
           {{
             loading
               ? '正在读取 App 中的 AI 配置…'
-              : !selectedModel
+              : !canSendToAgent
                 ? '请先在 App 中配置并启用 AI 供应商和默认模型。'
                 : '聊聊书里的世界，也聊聊你的想法。'
           }}
@@ -245,11 +260,14 @@
           <span>{{
             attachmentBusy
               ? '正在读取附件…'
-              : state.waiting
-                ? '正在生成回复'
-                : 'Enter 发送 · Shift + Enter 换行'
+              : state.hermesStopping
+                ? '正在停止云端任务…'
+                : state.waiting
+                  ? '正在生成回复'
+                  : 'Enter 发送 · Shift + Enter 换行'
           }}</span>
           <el-button
+            v-if="!isHermes"
             class="upload-button"
             :icon="Paperclip"
             aria-label="上传文件"
@@ -263,11 +281,18 @@
             v-if="state.waiting"
             :icon="Close"
             circle
-            aria-label="停止生成"
-            title="停止生成"
-            :disabled="commandBusy"
+            :aria-label="stopLabel"
+            :title="stopLabel"
+            :disabled="commandBusy || state.hermesStopping"
             @click="runAction('cancel')"
           />
+          <el-button
+            v-else-if="state.hermesPending"
+            :disabled="locked"
+            @click="runAction('resumeHermes')"
+          >
+            恢复回复
+          </el-button>
           <el-button
             v-else
             :icon="Top"
@@ -280,12 +305,15 @@
               loading ||
               commandBusy ||
               attachmentBusy ||
-              !selectedModel ||
+              !canSendToAgent ||
               (!draft.trim() && !attachments.length) ||
               !!error
             "
           />
         </div>
+        <p v-if="state.hermesNotice" class="hermes-notice" role="status">
+          {{ state.hermesNotice }}
+        </p>
       </form>
     </div>
     <el-drawer
@@ -326,6 +354,7 @@ import {
   getChatConfig,
   getChatHistory,
   getChatState,
+  setHermesWebAccess,
   type ChatConfig,
   type ChatHistory,
   type ChatState,
@@ -402,7 +431,7 @@ const readFile = (file: File): Promise<string> =>
     reader.readAsDataURL(file)
   })
 const addFiles = async (files: File[]) => {
-  if (locked.value || attachmentBusy.value) return
+  if (locked.value || isHermes.value || attachmentBusy.value) return
   attachmentBusy.value = true
   try {
     for (const file of files) {
@@ -475,6 +504,11 @@ const selectedModel = computed(
     state.value.model ||
     config.value.suppliers.find(item => item.id === state.value.supplierId)
       ?.model,
+)
+const isHermes = computed(() => state.value.agent === 'hermes')
+const canSendToAgent = computed(() => isHermes.value || !!selectedModel.value)
+const stopLabel = computed(() =>
+  state.value.hermesProtocol === 'Responses' ? '停止接收' : '停止生成',
 )
 const selectedModelKey = computed(() =>
   state.value.supplierId === '0' || !selectedModel.value
@@ -585,7 +619,8 @@ const send = async () => {
   if (
     locked.value ||
     attachmentBusy.value ||
-    !selectedModel.value ||
+    !canSendToAgent.value ||
+    state.value.hermesPending ||
     error.value ||
     (!draft.value.trim() && !attachments.value.length)
   )
@@ -616,6 +651,36 @@ const selectSupplier = (value: string) => {
   return runAction('supplier', { id, model })
 }
 const selectPersona = (id: string) => runAction('persona', { id })
+const selectAgent = async (backend: 'local' | 'hermes') => {
+  if (backend === 'hermes' && !config.value.hermesAuthorized) {
+    const result = await ElMessageBox.prompt(
+      '在 Android 的「Hermes 连接」中启用网页访问，复制网页访问码后粘贴到这里。',
+      '授权 Cloud Hermes',
+      {
+        inputType: 'password',
+        inputValidator: value => !!value?.trim() || '请输入网页访问码',
+      },
+    ).catch(() => null)
+    if (!result) return
+    setHermesWebAccess(result.value.trim())
+    await initialize()
+    if (!config.value.hermesAuthorized) {
+      setHermesWebAccess('')
+      ElMessage.error('网页访问码无效，或 Android 端尚未启用网页访问。')
+      return
+    }
+    if (isHermes.value) {
+      draft.value = ''
+      attachments.value = []
+      return
+    }
+  }
+  if (await runAction('agent', { backend })) {
+    draft.value = ''
+    attachments.value = []
+    followReply = true
+  }
+}
 const newChat = async () => {
   if (await runAction('new')) {
     draft.value = ''
@@ -666,6 +731,15 @@ onBeforeUnmount(() => {
 }
 .chat-toolbar > .el-select {
   width: min(380px, 45%);
+}
+.chat-toolbar > .agent-select {
+  width: 142px;
+  flex: 0 0 auto;
+}
+.hermes-notice {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--web-muted);
 }
 .chat-toolbar :deep(.el-select__input:focus-visible) {
   outline: none;

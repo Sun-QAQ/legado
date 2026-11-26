@@ -18,5 +18,6 @@ data class AiConversation(
     val personaName: String,
     val personaPrompt: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val hermesStateJson: String? = null
 )

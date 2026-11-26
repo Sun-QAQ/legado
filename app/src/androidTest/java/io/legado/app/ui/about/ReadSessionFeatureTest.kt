@@ -51,7 +51,7 @@ class ReadSessionFeatureTest {
                 assertEquals(2, db.readStatDao.all.size)
                 db.openHelper.readableDatabase.query("PRAGMA user_version").use {
                     assertTrue(it.moveToFirst())
-                    assertEquals(86, it.getInt(0))
+                    assertEquals(87, it.getInt(0))
                 }
             }
         } finally {

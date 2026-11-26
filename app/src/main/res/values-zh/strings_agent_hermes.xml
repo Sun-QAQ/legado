@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_switch_backend">切换 Agent，当前为 %1$s</string>
+    <string name="agent_local">Local Agent</string>
+    <string name="agent_cloud_hermes">Cloud Hermes</string>
+    <string name="agent_hermes_connection">Hermes 连接</string>
+    <string name="agent_hermes_address">HTTPS 服务地址</string>
+    <string name="agent_hermes_api_key">Hermes API 密钥</string>
+    <string name="agent_hermes_test_save">测试并保存</string>
+    <string name="agent_hermes_testing">正在测试连接…</string>
+    <string name="agent_hermes_saved">Hermes 连接已保存</string>
+    <string name="agent_hermes_unsupported">服务器未公布 %1$s 所需的接口能力。</string>
+    <string name="agent_hermes_configure_first">请先配置 Hermes 连接。</string>
+    <string name="agent_hermes_connection_changed">请在连接设置中恢复此会话使用的 Hermes 服务地址。</string>
+    <string name="agent_hermes_text_only">Legado 中的 Cloud Hermes 支持文本消息。</string>
+    <string name="agent_hermes_resume">恢复 Hermes 回复</string>
+    <string name="agent_hermes_stop_receiving">停止接收</string>
+    <string name="agent_hermes_stopping">正在停止云端任务…</string>
+    <string name="agent_hermes_reopen">会话已更新，请从历史记录重新打开。</string>
+    <string name="agent_hermes_busy_elsewhere">此 Hermes 会话正在另一窗口运行。</string>
+    <string name="agent_hermes_run_unknown">原任务状态无法确认，请检查服务器或开启新对话。</string>
+    <string name="agent_hermes_response_unknown">Hermes 未返回可用于恢复的响应 ID。</string>
+    <string name="agent_hermes_failed">Hermes 未能完成回复。</string>
+    <string name="agent_hermes_empty">Hermes 已完成本轮回复，未返回文本。</string>
+    <string name="agent_hermes_error">Hermes：%1$s</string>
+    <string name="agent_hermes_tool_failed">Hermes 工具执行失败。</string>
+    <string name="agent_hermes_approval_pending">Hermes 正在等待审批，请在服务器上查看请求。</string>
+    <string name="agent_hermes_web_access">允许网页使用独立访问码连接</string>
+    <string name="agent_hermes_copy_web_key">复制网页访问码</string>
+    <string name="agent_hermes_web_key_copied">网页访问码已复制</string>
+</resources>

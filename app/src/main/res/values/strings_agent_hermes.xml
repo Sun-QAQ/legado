@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_switch_backend">Switch agent, currently %1$s</string>
+    <string name="agent_local">Local Agent</string>
+    <string name="agent_cloud_hermes">Cloud Hermes</string>
+    <string name="agent_hermes_connection">Hermes connection</string>
+    <string name="agent_hermes_address">HTTPS server address</string>
+    <string name="agent_hermes_api_key">Hermes API key</string>
+    <string name="agent_hermes_test_save">Test and save</string>
+    <string name="agent_hermes_testing">Testing connection…</string>
+    <string name="agent_hermes_saved">Hermes connection saved</string>
+    <string name="agent_hermes_unsupported">This server does not advertise the required %1$s API capabilities.</string>
+    <string name="agent_hermes_configure_first">Configure the Hermes connection first.</string>
+    <string name="agent_hermes_connection_changed">Restore this conversation’s Hermes server address in connection settings.</string>
+    <string name="agent_hermes_text_only">Cloud Hermes supports text messages in Legado.</string>
+    <string name="agent_hermes_resume">Recover Hermes reply</string>
+    <string name="agent_hermes_stop_receiving">Stop receiving</string>
+    <string name="agent_hermes_stopping">Stopping cloud task…</string>
+    <string name="agent_hermes_reopen">The conversation has changed. Reopen it from history.</string>
+    <string name="agent_hermes_busy_elsewhere">This Hermes conversation is running in another window.</string>
+    <string name="agent_hermes_run_unknown">The original task could not be confirmed. Check the server or start a new conversation.</string>
+    <string name="agent_hermes_response_unknown">Hermes did not return a recoverable response ID.</string>
+    <string name="agent_hermes_failed">Hermes failed to complete the reply.</string>
+    <string name="agent_hermes_empty">Hermes completed the turn with no text.</string>
+    <string name="agent_hermes_error">Hermes: %1$s</string>
+    <string name="agent_hermes_tool_failed">Hermes tool failed.</string>
+    <string name="agent_hermes_approval_pending">Hermes is waiting for approval. Review the request on the server.</string>
+    <string name="agent_hermes_web_access">Allow web access with a separate code</string>
+    <string name="agent_hermes_copy_web_key">Copy web access code</string>
+    <string name="agent_hermes_web_key_copied">Web access code copied</string>
+</resources>
