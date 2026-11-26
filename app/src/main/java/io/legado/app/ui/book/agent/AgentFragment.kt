@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Rect
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.Menu
@@ -45,6 +47,7 @@ import io.legado.app.databinding.ItemAgentAttachmentBinding
 import io.legado.app.databinding.ItemAgentThinkingOptionBinding
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.filletBackground
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.association.ImportBookSourceDialog
 import io.legado.app.ui.book.info.BookInfoActivity
@@ -595,6 +598,13 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent), MainFragmentInter
             var saveJob: kotlinx.coroutines.Job? = null
             dialog.setOnDismissListener { saveJob?.cancel() }
             dialog.show()
+            dialog.window?.apply {
+                val padding = Rect()
+                decorView.background?.getPadding(padding)
+                setBackgroundDrawable(
+                    InsetDrawable(context.filletBackground, padding.left, padding.top, padding.right, padding.bottom)
+                )
+            }
             val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             button.setOnClickListener {
                 val protocol = if (form.hermesProtocol.checkedRadioButtonId == R.id.hermes_responses) {
