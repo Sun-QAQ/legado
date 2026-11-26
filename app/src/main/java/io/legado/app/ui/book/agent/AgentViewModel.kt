@@ -217,7 +217,7 @@ class AgentViewModel @JvmOverloads constructor(
     private var draftSource: BookSource? = null
     private var editingSource: BookSource? = null
     private var savedSourceResult: String? = null
-    private val readingContextProvider = ReadingContextProvider()
+    private val readingTools by lazy { ReadingTools(context) }
     internal var bookQuestionContext: BookQuestionContext? = null
 
     fun selectSupplier(id: Long, name: String) {
@@ -1965,14 +1965,18 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
+    override suspend fun listBookshelf(query: String, offset: Int, limit: Int): String =
+        readingTools.listBookshelf(query, offset, limit)
+
+    override suspend fun listBookChapters(bookQuery: String, offset: Int, limit: Int): String =
+        readingTools.listBookChapters(bookQuery, offset, limit)
+
     override suspend fun readingReport(period: String): String {
         val stepId = startStep(
             getString(R.string.agent_step_reading_report, periodLabel(period))
         )
         return try {
-            val result = withContext(Dispatchers.IO) {
-                ReadingReport.build(period)
-            }
+            val result = readingTools.readingReport(period)
             finishStep(stepId, summary = getString(R.string.agent_step_reading_report_done))
             result
         } catch (e: Exception) {
@@ -1984,9 +1988,7 @@ class AgentViewModel @JvmOverloads constructor(
     override suspend fun getLibraryStats(): String {
         val stepId = startStep(getString(R.string.agent_step_library_stats))
         return try {
-            val result = withContext(Dispatchers.IO) {
-                LibraryStats.build()
-            }
+            val result = readingTools.getLibraryStats()
             val summary = runCatching {
                 val json = JsonParser.parseString(result).asJsonObject
                 getString(
@@ -2319,96 +2321,19 @@ class AgentViewModel @JvmOverloads constructor(
             "$bookQuery · chapter=$startIndex count=$count"
         )
         return try {
-            val book = withContext(Dispatchers.IO) { resolveBook(bookQuery) }
-                ?: return failReadStep(stepId, getString(R.string.agent_book_not_found))
-            val chapters = withContext(Dispatchers.IO) {
-                readingContextProvider.getBookChapters(book)
-            }
-            if (chapters.isEmpty()) {
-                return failReadStep(stepId, getString(R.string.agent_book_no_chapters, book.name))
-            }
-            val from = startIndex.coerceAtLeast(0)
-            if (from >= chapters.size) {
-                return failReadStep(stepId, getString(R.string.agent_book_no_chapters, book.name))
-            }
-            val to = (from + count.coerceIn(1, 20) - 1).coerceAtMost(chapters.size - 1)
-            val selected = chapters.subList(from, to + 1).filterNot { it.isVolume }
-            if (selected.isEmpty()) {
-                return failReadStep(stepId, getString(R.string.agent_book_no_content))
-            }
-            val source = if (book.isLocal) null else appDb.bookSourceDao.getBookSource(book.origin)
-            val content = withContext(Dispatchers.IO) {
-                buildString {
-                    selected.forEachIndexed { i, chapter ->
-                        val next = chapters.getOrNull(chapter.index + 1)
-                        val text = readingContextProvider.getChapterText(book, chapter, next, source)
-                            ?: getString(R.string.agent_book_content_missing)
-                        append("【第${chapter.index + 1}章 ${chapter.title}】\n")
-                        append(text)
-                        if (i != selected.lastIndex) append("\n\n")
-                    }
-                }
-            }
-            val finalContent = if (maxChars > 0 && content.length > maxChars) {
-                content.take(maxChars) + "\n\n（内容过长，已截断至前${maxChars}字）"
-            } else {
-                content
-            }
+            val result = readingTools.readBook(bookQuery, startIndex, count, maxChars)
             finishStep(
                 stepId,
-                summary = getString(
-                    R.string.agent_step_read_book_done,
-                    selected.size,
-                    finalContent.length
-                )
+                summary = getString(R.string.agent_step_read_book_done, result.context.chapters.size, result.contentLength)
             )
-            val result = "书名：《${book.name}》 作者：${book.author}，全书共${chapters.size}章，" +
-                "已返回第${from + 1}章到第${to + 1}章（共${selected.size}章）：\n\n$finalContent"
-            onContext(ChapterContext(
-                bookUrl = book.bookUrl,
-                bookName = book.name,
-                author = book.author,
-                chapters = selected.map { ChapterReference(it.index, it.title, it.url) },
-                truncated = maxChars > 0 && content.length > maxChars,
-                contentHash = AgentContextManager.hash(result)
-            ))
-            result
+            onContext(result.context)
+            result.text
         } catch (e: Exception) {
-            if (cancelRequested || e is CancellationException) {
-                throw e
-            }
+            if (cancelRequested || e is CancellationException) throw e
             failStep(stepId, e)
-            getString(
-                R.string.agent_book_read_failed,
-                e.localizedMessage ?: e.message ?: "未知错误"
-            )
+            val message = e.localizedMessage ?: e.message ?: "未知错误"
+            if (e is NoStackTraceException) message else getString(R.string.agent_book_read_failed, message)
         }
-    }
-
-    private fun failReadStep(stepId: String, message: String): String {
-        failStep(stepId, NoStackTraceException(message))
-        return message
-    }
-
-    /**
-     * 定位书籍：bookUrl 精确匹配 → "书名,作者" 精确匹配 → 书名模糊搜索
-     */
-    private suspend fun resolveBook(query: String): Book? {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) return null
-        appDb.bookDao.getBook(trimmed)?.let { return it }
-        val (name, author) = if (trimmed.contains(",")) {
-            trimmed.substringBefore(",").trim() to trimmed.substringAfter(",").trim()
-        } else {
-            trimmed to ""
-        }
-        if (name.isBlank()) return null
-        if (author.isNotBlank()) {
-            appDb.bookDao.getBook(name, author)?.let { return it }
-        }
-        val candidates = appDb.bookDao.flowSearch(name).firstOrNull().orEmpty()
-        candidates.firstOrNull { it.name == name }?.let { return it }
-        return candidates.firstOrNull()
     }
 
     private suspend fun generateBookMeta(
@@ -2681,7 +2606,7 @@ class AgentViewModel @JvmOverloads constructor(
         requestTurns: List<AgentChatTurn>,
         systemPrompt: String,
         disabledTools: Set<String>,
-        currentChapterTool: AgentTool? = null
+        currentChapterTool: AgentTool<AgentToolContext>? = null
     ): JsonObject {
         val root = JsonObject()
         root.addProperty("model", supplier.model)

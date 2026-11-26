@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_mcp_service">MCP 工具服务</string>
+    <string name="agent_mcp_read_only">只读访问书架、章节正文和阅读统计</string>
+    <string name="agent_mcp_description">远程 Agent 可用独立访问令牌读取书架、章节正文和阅读统计。请通过私网或 HTTPS 代理连接。AI 菜单中的工具开关也适用于 MCP。</string>
+    <string name="agent_mcp_running">服务地址\n%1$s\n\n复制 Hermes 配置可获取地址和访问令牌。</string>
+    <string name="agent_mcp_start">启动服务</string>
+    <string name="agent_mcp_stop">停止服务</string>
+    <string name="agent_mcp_copy">复制 Hermes 配置</string>
+    <string name="agent_mcp_copied">已复制 Hermes 配置</string>
+    <string name="agent_mcp_start_failed">无法在端口 1124 启动 MCP 服务。</string>
+</resources>

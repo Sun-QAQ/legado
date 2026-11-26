@@ -37,7 +37,7 @@ internal data class BookQuestionContext(
     }
 
     /** 书籍和章节由阅读入口绑定，模型无需填写或推测定位参数。 */
-    fun currentChapterTool(disabledTools: Set<String>): AgentTool? {
+    fun currentChapterTool(disabledTools: Set<String>): AgentTool<AgentToolContext>? {
         if (chapterIndex < 0 || bookUrl.isBlank() || "read_book_content" in disabledTools) return null
         return AgentTool(
             name = CURRENT_CHAPTER_TOOL,

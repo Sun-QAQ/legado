@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_mcp_service">MCP tool server</string>
+    <string name="agent_mcp_read_only">Read-only access to your bookshelf and reading data</string>
+    <string name="agent_mcp_description">Allow a remote agent to read your bookshelf, chapter text, and reading statistics using a separate access token. Connect over a private network or through an HTTPS proxy. Tool switches in the AI menu also apply to MCP.</string>
+    <string name="agent_mcp_running">Server address\n%1$s\n\nCopy the Hermes configuration to get the address and access token.</string>
+    <string name="agent_mcp_start">Start server</string>
+    <string name="agent_mcp_stop">Stop server</string>
+    <string name="agent_mcp_copy">Copy Hermes config</string>
+    <string name="agent_mcp_copied">Hermes configuration copied</string>
+    <string name="agent_mcp_start_failed">Could not start the MCP server on port 1124.</string>
+</resources>

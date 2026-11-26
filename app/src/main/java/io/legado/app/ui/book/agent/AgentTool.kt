@@ -5,7 +5,7 @@ import com.google.gson.JsonObject
 /**
  * Agent 工具执行上下文，由 ViewModel 提供运行时能力和状态
  */
-interface AgentToolContext {
+interface AgentToolContext : AgentReadingToolContext {
     suspend fun webSearch(query: String, count: Int, freshness: String): String
 
     suspend fun searchBooks(key: String, group: String, limit: Int): String
@@ -34,10 +34,6 @@ interface AgentToolContext {
 
     suspend fun saveBookSource(): String
 
-    suspend fun readingReport(period: String): String
-
-    suspend fun getLibraryStats(): String
-
     suspend fun createAiBook(
         type: String,
         theme: String,
@@ -45,24 +41,29 @@ interface AgentToolContext {
         wordsPerChapter: Int
     ): String
 
-    suspend fun readBookContent(
-        bookQuery: String,
-        startIndex: Int,
-        count: Int,
-        maxChars: Int
-    ): String
-
     suspend fun generateImage(prompt: String, size: String): String
+}
+
+interface AgentReadingToolContext {
+    suspend fun listBookshelf(query: String, offset: Int, limit: Int): String
+
+    suspend fun listBookChapters(bookQuery: String, offset: Int, limit: Int): String
+
+    suspend fun readingReport(period: String): String
+
+    suspend fun getLibraryStats(): String
+
+    suspend fun readBookContent(bookQuery: String, startIndex: Int, count: Int, maxChars: Int): String
 }
 
 /**
  * Agent 工具：名称、描述、参数 schema 和执行函数
  */
-class AgentTool(
+class AgentTool<in Context>(
     val name: String,
     val description: String,
     val parameters: JsonObject,
-    val execute: suspend AgentToolContext.(JsonObject) -> String
+    val execute: suspend Context.(JsonObject) -> String
 ) {
 
     fun toJson(): JsonObject = JsonObject().apply {
@@ -70,7 +71,7 @@ class AgentTool(
         add("function", JsonObject().apply {
             addProperty("name", name)
             addProperty("description", description)
-            add("parameters", parameters)
+            add("parameters", parameters.deepCopy())
         })
     }
 }

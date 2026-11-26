@@ -37,9 +37,16 @@ Android 对话中，用户消息、AI 回复、附件和结果卡片均可长按
 | `AiToolAdapter.kt` | 展示工具名称、描述及启用开关，并转发开关操作。 |
 | `AiToolManageActivity.kt` | 工具管理页面，加载工具列表并保存启停设置。 |
 | `ReadingContextProvider.kt` | 获取书籍目录和章节正文，供 AI 章节读取工具使用。 |
+| `ReadingTools.kt` | 为 Local Agent 和 MCP 提供共用的书架、目录、正文和阅读统计操作。 |
 | `ReadingReport.kt` | 汇总本周或本月的阅读时长、阅读天数及书籍记录，生成供 AI 使用的 JSON 数据。 |
 | `LibraryStats.kt` | 汇总书架书籍、书源、订阅源及分组数量，生成书库统计工具的 JSON 结果。 |
 | `SourceRepository.kt` | 搜索在线书源仓库、解析结果条目，并根据书源 ID 构造下载地址。 |
+
+### 连接云端 Hermes
+
+在 AI 页的「⋮ → MCP 工具服务」中启动服务，然后点击「复制 Hermes 配置」。将 `legado` 条目合并到当前 Hermes profile 的 `mcp_servers`。地址使用 Hermes 能访问的私网地址或 HTTPS 代理地址。启动服务后可用 `hermes mcp test legado` 检查工具是否可发现。
+
+MCP 使用独立的 `1124/mcp` 端口和访问令牌。它开放书架、目录、正文、阅读报告和书库统计，AI 菜单的工具开关同时作用于两种入口。正文按目录索引读取，索引从 0 开始，MCP 每次最多返回 50,000 字。
 
 ## AI 供应商配置
 
