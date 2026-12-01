@@ -1,0 +1,149 @@
+package io.legado.app.ui.book.agent
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import androidx.core.view.children
+import androidx.core.view.drawToBitmap
+import androidx.core.view.isVisible
+import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.gson.JsonObject
+import io.legado.app.R
+import io.legado.app.constant.PreferKey
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiConversation
+import io.legado.app.data.entities.AiPersona
+import io.legado.app.data.entities.AiSource
+import io.legado.app.ui.main.MainActivity
+import io.legado.app.utils.defaultSharedPreferences
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class AgentContactsNavigationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun searchesAndOpensTheRightContactAndKeepsHistoriesSeparate() {
+        val context = instrumentation.targetContext
+        val prefs = context.defaultSharedPreferences
+        val showAi = prefs.getBoolean(PreferKey.showAi, true)
+        val now = System.currentTimeMillis() + 60000
+        val first = AiPersona(now, "测试联系人甲", "联系人的独立提示词甲", now)
+        val second = AiPersona(now + 1, "测试联系人乙", "联系人的独立提示词乙", now + 1)
+        val older = conversation(first, "甲的较早会话", now)
+        val newest = conversation(first, "甲的最近会话", now + 1)
+        val other = conversation(second, "乙的独立会话", now + 2)
+        lateinit var activity: MainActivity
+        try {
+            prefs.edit().putBoolean(PreferKey.showAi, true).apply()
+            appDb.aiPersonaDao.insert(first, second)
+            listOf(older, newest, other).forEach(appDb.aiConversationDao::insert)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity {
+                    activity = it
+                    it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_ai
+                }
+                await { row(activity, first.name) != null && row(activity, second.name) != null }
+                instrumentation.runOnMainSync {
+                    capture(activity, "agent_contacts_preview.png")
+                    activity.findViewById<EditText>(R.id.contact_search).setText("联系人甲")
+                }
+                await { activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 1 }
+                instrumentation.runOnMainSync { assertTrue(row(activity, first.name)!!.performClick()) }
+                val firstKey = AgentContactKey(first.id)
+                await { chatModel(activity, firstKey)?.currentConversationId?.value == newest.id }
+                instrumentation.runOnMainSync {
+                    val agent = checkNotNull(chatModel(activity, firstKey))
+                    assertEquals(first.name, activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString())
+                    assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
+                    assertTrue(systemPrompt(agent).contains(first.prompt))
+                    assertFalse(systemPrompt(agent).contains(second.prompt))
+                    assertTrue(agent.matchesContact(appDb.aiConversationDao.summary(older.id)!!))
+                    assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
+                    activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
+                    capture(activity, "agent_chat_preview.png")
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertTrue(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
+                    assertEquals("联系人甲", activity.findViewById<EditText>(R.id.contact_search).text.toString())
+                    activity.findViewById<View>(R.id.clear_search).performClick()
+                }
+                await { row(activity, second.name) != null }
+                instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
+                val secondKey = AgentContactKey(second.id)
+                await { chatModel(activity, secondKey)?.currentConversationId?.value == other.id }
+                instrumentation.runOnMainSync {
+                    assertEquals(second.name, activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString())
+                    assertTrue(activity.findViewById<EditText>(R.id.et_input).text.isEmpty())
+                    activity.closeAgentChat()
+                }
+                await { row(activity, first.name) != null }
+                instrumentation.runOnMainSync {
+                    assertTrue(row(activity, first.name)!!.performClick())
+                    assertEquals("保留甲的草稿", activity.findViewById<EditText>(R.id.et_input).text.toString())
+                    checkNotNull(chatModel(activity, firstKey)).deleteAllConversations()
+                }
+                await { chatModel(activity, firstKey)?.currentConversationId?.value == null }
+                assertFalse(appDb.aiConversationDao.exists(older.id))
+                assertFalse(appDb.aiConversationDao.exists(newest.id))
+                assertTrue(appDb.aiConversationDao.exists(other.id))
+            }
+        } finally {
+            listOf(older, newest, other).forEach { appDb.aiConversationDao.delete(it.id) }
+            appDb.aiPersonaDao.delete(first.id)
+            appDb.aiPersonaDao.delete(second.id)
+            prefs.edit().putBoolean(PreferKey.showAi, showAi).apply()
+        }
+    }
+
+    private fun conversation(persona: AiPersona, text: String, time: Long) = AiConversation(
+        UUID.randomUUID().toString(), text,
+        AgentConversationCodec.encodeMessages(listOf(AgentMessage(true, text), AgentMessage(text = "合成测试回复"))),
+        "[]", 0, persona.id, persona.name, persona.prompt, time, time
+    )
+
+    private fun row(activity: MainActivity, name: String): View? =
+        activity.findViewById<RecyclerView>(R.id.contacts)?.children?.firstOrNull {
+            it.findViewById<TextView>(R.id.contact_name)?.text.toString() == name
+        }
+
+    private fun chatModel(activity: MainActivity, key: AgentContactKey): AgentViewModel? =
+        activity.supportFragmentManager.findFragmentByTag(key.tag)?.let {
+            ViewModelProvider(it)[AgentViewModel::class.java]
+        }
+
+    private fun systemPrompt(agent: AgentViewModel): String {
+        val build = AgentViewModel::class.java.getDeclaredMethod("buildChatRequest", AiSource::class.java, List::class.java)
+            .apply { isAccessible = true }
+        val body = build.invoke(agent, AiSource(model = "synthetic"), emptyList<AgentChatTurn>()) as JsonObject
+        return body.getAsJsonArray("messages")[0].asJsonObject.get("content").asString
+    }
+
+    private fun capture(activity: MainActivity, name: String) {
+        activity.cacheDir.resolve(name).outputStream().use {
+            activity.window.decorView.drawToBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun await(condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 10000
+        do {
+            var ready = false
+            instrumentation.runOnMainSync { ready = condition() }
+            if (ready) return
+            SystemClock.sleep(20)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError("等待 AI 联系人或会话超时")
+    }
+}

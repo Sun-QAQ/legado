@@ -7,7 +7,7 @@
         android:id="@+id/menu_new_chat"
         android:icon="@drawable/ic_add"
         android:title="@string/agent_new_chat"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_chat_history"

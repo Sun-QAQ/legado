@@ -7,6 +7,7 @@
     android:layout_height="wrap_content"
     android:gravity="end"
     android:orientation="vertical"
+    android:paddingStart="44dp"
     android:paddingTop="4dp"
     android:paddingBottom="4dp">
 
@@ -16,7 +17,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_chat_bubble_user"
         android:padding="10dp"
-        android:textColor="@color/white"
+        android:textColor="@color/primaryText"
         android:textSize="15sp"
         tools:text="User message" />
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@id/menu_add_ai_persona"
+        android:icon="@drawable/ic_add"
+        android:title="@string/agent_contact_add"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@id/menu_manage_persona"
+        android:title="@string/agent_manage_persona"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@id/menu_hermes_connection"
+        android:title="@string/agent_hermes_connection"
+        app:showAsAction="never" />
+
+</menu>

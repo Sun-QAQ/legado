@@ -32,6 +32,7 @@ import io.legado.app.databinding.ItemSearchBinding
 import io.legado.app.databinding.ItemAgentStepBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.ThemePalette
 import io.legado.app.utils.visible
 import io.legado.app.utils.dpToPx
 import io.noties.markwon.Markwon
@@ -56,6 +57,7 @@ class AgentAdapter(
     private val callBack: CallBack
 ) : RecyclerView.Adapter<ItemViewHolder>() {
 
+    private val palette = ThemePalette(context)
     private val items = arrayListOf<AgentMessage>()
     private val expandedSteps = HashSet<String>()
     private var renderScope: CoroutineScope? = null
@@ -218,7 +220,8 @@ class AgentAdapter(
         if (item.isUser) {
             val viewBinding = ItemAgentMessageBinding.bind(binding)
             viewBinding.tvMessage.text = item.text
-            viewBinding.tvMessage.backgroundTintList = ColorStateList.valueOf(context.accentColor)
+            viewBinding.tvMessage.backgroundTintList = ColorStateList.valueOf(palette.accentContainerPressed)
+            viewBinding.tvMessage.setTextColor(palette.text)
             viewBinding.llAttachments.removeAllViews()
             viewBinding.llAttachments.visibility = if (item.attachments.isEmpty()) View.GONE else View.VISIBLE
             item.attachments.forEach { attachment ->

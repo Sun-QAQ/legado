@@ -30,6 +30,7 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class AgentConversationHistoryDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
@@ -64,12 +65,13 @@ class AgentConversationHistoryDialog : BaseDialogFragment(R.layout.dialog_recycl
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     appDb.aiConversationDao.observeAll()
+                        .map { conversations -> conversations.filter(viewModel::matchesContact) }
+                        .flowOn(Dispatchers.IO)
                         .catch {
                             AppLog.put("获取AI历史对话失败", it)
                             binding.tvMsg.setText(R.string.agent_chat_history_load_failed)
                             binding.tvMsg.isVisible = true
                         }
-                        .flowOn(Dispatchers.IO)
                         .collect { conversations ->
                             adapter.setItems(conversations)
                             binding.tvMsg.isVisible = conversations.isEmpty()
@@ -142,7 +144,7 @@ class AgentConversationHistoryDialog : BaseDialogFragment(R.layout.dialog_recycl
 
     private fun confirmDeleteAll() {
         alert(R.string.delete_all) {
-            setMessage(R.string.agent_delete_all_chats_confirm)
+            setMessage(R.string.agent_delete_contact_chats_confirm)
             noButton()
             yesButton { viewModel.deleteAllConversations() }
         }

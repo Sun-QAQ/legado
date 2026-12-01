@@ -10,12 +10,14 @@ import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.core.view.get
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentStatePagerAdapter
+import androidx.fragment.app.commitNow
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -39,6 +41,8 @@ import io.legado.app.lib.theme.elevation
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.AnnualReadReportPrompt
 import io.legado.app.ui.about.CrashLogsDialog
+import io.legado.app.ui.book.agent.AgentChatFragment
+import io.legado.app.ui.book.agent.AgentContact
 import io.legado.app.ui.book.agent.AgentFragment
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1
@@ -55,6 +59,7 @@ import io.legado.app.utils.isCreated
 import io.legado.app.utils.navigationBarHeight
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.hideSoftInput
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
@@ -96,9 +101,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
     private var onUpBooksBadgeView: BadgeView? = null
     private var startupReady = false
+    private var activeAgentChatTag: String? = null
     val rssTabs by lazy {
         RssTabManager(this, binding.rssTabContainer) { visible ->
-            binding.bottomNavigationContainer.isVisible = !visible
+            binding.bottomNavigationContainer.isVisible = !visible && activeAgentChatTag == null
         }
     }
 
@@ -118,8 +124,16 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         upBottomMenu()
         initView()
         upHomePage()
+        activeAgentChatTag = savedInstanceState?.getString("activeAgentChatTag")?.takeIf { tag ->
+            supportFragmentManager.findFragmentByTag(tag)?.isAdded == true
+        }
         rssTabs.restore(savedInstanceState)
+        updateAgentChatVisibility()
         onBackPressedDispatcher.addCallback(this) {
+            if (activeAgentChatTag != null) {
+                closeAgentChat()
+                return@addCallback
+            }
             rssTabs.activeTab?.let {
                 it.back()
                 return@addCallback
@@ -144,6 +158,41 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 }
             }
         }
+    }
+
+    internal fun openAgentChat(contact: AgentContact) {
+        if (activeAgentChatTag != null || supportFragmentManager.isStateSaved) return
+        val tag = contact.key.tag
+        val existing = supportFragmentManager.findFragmentByTag(tag)
+        activeAgentChatTag = tag
+        updateAgentChatVisibility()
+        supportFragmentManager.commitNow {
+            setReorderingAllowed(true)
+            if (existing == null) add(R.id.agent_chat_container, AgentChatFragment.newInstance(contact), tag)
+            else attach(existing)
+        }
+    }
+
+    internal fun closeAgentChat() {
+        val tag = activeAgentChatTag ?: return
+        if (supportFragmentManager.isStateSaved) return
+        currentFocus?.hideSoftInput()
+        supportFragmentManager.findFragmentByTag(tag)?.let { chat ->
+            // 保留会话 ViewModel，让生成和待发送附件在返回通讯录时继续保留。
+            supportFragmentManager.commitNow {
+                setReorderingAllowed(true)
+                detach(chat)
+            }
+        }
+        activeAgentChatTag = null
+        updateAgentChatVisibility()
+    }
+
+    private fun updateAgentChatVisibility() {
+        val inChat = activeAgentChatTag != null
+        binding.agentChatContainer.isVisible = inChat
+        binding.viewPagerMain.isInvisible = inChat
+        binding.bottomNavigationContainer.isVisible = !inChat && rssTabs.activeTab == null
     }
 
     override fun onResume() {
@@ -368,6 +417,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
     override fun onSaveInstanceState(outState: Bundle) {
         rssTabs.saveState(outState)
+        outState.putString("activeAgentChatTag", activeAgentChatTag)
         super.onSaveInstanceState(outState)
         if (AppConfig.autoRefreshBook) {
             outState.putBoolean("isAutoRefreshedBook", true)

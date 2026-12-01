@@ -11,17 +11,22 @@ import kotlinx.coroutines.flow.Flow
 import java.io.ByteArrayOutputStream
 
 private const val TEXT_CHUNK_BYTES = 256 * 1024
+private const val CONVERSATION_SUMMARIES = "select id, title, supplierId, personaId, personaName, " +
+    "createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations"
 
 @Dao
 interface AiConversationDao {
 
-    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations order by updatedAt desc")
+    @Query("$CONVERSATION_SUMMARIES order by updatedAt desc")
     fun observeAll(): Flow<List<AiConversationSummary>>
+
+    @Query("$CONVERSATION_SUMMARIES order by updatedAt desc")
+    fun allSummaries(): List<AiConversationSummary>
 
     @Query("select id from aiConversations order by updatedAt desc limit 1")
     fun latestId(): String?
 
-    @Query("select id, title, supplierId, personaId, personaName, createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations where id = :id")
+    @Query("$CONVERSATION_SUMMARIES where id = :id")
     fun summary(id: String): AiConversationSummary?
 
     @Query("select title from aiConversations where id = :id")

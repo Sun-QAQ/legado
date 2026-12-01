@@ -4,7 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".ui.book.agent.AgentFragment">
+    android:focusableInTouchMode="true"
+    tools:context=".ui.book.agent.AgentChatFragment">
 
     <io.legado.app.ui.widget.TitleBar
         android:id="@+id/title_bar"
@@ -12,22 +13,75 @@
         android:layout_height="wrap_content"
         app:attachToActivity="false"
         app:contentInsetStartWithNavigation="0dp"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:navigationContentDescription="@string/agent_back_to_contacts"
         app:contentLayout="@layout/view_agent_title"
         app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:id="@+id/chat_surface"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:paddingLeft="8dp"
+        android:paddingStart="12dp"
         android:paddingTop="8dp"
-        android:paddingRight="8dp"
+        android:paddingEnd="12dp"
         android:paddingBottom="8dp"
         android:scrollbars="none"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintTop_toBottomOf="@id/title_bar"
         tools:listitem="@layout/item_agent_message" />
+
+    <LinearLayout
+        android:id="@+id/agent_empty"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="36dp"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintBottom_toTopOf="@id/ll_input"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintVertical_bias="0.38">
+
+        <io.legado.app.ui.book.agent.AgentContactAvatar
+            android:id="@+id/agent_empty_avatar"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:textSize="32sp" />
+
+        <TextView
+            android:id="@+id/agent_empty_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:textColor="@color/primaryText"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="@string/agent_contact_say_hello"
+            android:textColor="@color/secondaryText"
+            android:textSize="14sp" />
+
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/ll_input"
@@ -96,15 +150,26 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/agent_archived_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:padding="12dp"
+            android:text="@string/agent_contact_archived"
+            android:textColor="@color/secondaryText"
+            android:visibility="gone" />
+
         <LinearLayout
+            android:id="@+id/composer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_input_bar"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:paddingLeft="14dp"
+            android:paddingStart="6dp"
             android:paddingTop="0dp"
-            android:paddingRight="8dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="0dp">
 
             <HorizontalScrollView
@@ -125,7 +190,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
+                android:minHeight="52dp"
                 android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btn_upload"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/agent_upload"
+                    android:padding="12dp"
+                    app:srcCompat="@drawable/ic_add"
+                    app:tint="?attr/colorControlNormal" />
 
                 <io.legado.app.ui.book.agent.AgentInputEditText
                     android:id="@+id/et_input"
@@ -137,30 +213,21 @@
                     android:imeOptions="actionSend"
                     android:inputType="textCapSentences|textMultiLine"
                     android:maxLines="4"
-                    android:minLines="1" />
-
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/btn_upload"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/agent_upload"
-                    android:padding="12dp"
-                    app:srcCompat="@drawable/ic_add"
-                    app:tint="?attr/colorControlNormal" />
+                    android:minLines="1"
+                    android:paddingStart="8dp"
+                    android:paddingVertical="8dp"
+                    android:textSize="15sp" />
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/btn_send"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:layout_marginLeft="8dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_btn_send"
                     android:contentDescription="@string/agent_send"
-                    android:padding="10dp"
+                    android:padding="11dp"
                     android:src="@drawable/ic_send"
-                    android:tint="@color/white"
-                    tools:ignore="RtlSymmetry" />
+                    android:tint="@color/white" />
 
             </LinearLayout>
 
@@ -215,27 +282,5 @@
             android:orientation="vertical" />
 
     </androidx.core.widget.NestedScrollView>
-
-    <ListView
-        android:id="@+id/persona_list"
-        android:layout_width="240dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/bg_input_bar"
-        android:choiceMode="singleChoice"
-        android:divider="@null"
-        android:elevation="8dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
-        app:layout_constraintBottom_toTopOf="@id/ll_input"
-        app:layout_constraintHeight_default="wrap"
-        app:layout_constraintHeight_max="320dp"
-        app:layout_constraintVertical_bias="0"
-        tools:listitem="@layout/item_agent_persona_option" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

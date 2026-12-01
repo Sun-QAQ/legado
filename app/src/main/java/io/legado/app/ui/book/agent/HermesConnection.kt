@@ -164,7 +164,10 @@ internal fun authorizedHermesConnectionId(connections: List<HermesConnection>, k
 
 internal fun canAccessHermesConversation(state: String?, connectionId: String?): Boolean =
     state == null || (connectionId != null &&
-        runCatching { JsonParser.parseString(state).asJsonObject.string("connectionId") }.getOrNull() == connectionId)
+        hermesConversationConnectionId(state) == connectionId)
+
+internal fun hermesConversationConnectionId(state: String): String? =
+    runCatching { JsonParser.parseString(state).asJsonObject.string("connectionId") }.getOrNull()
 
 @Keep
 internal data class HermesConversation(

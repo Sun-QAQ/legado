@@ -1,0 +1,52 @@
+package io.legado.app.ui.book.agent
+
+import io.legado.app.data.entities.AiConversationSummary
+import io.legado.app.data.entities.AiPersona
+
+internal data class AgentContactKey(val personaId: Long = 0L, val hermesId: String? = null) {
+    val tag get() = if (hermesId == null) "agent-chat:persona:$personaId" else "agent-chat:hermes:$hermesId"
+
+    fun matches(conversation: AiConversationSummary): Boolean =
+        this == conversation.contactKey()
+}
+
+internal data class AgentContact(
+    val key: AgentContactKey,
+    val name: String,
+    val latest: AiConversationSummary? = null,
+    val archived: Boolean = false
+)
+
+private fun AiConversationSummary.contactKey(): AgentContactKey? =
+    if (hermesStateJson == null) AgentContactKey(personaId)
+    else hermesConversationConnectionId(hermesStateJson)?.let { AgentContactKey(hermesId = it) }
+
+internal fun agentContacts(
+    defaultName: String,
+    hermesName: String,
+    personas: List<AiPersona>,
+    hermesNames: Map<String, String>,
+    conversations: List<AiConversationSummary>
+): List<AgentContact> {
+    val contacts = linkedMapOf(AgentContactKey() to AgentContact(AgentContactKey(), defaultName))
+    personas.forEach { persona ->
+        val key = AgentContactKey(persona.id)
+        contacts[key] = AgentContact(key, persona.name)
+    }
+    hermesNames.forEach { (id, name) ->
+        val key = AgentContactKey(hermesId = id)
+        contacts[key] = AgentContact(key, name)
+    }
+    conversations.forEach { conversation ->
+        val key = conversation.contactKey() ?: return@forEach
+        val contact = contacts[key] ?: AgentContact(
+            key,
+            if (key.hermesId != null) hermesName else conversation.personaName,
+            archived = true
+        )
+        if (contact.latest == null || contact.latest.updatedAt < conversation.updatedAt) {
+            contacts[key] = contact.copy(latest = conversation)
+        }
+    }
+    return contacts.values.sortedByDescending { it.latest?.updatedAt ?: Long.MIN_VALUE }
+}

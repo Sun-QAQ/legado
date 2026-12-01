@@ -19,6 +19,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiConversation
+import io.legado.app.data.entities.AiConversationSummary
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.NoStackTraceException
@@ -194,6 +195,10 @@ class AgentViewModel @JvmOverloads constructor(
     private var conversationSelection = 0L
     private var conversationHistoryEnabled = false
     private var conversationHistoryStarted = false
+    private var contactKey: AgentContactKey? = null
+    private var contactPersona: AiPersona? = null
+    private val _contactReady = MutableStateFlow(false)
+    internal val contactReady: StateFlow<Boolean> = _contactReady
     private var conversationCreatedAt = 0L
     private var selectedSupplierId: Long = supplierSelection.currentId
     private var lastBooks: List<SearchBook> = emptyList()
@@ -229,11 +234,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun selectDefaultPersona() {
-        personaSelection.select(0L)
-        _currentPersonaId.value = 0L
-        currentPersonaPrompt = DEFAULT_AGENT_PERSONA_PROMPT
-        _currentPersonaName.value = getString(R.string.agent_persona_default)
-        scheduleConversationSave()
+        selectPersona(0L, getString(R.string.agent_persona_default), DEFAULT_AGENT_PERSONA_PROMPT)
     }
 
     fun restoreSupplier(suppliers: List<AiSource>) {
@@ -258,11 +259,15 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun selectPersona(id: Long, name: String, prompt: String) {
-        personaSelection.select(id)
+        setPersona(id, name, prompt)
+        scheduleConversationSave()
+    }
+
+    private fun setPersona(id: Long, name: String, prompt: String) {
+        if (contactKey == null) personaSelection.select(id)
         _currentPersonaId.value = id
         currentPersonaPrompt = prompt
         _currentPersonaName.value = name
-        scheduleConversationSave()
     }
 
     fun restorePersona(personas: List<AiPersona>) {
@@ -320,10 +325,57 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
+    internal fun startContactConversation(key: AgentContactKey, name: String) {
+        if (conversationHistoryStarted) return
+        conversationHistoryStarted = true
+        conversationHistoryEnabled = true
+        contactKey = key
+        setPersona(key.personaId, name, DEFAULT_AGENT_PERSONA_PROMPT)
+        viewModelScope.launch {
+            try {
+                val restored = conversationPersistence.load(getString(R.string.agent_interrupted)) {
+                    latestConversation()
+                }
+                if (restored != null) restoreConversation(restored)
+                val (persona, connection) = withContext(Dispatchers.IO) {
+                    val persona = key.personaId.takeIf { it != 0L }?.let(appDb.aiPersonaDao::get)
+                    val connection = key.hermesId?.let { HermesConnectionStore.read(context, it) }
+                    persona to connection
+                }
+                updateContactPersona(persona)
+                if (restored == null) _hermes.value = connection?.newConversation()
+                _contactReady.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("打开 AI 联系人会话失败", e)
+                context.toastOnUi(getString(R.string.agent_chat_history_load_failed))
+                conversationHistoryStarted = false
+            }
+        }
+    }
+
+    internal fun updateContactPersona(persona: AiPersona?) {
+        contactPersona = persona?.takeIf { contactKey == AgentContactKey(it.id) }
+        if (persona != null && contactPersona != null) {
+            setPersona(persona.id, persona.name, persona.prompt)
+        }
+    }
+
+    internal fun matchesContact(conversation: AiConversationSummary): Boolean =
+        contactKey?.matches(conversation) ?: true
+
+    private fun latestConversation(): AiConversation? {
+        val dao = appDb.aiConversationDao
+        if (contactKey == null) return dao.latest()
+        return dao.allSummaries().asSequence().filter(::matchesContact).firstNotNullOfOrNull { dao.get(it.id) }
+    }
+
     /**
      * 空对话也要记录选中的连接，便于重启后继续使用同一个 Agent。
      */
     private fun rememberConversationId(id: String?) {
+        if (contactKey != null) return
         context.defaultSharedPreferences.edit {
             putString(conversationPreferenceKey, id.orEmpty())
             agentConnectionPreferenceKey?.let { putString(it, _hermes.value?.connectionId) }
@@ -360,6 +412,7 @@ class AgentViewModel @JvmOverloads constructor(
         HermesConversation(id, protocol, UUID.randomUUID().toString())
 
     internal fun applyHermesConnection(previousId: String, connection: HermesConnection) {
+        if (contactKey?.hermesId?.let { it != connection.id } == true) return
         if (_hermes.value?.connectionId == previousId && isNewConversation()) {
             _hermes.value = connection.newConversation()
             rememberConversationId(null)
@@ -399,7 +452,9 @@ class AgentViewModel @JvmOverloads constructor(
             stopActiveRequest()
             persistConversationNow()
             val conversation = conversationPersistence.load(getString(R.string.agent_interrupted)) {
-                appDb.aiConversationDao.get(id)
+                val dao = appDb.aiConversationDao
+                if (contactKey == null || dao.summary(id)?.let(::matchesContact) == true) dao.get(id)
+                else null
             } ?: return@launch
             if (selection == conversationSelection) restoreConversation(conversation)
         }
@@ -407,9 +462,12 @@ class AgentViewModel @JvmOverloads constructor(
 
     fun deleteConversation(id: String) {
         if (id in activeHermesConversations) return
-        conversationPersistence.invalidate(id)
-        val selection = if (id == _currentConversationId.value) ++conversationSelection else conversationSelection
         viewModelScope.launch {
+            if (contactKey != null && !withContext(Dispatchers.IO) {
+                    appDb.aiConversationDao.summary(id)?.let(::matchesContact) == true
+                }) return@launch
+            conversationPersistence.invalidate(id)
+            val selection = if (id == _currentConversationId.value) ++conversationSelection else conversationSelection
             if (id == _currentConversationId.value) {
                 stopActiveRequest()
             }
@@ -419,7 +477,7 @@ class AgentViewModel @JvmOverloads constructor(
                     appDb.aiConversationDao.delete(id)
                     AgentImageStorage.deleteConversation(context, id)
                     if (id == _currentConversationId.value) {
-                        appDb.aiConversationDao.latest()?.let {
+                        latestConversation()?.let {
                             conversationPersistence.decode(it, getString(R.string.agent_interrupted))
                         }
                     } else {
@@ -428,7 +486,7 @@ class AgentViewModel @JvmOverloads constructor(
                 }
             }
             if (selection == conversationSelection && id == _currentConversationId.value) {
-                resetConversationState()
+                resetConversationState(emptyContactHermes())
                 latest?.let(::restoreConversation)
             }
         }
@@ -443,7 +501,11 @@ class AgentViewModel @JvmOverloads constructor(
             }
             val renamed = try {
                 withContext(Dispatchers.IO) {
-                    persistenceMutex.withLock { appDb.aiConversationDao.rename(id, name) > 0 }
+                    persistenceMutex.withLock {
+                        val dao = appDb.aiConversationDao
+                        (contactKey == null || dao.summary(id)?.let(::matchesContact) == true) &&
+                            dao.rename(id, name) > 0
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -456,6 +518,10 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun deleteAllConversations() {
+        if (contactKey != null) {
+            deleteContactConversations()
+            return
+        }
         if (activeHermesConversations.isNotEmpty()) return
         _currentConversationId.value?.let(conversationPersistence::invalidate)
         conversationPersistence.invalidateAll()
@@ -474,6 +540,31 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun deleteContactConversations() {
+        viewModelScope.launch {
+            val ids = withContext(Dispatchers.IO) {
+                appDb.aiConversationDao.allSummaries().filter(::matchesContact).map { it.id }
+            }
+            val currentId = _currentConversationId.value
+            if (ids.any { it in activeHermesConversations } ||
+                currentId?.let { it in activeHermesConversations } == true
+            ) return@launch
+            val selection = ++conversationSelection
+            val affectedIds = if (currentId == null) ids else (ids + currentId).distinct()
+            affectedIds.forEach(conversationPersistence::invalidate)
+            stopActiveRequest()
+            withContext(Dispatchers.IO) {
+                persistenceMutex.withLock {
+                    affectedIds.forEach { id ->
+                        appDb.aiConversationDao.delete(id)
+                        AgentImageStorage.deleteConversation(context, id)
+                    }
+                }
+            }
+            if (selection == conversationSelection) resetConversationState(emptyContactHermes())
+        }
+    }
+
     fun clearChat() {
         if (_currentConversationId.value?.let { it in activeHermesConversations } == true) return
         _currentConversationId.value?.let(conversationPersistence::invalidate)
@@ -489,9 +580,13 @@ class AgentViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            if (selection == conversationSelection) resetConversationState()
+            if (selection == conversationSelection) resetConversationState(emptyContactHermes())
         }
     }
+
+    private fun emptyContactHermes(): HermesConversation? = _hermes.value
+        ?.takeIf { contactKey?.hermesId == it.connectionId }
+        ?.copy(sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null)
 
     private fun resetConversationState(hermes: HermesConversation? = null) {
         _hermes.value = hermes
@@ -552,16 +647,11 @@ class AgentViewModel @JvmOverloads constructor(
             selectedSupplierId = conversation.supplierId
             _currentSupplierId.value = conversation.supplierId
         }
-        if (conversation.personaId == 0L) {
-            personaSelection.select(0L)
-            _currentPersonaId.value = 0L
-            _currentPersonaName.value = getString(R.string.agent_persona_default)
-            currentPersonaPrompt = DEFAULT_AGENT_PERSONA_PROMPT
-        } else {
-            personaSelection.select(conversation.personaId)
-            _currentPersonaId.value = conversation.personaId
-            _currentPersonaName.value = conversation.personaName
-            currentPersonaPrompt = conversation.personaPrompt
+        when {
+            conversation.personaId == 0L ->
+                setPersona(0L, getString(R.string.agent_persona_default), DEFAULT_AGENT_PERSONA_PROMPT)
+            contactPersona == null ->
+                setPersona(conversation.personaId, conversation.personaName, conversation.personaPrompt)
         }
     }
 

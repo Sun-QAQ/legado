@@ -3,7 +3,6 @@ package io.legado.app.ui.book.agent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -19,15 +18,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiModelThinking
 import io.legado.app.ui.main.MainActivity
-import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefLong
-import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefLong
-import io.legado.app.utils.putPrefString
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Test
@@ -86,7 +83,6 @@ class AgentSupplierModelSelectionTest {
     fun inlineGroupsSwitchModelsAndTrackConfigurationAndConversationChanges() {
         val context = instrumentation.targetContext
         val previousSupplier = context.getPrefLong(PreferKey.aiSupplierId)
-        val previousConversation = context.getPrefString(PreferKey.aiConversationId)
         val now = System.currentTimeMillis() + 60000
         val first = AiSource(id = now, name = "供应商甲", model = "model-a",
             models = GSON.toJson(listOf("model-a", "model-b", "model-b", "")), lastUpdateTime = now,
@@ -97,22 +93,19 @@ class AgentSupplierModelSelectionTest {
         val second = AiSource(id = now + 1, name = "供应商乙", model = "model-c", lastUpdateTime = now + 1)
         val disabled = AiSource(id = now + 2, name = "停用供应商", model = "hidden", enabled = false)
         val unconfigured = AiSource(id = now + 3, name = "未配置供应商", lastUpdateTime = now + 2)
-        lateinit var fragment: AgentFragment
+        val persona = AiPersona(id = now, name = "Model test contact", prompt = "Synthetic test")
+        lateinit var fragment: AgentChatFragment
         lateinit var agent: AgentViewModel
         lateinit var label: TextView
         try {
+            appDb.aiPersonaDao.insert(persona)
             appDb.aiSourceDao.insert(first, second, disabled, unconfigured)
             context.putPrefLong(PreferKey.aiSupplierId, first.id)
-            context.putPrefString(PreferKey.aiConversationId, "")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
-                    val container = FrameLayout(activity).apply {
-                        id = View.generateViewId()
-                        setBackgroundColor(activity.backgroundColor)
-                    }
-                    activity.setContentView(container)
-                    fragment = AgentFragment()
-                    activity.supportFragmentManager.beginTransaction().add(container.id, fragment).commitNow()
+                    val contact = AgentContact(AgentContactKey(persona.id), persona.name)
+                    activity.openAgentChat(contact)
+                    fragment = activity.supportFragmentManager.findFragmentByTag(contact.key.tag) as AgentChatFragment
                     agent = ViewModelProvider(fragment)[AgentViewModel::class.java]
                     label = fragment.requireView().findViewById(R.id.tv_supplier_model)
                 }
@@ -310,23 +303,23 @@ class AgentSupplierModelSelectionTest {
                 }
             }
         } finally {
+            appDb.aiPersonaDao.delete(persona.id)
             appDb.aiSourceDao.delete(first, second, disabled, unconfigured)
             context.putPrefLong(PreferKey.aiSupplierId, previousSupplier)
-            context.putPrefString(PreferKey.aiConversationId, previousConversation)
         }
     }
 
-    private fun modelList(fragment: AgentFragment): RecyclerView =
+    private fun modelList(fragment: AgentChatFragment): RecyclerView =
         fragment.requireView().findViewById(R.id.model_list)
 
-    private fun choose(fragment: AgentFragment, supplierId: Long, model: String) {
+    private fun choose(fragment: AgentChatFragment, supplierId: Long, model: String) {
         val row = showItem(fragment) {
             it is AgentModelItem.Model && it.source.id == supplierId && it.name == model
         }
         instrumentation.runOnMainSync { assertTrue(row.performClick()) }
     }
 
-    private fun selectModel(fragment: AgentFragment, supplierId: Long, model: String) {
+    private fun selectModel(fragment: AgentChatFragment, supplierId: Long, model: String) {
         instrumentation.runOnMainSync {
             if (!modelList(fragment).isVisible) fragment.requireView().findViewById<View>(R.id.tv_supplier_model).performClick()
         }
@@ -339,7 +332,7 @@ class AgentSupplierModelSelectionTest {
         }
     }
 
-    private fun chooseThinking(fragment: AgentFragment, supplierId: Long, model: String, label: String) {
+    private fun chooseThinking(fragment: AgentChatFragment, supplierId: Long, model: String, label: String) {
         lateinit var options: RadioGroup
         lateinit var panel: NestedScrollView
         lateinit var target: RadioButton
@@ -380,17 +373,17 @@ class AgentSupplierModelSelectionTest {
         }
     }
 
-    private fun toggleGroup(fragment: AgentFragment, supplierId: Long) {
+    private fun toggleGroup(fragment: AgentChatFragment, supplierId: Long) {
         val row = showItem(fragment) { it is AgentModelItem.Supplier && it.source.id == supplierId }
         instrumentation.runOnMainSync { assertTrue(row.performClick()) }
     }
 
-    private fun rows(fragment: AgentFragment): List<AgentModelItem?> {
+    private fun rows(fragment: AgentChatFragment): List<AgentModelItem?> {
         val adapter = modelList(fragment).adapter as AgentModelAdapter
         return (0 until adapter.itemCount).map { adapter.getItem(it) }
     }
 
-    private fun showItem(fragment: AgentFragment, matches: (AgentModelItem?) -> Boolean): View {
+    private fun showItem(fragment: AgentChatFragment, matches: (AgentModelItem?) -> Boolean): View {
         instrumentation.waitForIdleSync()
         var position = -1
         instrumentation.runOnMainSync {

@@ -34,6 +34,12 @@ abstract class BaseFragment(@LayoutRes layoutID: Int) : Fragment(layoutID) {
 
     abstract fun onFragmentCreated(view: View, savedInstanceState: Bundle?)
 
+    override fun onDestroyView() {
+        supportToolbar?.setOnMenuItemClickListener(null)
+        supportToolbar = null
+        super.onDestroyView()
+    }
+
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
         super.onMultiWindowModeChanged(isInMultiWindowMode)
         onMultiWindowModeChanged()

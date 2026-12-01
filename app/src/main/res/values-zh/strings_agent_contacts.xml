@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_contacts">AI 通讯录</string>
+    <string name="agent_contact_search">搜索联系人</string>
+    <string name="agent_contact_clear_search">清空联系人搜索</string>
+    <string name="agent_contact_add">添加人格</string>
+    <string name="agent_contact_local">本地 AI</string>
+    <string name="agent_contact_no_messages">还没有会话</string>
+    <string name="agent_contacts_no_results">没有匹配的联系人</string>
+    <string name="agent_contacts_load_failed">无法加载联系人</string>
+    <string name="agent_back_to_contacts">返回 AI 通讯录</string>
+    <string name="agent_contact_say_hello">发条消息开始聊天</string>
+    <string name="agent_message_contact">给 %1$s 发消息</string>
+    <string name="agent_contact_archived">此联系人已归档，仍可查看历史会话。</string>
+    <string name="agent_contact_archived_preview">已归档 · %1$s</string>
+    <string name="agent_delete_contact_chats_confirm">删除与此联系人的所有会话？</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_contacts">AI Contacts</string>
+    <string name="agent_contact_search">Search contacts</string>
+    <string name="agent_contact_clear_search">Clear contact search</string>
+    <string name="agent_contact_add">Add persona</string>
+    <string name="agent_contact_local">Local AI</string>
+    <string name="agent_contact_no_messages">No conversations yet</string>
+    <string name="agent_contacts_no_results">No matching contacts</string>
+    <string name="agent_contacts_load_failed">Couldn’t load contacts</string>
+    <string name="agent_back_to_contacts">Back to AI contacts</string>
+    <string name="agent_contact_say_hello">Send a message to start chatting</string>
+    <string name="agent_message_contact">Message %1$s</string>
+    <string name="agent_contact_archived">This contact is archived. You can still read its chat history.</string>
+    <string name="agent_contact_archived_preview">Archived · %1$s</string>
+    <string name="agent_delete_contact_chats_confirm">Delete all conversations with this contact?</string>
+</resources>
