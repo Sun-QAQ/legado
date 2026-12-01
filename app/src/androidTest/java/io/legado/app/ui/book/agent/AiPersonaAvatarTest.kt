@@ -224,12 +224,14 @@ class AiPersonaAvatarTest {
                 instrumentation.runOnMainSync {
                     drawable = view.background as GifDrawable
                     assertEquals(2, drawable.frameCount)
-                    val first = drawable.firstFrame
-                    assertEquals(PERSONA_AVATAR_SIZE, first.width)
-                    assertEquals(PERSONA_AVATAR_SIZE, first.height)
-                    assertColor(Color.rgb(32, 196, 88), first.getPixel(first.width / 2, first.height / 2))
-                    assertEquals(0, Color.alpha(first.getPixel(0, 0)))
+                    assertEquals(PERSONA_AVATAR_SIZE, drawable.intrinsicWidth)
+                    assertEquals(PERSONA_AVATAR_SIZE, drawable.intrinsicHeight)
                     firstFrame = drawable.frameIndex
+                    val frame = view.drawToBitmap()
+                    val color = if (firstFrame == 1) Color.rgb(59, 134, 232) else Color.rgb(32, 196, 88)
+                    assertColor(color, frame.getPixel(frame.width / 2, frame.height / 2))
+                    assertEquals(0, Color.alpha(frame.getPixel(0, 0)))
+                    frame.recycle()
                 }
                 await("next GIF frame") { drawable.frameIndex != firstFrame }
             }
