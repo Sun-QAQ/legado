@@ -158,6 +158,10 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             (requireActivity() as MainActivity).closeAgentChat()
         }
         val palette = ThemePalette(requireContext())
+        binding.titleBar.toolbar.overflowIcon =
+            ContextCompat.getDrawable(requireContext(), R.drawable.ic_more_vert)?.mutate()?.apply {
+                setTint(palette.text)
+            }
         binding.root.setBackgroundColor(palette.background)
         binding.chatSurface.setBackgroundColor(ColorUtils.blendARGB(palette.background, palette.accent, 0.08f))
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)

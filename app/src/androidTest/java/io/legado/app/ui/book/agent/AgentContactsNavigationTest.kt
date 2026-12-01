@@ -1,10 +1,12 @@
 package io.legado.app.ui.book.agent
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
 import androidx.core.view.drawToBitmap
@@ -40,23 +42,32 @@ class AgentContactsNavigationTest {
         val context = instrumentation.targetContext
         val prefs = context.defaultSharedPreferences
         val showAi = prefs.getBoolean(PreferKey.showAi, true)
+        val previousSupplier = prefs.getLong(PreferKey.aiSupplierId, 0L)
         val now = System.currentTimeMillis() + 60000
         val first = AiPersona(now, "星河 · 测试联系人甲", "联系人的独立提示词甲", now)
         val second = AiPersona(now + 1, "松枝 · 测试联系人乙", "联系人的独立提示词乙", now + 1)
+        val supplier = AiSource(id = now, name = "演示模型", model = "demo-chat")
         val older = conversation(first, "甲的较早会话", now)
         val newest = conversation(first, "甲的最近会话", now + 1)
         val other = conversation(second, "乙的独立会话", now + 2)
         lateinit var activity: MainActivity
         try {
-            prefs.edit().putBoolean(PreferKey.showAi, true).apply()
+            prefs.edit().putBoolean(PreferKey.showAi, true).putLong(PreferKey.aiSupplierId, supplier.id).apply()
             appDb.aiPersonaDao.insert(first, second)
+            appDb.aiSourceDao.insert(supplier)
             listOf(older, newest, other).forEach(appDb.aiConversationDao::insert)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     activity = it
                     it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_ai
                 }
-                await { row(activity, first.name)?.alpha == 1f && row(activity, second.name)?.alpha == 1f }
+                instrumentation.runOnMainSync {
+                    activity.findViewById<EditText>(R.id.contact_search).setText("测试联系人")
+                }
+                await {
+                    activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 2 &&
+                        row(activity, first.name)?.alpha == 1f && row(activity, second.name)?.alpha == 1f
+                }
                 instrumentation.runOnMainSync {
                     capture(activity, "agent_contacts_preview.png")
                     activity.findViewById<EditText>(R.id.contact_search).setText("联系人甲")
@@ -82,7 +93,9 @@ class AgentContactsNavigationTest {
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
                     capture(activity, "agent_chat_preview.png")
                     val toolbar = agentView(activity, firstKey)!!.findViewById<Toolbar>(R.id.toolbar)
-                    assertTrue(toolbar.showOverflowMenu())
+                    val overflow = toolbar.children.filterIsInstance<ActionMenuView>().single().getChildAt(0)
+                    assertTrue(overflow.getGlobalVisibleRect(Rect()))
+                    assertTrue(overflow.performClick())
                     toolbar.dismissPopupMenus()
                     activity.onBackPressedDispatcher.onBackPressed()
                     assertTrue(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
@@ -114,7 +127,8 @@ class AgentContactsNavigationTest {
             listOf(older, newest, other).forEach { appDb.aiConversationDao.delete(it.id) }
             appDb.aiPersonaDao.delete(first.id)
             appDb.aiPersonaDao.delete(second.id)
-            prefs.edit().putBoolean(PreferKey.showAi, showAi).apply()
+            appDb.aiSourceDao.delete(supplier)
+            prefs.edit().putBoolean(PreferKey.showAi, showAi).putLong(PreferKey.aiSupplierId, previousSupplier).apply()
         }
     }
 
