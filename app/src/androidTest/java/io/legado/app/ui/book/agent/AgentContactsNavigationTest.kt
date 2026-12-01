@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
+import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
 import androidx.core.view.drawToBitmap
 import androidx.core.view.isVisible
@@ -40,8 +41,8 @@ class AgentContactsNavigationTest {
         val prefs = context.defaultSharedPreferences
         val showAi = prefs.getBoolean(PreferKey.showAi, true)
         val now = System.currentTimeMillis() + 60000
-        val first = AiPersona(now, "测试联系人甲", "联系人的独立提示词甲", now)
-        val second = AiPersona(now + 1, "测试联系人乙", "联系人的独立提示词乙", now + 1)
+        val first = AiPersona(now, "星河 · 测试联系人甲", "联系人的独立提示词甲", now)
+        val second = AiPersona(now + 1, "松枝 · 测试联系人乙", "联系人的独立提示词乙", now + 1)
         val older = conversation(first, "甲的较早会话", now)
         val newest = conversation(first, "甲的最近会话", now + 1)
         val other = conversation(second, "乙的独立会话", now + 2)
@@ -55,7 +56,7 @@ class AgentContactsNavigationTest {
                     activity = it
                     it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_ai
                 }
-                await { row(activity, first.name) != null && row(activity, second.name) != null }
+                await { row(activity, first.name)?.alpha == 1f && row(activity, second.name)?.alpha == 1f }
                 instrumentation.runOnMainSync {
                     capture(activity, "agent_contacts_preview.png")
                     activity.findViewById<EditText>(R.id.contact_search).setText("联系人甲")
@@ -63,7 +64,13 @@ class AgentContactsNavigationTest {
                 await { activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 1 }
                 instrumentation.runOnMainSync { assertTrue(row(activity, first.name)!!.performClick()) }
                 val firstKey = AgentContactKey(first.id)
-                await { chatModel(activity, firstKey)?.currentConversationId?.value == newest.id }
+                await {
+                    val agent = chatModel(activity, firstKey)
+                    val messages = agentView(activity, firstKey)?.findViewById<RecyclerView>(R.id.recycler_view)
+                    agent?.currentConversationId?.value == newest.id && agent.contactReady.value &&
+                        messages?.findViewHolderForAdapterPosition(1)?.itemView
+                            ?.findViewById<TextView>(R.id.tv_message)?.text.toString() == "合成测试回复"
+                }
                 instrumentation.runOnMainSync {
                     val agent = checkNotNull(chatModel(activity, firstKey))
                     assertEquals(first.name, activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString())
@@ -74,10 +81,14 @@ class AgentContactsNavigationTest {
                     assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
                     capture(activity, "agent_chat_preview.png")
+                    val toolbar = agentView(activity, firstKey)!!.findViewById<Toolbar>(R.id.toolbar)
+                    assertTrue(toolbar.showOverflowMenu())
+                    toolbar.dismissPopupMenus()
                     activity.onBackPressedDispatcher.onBackPressed()
                     assertTrue(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertEquals("联系人甲", activity.findViewById<EditText>(R.id.contact_search).text.toString())
-                    activity.findViewById<View>(R.id.clear_search).performClick()
+                    assertTrue(activity.findViewById<View>(R.id.clear_search).performClick())
+                    assertTrue(activity.findViewById<EditText>(R.id.contact_search).text.isEmpty())
                 }
                 await { row(activity, second.name) != null }
                 instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
@@ -122,6 +133,9 @@ class AgentContactsNavigationTest {
         activity.supportFragmentManager.findFragmentByTag(key.tag)?.let {
             ViewModelProvider(it)[AgentViewModel::class.java]
         }
+
+    private fun agentView(activity: MainActivity, key: AgentContactKey): View? =
+        activity.supportFragmentManager.findFragmentByTag(key.tag)?.view
 
     private fun systemPrompt(agent: AgentViewModel): String {
         val build = AgentViewModel::class.java.getDeclaredMethod("buildChatRequest", AiSource::class.java, List::class.java)

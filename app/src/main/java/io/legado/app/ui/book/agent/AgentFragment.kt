@@ -69,7 +69,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
             adapter = this@AgentFragment.adapter
             applyNavigationBarPadding(withInitialPadding = true)
         }
-        binding.contactSearch.doAfterTextChanged { filterContacts() }
+        binding.contactSearch.doAfterTextChanged { filterContacts(resetScroll = true) }
         binding.contactSearch.setOnEditorActionListener { field, action, _ ->
             if (action != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
             field.hideSoftInput()
@@ -105,10 +105,13 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
         }
     }
 
-    private fun filterContacts() {
+    private fun filterContacts(resetScroll: Boolean = false) {
         val query = binding.contactSearch.text?.toString().orEmpty().trim()
         val visible = contacts.filter { it.name.contains(query, ignoreCase = true) }
-        adapter.submitList(visible)
+        val list = binding.contacts
+        adapter.submitList(visible) {
+            if (resetScroll) list.scrollToPosition(0)
+        }
         binding.clearSearch.isVisible = query.isNotEmpty()
         binding.contactsEmpty.isVisible = contacts.isNotEmpty() && visible.isEmpty()
         if (binding.contactsEmpty.isVisible) binding.contactsEmpty.setText(R.string.agent_contacts_no_results)
