@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
@@ -36,6 +35,7 @@ class AiPersonaAdapter(
         override fun areContentsTheSame(oldItem: AiPersona, newItem: AiPersona): Boolean {
             return oldItem.name == newItem.name
                     && oldItem.prompt == newItem.prompt
+                    && oldItem.avatar == newItem.avatar
         }
 
     }
@@ -60,7 +60,7 @@ class AiPersonaAdapter(
         binding.tvPrompt.text = item.prompt.ifBlank {
             context.getString(R.string.ai_persona_prompt)
         }
-        binding.ivEdit.isVisible = item.id != DEFAULT_PERSONA_ID
+        binding.avatar.bind(AgentContactKey(item.id), item.name, item.avatar)
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemAiPersonaBinding) {
@@ -78,7 +78,7 @@ class AiPersonaAdapter(
         val persona = getItem(position) ?: return
         val popupMenu = PopupMenu(context, view)
         popupMenu.inflate(R.menu.ai_persona_item)
-        popupMenu.menu.findItem(R.id.menu_del).isVisible = persona.id != DEFAULT_PERSONA_ID
+        popupMenu.menu.findItem(R.id.menu_del).isVisible = persona.id != AiPersona.DEFAULT_ID
         popupMenu.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.menu_select_persona_use -> callBack.select(persona)
@@ -93,10 +93,6 @@ class AiPersonaAdapter(
         fun edit(aiPersona: AiPersona)
         fun select(aiPersona: AiPersona)
         fun delete(aiPersona: AiPersona)
-    }
-
-    companion object {
-        const val DEFAULT_PERSONA_ID = 0L
     }
 
 }

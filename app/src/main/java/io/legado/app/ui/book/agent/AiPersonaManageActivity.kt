@@ -41,12 +41,15 @@ class AiPersonaManageActivity :
             }.flowOn(kotlinx.coroutines.Dispatchers.IO).conflate().collect {
                 adapter.currentId = viewModel.resolveCurrent(it)
                 val defaultPersona = AiPersona(
-                    id = AiPersonaAdapter.DEFAULT_PERSONA_ID,
+                    id = AiPersona.DEFAULT_ID,
                     name = getString(R.string.agent_persona_default),
                     prompt = getString(R.string.ai_persona_default_desc),
-                    lastUpdateTime = 0L
+                    lastUpdateTime = 0L,
+                    avatar = it.firstOrNull { persona -> persona.id == AiPersona.DEFAULT_ID }?.avatar
                 )
-                adapter.setItems(listOf(defaultPersona) + it, adapter.diffItemCallback)
+                adapter.setItems(listOf(defaultPersona) + it.filterNot { persona ->
+                    persona.id == AiPersona.DEFAULT_ID
+                }, adapter.diffItemCallback)
             }
         }
     }

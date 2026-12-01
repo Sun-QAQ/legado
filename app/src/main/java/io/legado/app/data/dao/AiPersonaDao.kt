@@ -14,8 +14,14 @@ interface AiPersonaDao {
     @Query("select * from aiPersonas order by lastUpdateTime desc")
     fun observeAll(): Flow<List<AiPersona>>
 
-    @get:Query("select * from aiPersonas order by lastUpdateTime desc")
+    @get:Query("select * from aiPersonas where id != 0 order by lastUpdateTime desc")
     val all: List<AiPersona>
+
+    @Query("select * from aiPersonas order by lastUpdateTime desc")
+    fun allForBackup(): List<AiPersona>
+
+    @Query("select * from aiPersonas where id = :id")
+    fun observe(id: Long): Flow<AiPersona?>
 
     @Query("select * from aiPersonas where id = :id")
     fun get(id: Long): AiPersona?

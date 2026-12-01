@@ -33,6 +33,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppConst
 import io.legado.app.base.BaseFragment
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiModelThinking
 import io.legado.app.data.entities.SearchBook
@@ -75,6 +76,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
     private val contactName by lazy { requireArguments().getString("name").orEmpty() }
     private var contactAvailable = false
+    private var contactAvatar: String? = null
 
     private val binding by viewBinding(FragmentAgentBinding::bind)
     private val viewModel by viewModels<AgentViewModel>()
@@ -320,15 +322,12 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                         updateAttachmentControls()
                         updateEmptyState()
                     }
-                    contactKey.personaId != 0L -> appDb.aiPersonaDao.observeAll().collect { personas ->
-                        val persona = personas.firstOrNull { it.id == contactKey.personaId }
-                        viewModel.updateContactPersona(persona)
-                        contactAvailable = persona != null
-                        updateAttachmentControls()
-                        updateEmptyState()
-                    }
-                    else -> {
-                        contactAvailable = true
+                    else -> appDb.aiPersonaDao.observe(contactKey.personaId).collect { persona ->
+                        val isDefault = contactKey.personaId == AiPersona.DEFAULT_ID
+                        if (!isDefault) viewModel.updateContactPersona(persona)
+                        contactAvailable = isDefault || persona != null
+                        contactAvatar = persona?.avatar
+                        renderContact(viewModel.currentPersonaName.value)
                         updateAttachmentControls()
                         updateEmptyState()
                     }
@@ -343,8 +342,9 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_contact_type).setText(
             if (contactKey.hermesId == null) R.string.agent_contact_local else R.string.agent_cloud_hermes
         )
-        binding.titleBar.toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).bind(contactKey, name)
-        binding.agentEmptyAvatar.bind(contactKey, name)
+        binding.titleBar.toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar)
+            .bind(contactKey, name, contactAvatar)
+        binding.agentEmptyAvatar.bind(contactKey, name, contactAvatar)
         binding.agentEmptyName.text = name
         binding.etInput.hint = getString(R.string.agent_message_contact, name)
     }

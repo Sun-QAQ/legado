@@ -156,7 +156,7 @@ private class AgentContactAdapter(private val open: (AgentContact) -> Unit) :
     override fun onBindViewHolder(holder: Holder, position: Int) = with(holder.binding) {
         val contact = getItem(position)
         val context = root.context
-        avatar.bind(contact.key, contact.name)
+        avatar.bind(contact.key, contact.name, contact.avatar)
         contactName.text = contact.name
         val title = contact.latest?.title
         contactPreview.text = when {

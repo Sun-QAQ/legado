@@ -10,6 +10,20 @@ import org.junit.Test
 
 class AgentContactTest {
     @Test
+    fun `uses stored avatars without duplicating the built in contact`() {
+        val personas = listOf(
+            AiPersona(id = AiPersona.DEFAULT_ID, avatar = "default-avatar"),
+            AiPersona(id = 1, name = "Persona", avatar = "persona-avatar")
+        )
+        val contacts = agentContacts(
+            "Reading assistant", "Hermes", personas, emptyMap(), emptyList()
+        )
+
+        assertEquals(listOf("Reading assistant", "Persona"), contacts.map { it.name })
+        assertEquals(listOf("default-avatar", "persona-avatar"), contacts.map { it.avatar })
+    }
+
+    @Test
     fun `groups by contact ID and opens the newest conversation for each contact`() {
         val assistants = listOf(AiPersona(id = 1, name = "Same name"), AiPersona(id = 2, name = "Same name"))
         val first = conversation("first", 1, 1)

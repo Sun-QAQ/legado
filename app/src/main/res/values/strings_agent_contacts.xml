@@ -4,6 +4,11 @@
     <string name="agent_contact_search">Search contacts</string>
     <string name="agent_contact_clear_search">Clear contact search</string>
     <string name="agent_contact_add">Add persona</string>
+    <string name="ai_persona_choose_avatar">Choose avatar</string>
+    <string name="ai_persona_remove_avatar">Remove avatar</string>
+    <string name="ai_persona_avatar_read_error">Couldn’t open the selected image</string>
+    <string name="ai_persona_load_error">Couldn’t load the persona</string>
+    <string name="ai_persona_save_error">Couldn’t save the persona</string>
     <string name="agent_contact_local">Local AI</string>
     <string name="agent_contact_no_messages">No conversations yet</string>
     <string name="agent_contacts_no_results">No matching contacts</string>

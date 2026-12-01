@@ -14,7 +14,8 @@ internal data class AgentContact(
     val key: AgentContactKey,
     val name: String,
     val latest: AiConversationSummary? = null,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val avatar: String? = null
 )
 
 private fun AiConversationSummary.contactKey(): AgentContactKey? =
@@ -28,10 +29,12 @@ internal fun agentContacts(
     hermesNames: Map<String, String>,
     conversations: List<AiConversationSummary>
 ): List<AgentContact> {
-    val contacts = linkedMapOf(AgentContactKey() to AgentContact(AgentContactKey(), defaultName))
+    val defaultKey = AgentContactKey()
+    val contacts = linkedMapOf(defaultKey to AgentContact(defaultKey, defaultName))
     personas.forEach { persona ->
         val key = AgentContactKey(persona.id)
-        contacts[key] = AgentContact(key, persona.name)
+        val name = if (key == defaultKey) defaultName else persona.name
+        contacts[key] = AgentContact(key, name, avatar = persona.avatar)
     }
     hermesNames.forEach { (id, name) ->
         val key = AgentContactKey(hermesId = id)
