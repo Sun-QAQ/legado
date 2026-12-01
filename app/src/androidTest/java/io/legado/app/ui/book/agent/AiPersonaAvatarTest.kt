@@ -12,10 +12,14 @@ import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.util.Base64
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.SeekBar
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.FileProvider
 import androidx.core.view.children
@@ -25,6 +29,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.bumptech.glide.load.resource.gif.GifDrawable
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.PreferKey
@@ -33,11 +38,13 @@ import io.legado.app.data.entities.AiPersona
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class AiPersonaAvatarTest {
@@ -55,28 +62,28 @@ class AiPersonaAvatarTest {
             prefs.edit().putBoolean(PreferKey.showAi, true).apply()
             createPhoto(photo)
             appDb.aiPersonaDao.insert(persona)
-            val uri = FileProvider.getUriForFile(context, AppConst.authority, photo)
-            val picker = ActivityResultContracts.PickVisualMedia().createIntent(
-                context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-            val filter = IntentFilter(requireNotNull(picker.action)).apply {
-                picker.type?.let(::addDataType)
-                picker.categories?.forEach(::addCategory)
-            }
-            val result = Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
             ActivityScenario.launch(AiPersonaManageActivity::class.java).use { scenario ->
                 val editor = openEditor(scenario, persona)
-                val monitor = instrumentation.addMonitor(filter, result, true)
-                try {
-                    instrumentation.runOnMainSync {
-                        assertTrue(editor.requireView().findViewById<View>(R.id.choose_avatar).performClick())
+                val cropDialog = pickPhoto(editor, photo)
+                lateinit var selection: PersonaAvatarCrop
+                instrumentation.runOnMainSync {
+                    val view = cropDialog.requireDialog().findViewById<PersonaAvatarCropView>(R.id.avatar_crop_image)
+                    val slider = cropDialog.requireDialog().findViewById<SeekBar>(R.id.avatar_zoom)
+                    repeat(6) {
+                        slider.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
                     }
-                    await("avatar preview") {
-                        editor.requireView().findViewById<AgentContactAvatar>(R.id.avatar_preview).hasPhoto()
+                    dragLeft(view)
+                    selection = view.crop
+                    assertTrue(selection.zoom > 1f)
+                    assertTrue(selection.centerX > 0.5f)
+                    context.cacheDir.resolve("ai_persona_avatar_crop.png").outputStream().use {
+                        cropDialog.requireDialog().window!!.decorView.drawToBitmap()
+                            .compress(Bitmap.CompressFormat.PNG, 100, it)
                     }
-                    assertEquals(1, monitor.hits)
-                } finally {
-                    instrumentation.removeMonitor(monitor)
+                    confirmCrop(cropDialog)
+                }
+                await("avatar preview") {
+                    editor.requireView().findViewById<AgentContactAvatar>(R.id.avatar_preview).hasPhoto()
                 }
                 assertNull(appDb.aiPersonaDao.get(persona.id)?.avatar)
                 instrumentation.runOnMainSync {
@@ -92,13 +99,29 @@ class AiPersonaAvatarTest {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 assertEquals(PERSONA_AVATAR_SIZE, bounds.outWidth)
                 assertEquals(PERSONA_AVATAR_SIZE, bounds.outHeight)
-                assertTrue(photo.delete())
+                val original = BitmapFactory.decodeFile(photo.path)
+                val cropped = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val square = selection.square(original.width, original.height)
+                val expected = original.getPixel(
+                    (square.left + square.side / 2).toInt(), (square.top + square.side / 2).toInt()
+                )
+                assertColor(expected, cropped.getPixel(cropped.width / 2, cropped.height / 2))
+                original.recycle()
+                cropped.recycle()
 
                 val cancelled = openEditor(scenario, persona)
                 await("saved preview") {
                     cancelled.requireView().findViewById<AgentContactAvatar>(R.id.avatar_preview).hasPhoto()
                 }
+                val abandonedCrop = pickPhoto(cancelled, photo)
                 instrumentation.runOnMainSync {
+                    val alert = abandonedCrop.requireDialog() as AlertDialog
+                    alert.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
+                await("crop cancelled") { !abandonedCrop.isAdded }
+                assertTrue(photo.delete())
+                instrumentation.runOnMainSync {
+                    assertTrue(cancelled.requireView().findViewById<AgentContactAvatar>(R.id.avatar_preview).hasPhoto())
                     cancelled.requireView().findViewById<View>(R.id.remove_avatar).performClick()
                     cancelled.dismiss()
                 }
@@ -153,6 +176,125 @@ class AiPersonaAvatarTest {
         }
     }
 
+    @Test
+    fun savesTheCroppedGifAndPlaysItsFramesInTheChatTitle() {
+        val context = instrumentation.targetContext
+        val prefs = context.defaultSharedPreferences
+        val showAi = prefs.getBoolean(PreferKey.showAi, true)
+        val persona = AiPersona(name = "头像动图测试", prompt = "合成人格")
+        val exampleGif = Base64.decode(GIF_FIXTURE, Base64.DEFAULT)
+        val file = File.createTempFile("persona-avatar-", ".gif", context.cacheDir)
+        val selection = PersonaAvatarCrop(0.75f, 0.5f, 2f)
+        try {
+            file.writeBytes(exampleGif)
+            prefs.edit().putBoolean(PreferKey.showAi, true).apply()
+            appDb.aiPersonaDao.insert(persona)
+            ActivityScenario.launch(AiPersonaManageActivity::class.java).use { scenario ->
+                val editor = openEditor(scenario, persona)
+                val cropDialog = pickPhoto(editor, file)
+                await("animated crop preview") {
+                    val view = cropDialog.requireDialog().findViewById<PersonaAvatarCropView>(R.id.avatar_crop_image)
+                    (view.drawable as? GifDrawable)?.isRunning == true
+                }
+                instrumentation.runOnMainSync {
+                    val view = cropDialog.requireDialog().findViewById<PersonaAvatarCropView>(R.id.avatar_crop_image)
+                    view.setCrop(selection)
+                    confirmCrop(cropDialog)
+                }
+                await("animated avatar preview") {
+                    val avatar = editor.requireView().findViewById<AgentContactAvatar>(R.id.avatar_preview)
+                    (avatar.background as? GifDrawable)?.isRunning == true
+                }
+                instrumentation.runOnMainSync { save(editor) }
+                await("GIF saved") { !editor.isAdded }
+            }
+            val saved = requireNotNull(appDb.aiPersonaDao.get(persona.id)?.avatar)
+            val gif = requireNotNull(AnimatedPersonaAvatar.parse(saved))
+            assertEquals(selection, gif.crop)
+            assertArrayEquals(exampleGif, Base64.decode(gif.data, Base64.DEFAULT))
+            assertTrue(file.delete())
+
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { it.openAgentChat(AgentContact(AgentContactKey(persona.id), persona.name)) }
+                lateinit var view: AgentContactAvatar
+                scenario.onActivity { view = it.findViewById(R.id.agent_title_avatar) }
+                await("animated chat avatar") { (view.background as? GifDrawable)?.isRunning == true }
+                lateinit var drawable: GifDrawable
+                var firstFrame = -1
+                instrumentation.runOnMainSync {
+                    drawable = view.background as GifDrawable
+                    assertEquals(2, drawable.frameCount)
+                    val first = drawable.firstFrame
+                    assertEquals(PERSONA_AVATAR_SIZE, first.width)
+                    assertEquals(PERSONA_AVATAR_SIZE, first.height)
+                    assertColor(Color.rgb(32, 196, 88), first.getPixel(first.width / 2, first.height / 2))
+                    assertEquals(0, Color.alpha(first.getPixel(0, 0)))
+                    firstFrame = drawable.frameIndex
+                }
+                await("next GIF frame") { drawable.frameIndex != firstFrame }
+            }
+        } finally {
+            file.delete()
+            appDb.aiPersonaDao.delete(persona.id)
+            prefs.edit().putBoolean(PreferKey.showAi, showAi).apply()
+        }
+    }
+
+    private fun pickPhoto(editor: AiPersonaEditDialog, file: File): AiPersonaAvatarCropDialog {
+        val context = instrumentation.targetContext
+        val uri = FileProvider.getUriForFile(context, AppConst.authority, file)
+        val picker = ActivityResultContracts.PickVisualMedia().createIntent(
+            context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+        val filter = IntentFilter(requireNotNull(picker.action)).apply {
+            picker.type?.let(::addDataType)
+            picker.categories?.forEach(::addCategory)
+        }
+        val result = Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
+        val monitor = instrumentation.addMonitor(filter, result, true)
+        try {
+            instrumentation.runOnMainSync {
+                assertTrue(editor.requireView().findViewById<View>(R.id.choose_avatar).performClick())
+            }
+            lateinit var dialog: AiPersonaAvatarCropDialog
+            await("crop editor") {
+                val fragment = editor.childFragmentManager.fragments.filterIsInstance<AiPersonaAvatarCropDialog>().singleOrNull()
+                if (fragment?.dialog?.findViewById<SeekBar>(R.id.avatar_zoom)?.isEnabled == true) {
+                    dialog = fragment
+                    true
+                } else false
+            }
+            assertEquals(1, monitor.hits)
+            return dialog
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private fun confirmCrop(fragment: AiPersonaAvatarCropDialog) {
+        val alert = fragment.requireDialog() as AlertDialog
+        assertTrue(alert.getButton(AlertDialog.BUTTON_POSITIVE).performClick())
+    }
+
+    private fun dragLeft(view: View) {
+        val start = SystemClock.uptimeMillis()
+        val x = view.width / 2f
+        val y = view.height / 2f
+        listOf(MotionEvent.ACTION_DOWN to x, MotionEvent.ACTION_MOVE to x * 0.65f,
+            MotionEvent.ACTION_MOVE to x * 0.35f, MotionEvent.ACTION_UP to x * 0.35f
+        ).forEachIndexed { index, (action, position) ->
+            val event = MotionEvent.obtain(start, start + 25L * index, action, position, y, 0)
+            view.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
+
+    private fun assertColor(expected: Int, actual: Int) {
+        assertTrue(abs(Color.red(expected) - Color.red(actual)) < 30)
+        assertTrue(abs(Color.green(expected) - Color.green(actual)) < 30)
+        assertTrue(abs(Color.blue(expected) - Color.blue(actual)) < 30)
+    }
+
     private fun openEditor(
         scenario: ActivityScenario<AiPersonaManageActivity>,
         persona: AiPersona
@@ -202,5 +344,10 @@ class AiPersonaAvatarTest {
             SystemClock.sleep(20)
         } while (SystemClock.uptimeMillis() < deadline)
         throw AssertionError("Timed out: $step")
+    }
+
+    companion object {
+        private const val GIF_FIXTURE =
+            "R0lGODlhIAAQAIEAACDEWOUxSAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEAAAACwAAAAAIAAQAAAISAADCBxIsGAAAAgTKlwIwKDDgQwjJnz4UKJEig4tRsRoUCNDjgU9LgRJUKRCkhBNIkQpUOVKli4bwnTJ8iDNmSprxtR5E2XMgAAh+QQBFgACACwQAAAAEAAQAIHlMUg7hugAAAAAAAAIHQADCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFgQEBADs="
     }
 }

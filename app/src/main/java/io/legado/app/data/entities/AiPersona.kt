@@ -19,7 +19,7 @@ data class AiPersona(
     var prompt: String = "",
     // 最后更新时间
     var lastUpdateTime: Long = System.currentTimeMillis(),
-    // 头像缩略图（Base64 WebP），与人格一同备份。
+    // WebP 缩略图，或带裁剪坐标的 GIF，与人格一同备份。
     val avatar: String? = null
 ) : Parcelable {
     companion object {

@@ -2,6 +2,7 @@ package io.legado.app.ui.book.agent
 
 import android.app.Application
 import android.net.Uri
+import android.util.AtomicFile
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
@@ -18,6 +19,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 
 internal data class AiPersonaEditorState(
     val persona: AiPersona? = null,
@@ -35,18 +39,31 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
     internal val isDefault = personaId == AiPersona.DEFAULT_ID
     private val _state = MutableStateFlow(AiPersonaEditorState())
     internal val state = _state.asStateFlow()
+    private val draftFileName = stateHandle.get<String>("draftAvatarFile")
+        ?: "persona-avatar-${UUID.randomUUID()}.draft".also { stateHandle["draftAvatarFile"] = it }
+    private val draftFileDelegate = lazy { AtomicFile(File(context.cacheDir, draftFileName)) }
+    private val draftFile by draftFileDelegate
 
     init {
         viewModelScope.launch {
             try {
-                val persona = withContext(Dispatchers.IO) {
-                    when {
+                val inFile = stateHandle.get<Boolean>("avatarInFile") == true
+                val inlineDraft = stateHandle.get<String>("draftAvatar")
+                val (persona, draft) = withContext(Dispatchers.IO) {
+                    val persona = when {
                         existingId == null -> AiPersona(id = personaId)
                         isDefault -> appDb.aiPersonaDao.get(personaId) ?: AiPersona(id = personaId)
                         else -> checkNotNull(appDb.aiPersonaDao.get(personaId))
                     }
+                    val draft = if (inFile) {
+                        try {
+                            draftFile.readFully().toString(Charsets.UTF_8)
+                        } catch (_: IOException) {
+                            null
+                        }
+                    } else inlineDraft
+                    persona to draft
                 }
-                val draft = stateHandle.get<String>("draftAvatar")
                 _state.value = AiPersonaEditorState(
                     persona = persona,
                     avatar = if (draft == null) persona.avatar else draft.ifEmpty { null }
@@ -60,18 +77,30 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
         }
     }
 
-    internal fun selectAvatar(uri: Uri) = edit(R.string.ai_persona_avatar_read_error) {
-        val avatar = runInterruptible(Dispatchers.IO) { readPersonaAvatar(context, uri) }
-        setAvatar(avatar)
+    internal fun selectAvatar(uri: Uri, crop: PersonaAvatarCrop) = edit(R.string.ai_persona_avatar_read_error) {
+        val avatar = runInterruptible(Dispatchers.IO) {
+            val data = readPersonaAvatar(context, uri, crop)
+            // 动态头像草稿可能超过状态 Bundle 的大小限制。
+            val stream = draftFile.startWrite()
+            try {
+                stream.write(data.toByteArray(Charsets.UTF_8))
+                draftFile.finishWrite(stream)
+            } catch (e: Exception) {
+                draftFile.failWrite(stream)
+                throw e
+            }
+            data
+        }
+        stateHandle["avatarInFile"] = true
+        stateHandle.remove<String>("draftAvatar")
+        _state.update { it.copy(avatar = avatar) }
     }
 
     internal fun removeAvatar() {
-        if (!_state.value.busy) setAvatar(null)
-    }
-
-    private fun setAvatar(avatar: String?) {
-        stateHandle["draftAvatar"] = avatar.orEmpty()
-        _state.update { it.copy(avatar = avatar) }
+        if (_state.value.busy) return
+        stateHandle["avatarInFile"] = false
+        stateHandle["draftAvatar"] = ""
+        _state.update { it.copy(avatar = null) }
     }
 
     internal fun save(name: String, prompt: String) = edit(R.string.ai_persona_save_error) { current ->
@@ -97,6 +126,8 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
                 action(current)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: PersonaAvatarGifTooLarge) {
+                context.toastOnUi(R.string.ai_persona_gif_too_large)
             } catch (e: Exception) {
                 AppLog.put(context.getString(error), e)
                 context.toastOnUi(error)
@@ -106,4 +137,8 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
         }
     }
 
+    override fun onCleared() {
+        if (draftFileDelegate.isInitialized()) draftFile.delete()
+        super.onCleared()
+    }
 }

@@ -5,6 +5,10 @@
     <string name="agent_contact_clear_search">清空联系人搜索</string>
     <string name="agent_contact_add">添加人格</string>
     <string name="ai_persona_choose_avatar">选择头像</string>
+    <string name="ai_persona_adjust_avatar">调整头像</string>
+    <string name="ai_persona_avatar_crop_hint">拖动图片调整位置，双指或滑块缩放。</string>
+    <string name="ai_persona_avatar_zoom">缩放头像</string>
+    <string name="ai_persona_gif_too_large">请选择不超过 512 KB 且边长不超过 1024 像素的 GIF。</string>
     <string name="ai_persona_remove_avatar">移除头像</string>
     <string name="ai_persona_avatar_read_error">无法打开所选图片</string>
     <string name="ai_persona_load_error">无法加载人格</string>

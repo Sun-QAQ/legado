@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.agent
 
 import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -37,7 +38,9 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
     private val viewModel by viewModels<AiPersonaEditViewModel>()
     private var fieldsInitialized = false
     private val pickAvatar = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(viewModel::selectAvatar)
+        if (uri != null && !childFragmentManager.isStateSaved) {
+            AiPersonaAvatarCropDialog.newInstance(uri).show(childFragmentManager, AiPersonaAvatarCropDialog.REQUEST_KEY)
+        }
     }
 
     override fun onStart() {
@@ -57,6 +60,14 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
         binding.personaName.isVisible = !viewModel.isDefault
         binding.personaPrompt.isVisible = !viewModel.isDefault
         if (viewModel.isDefault) binding.toolBar.setTitle(R.string.agent_persona_default)
+        childFragmentManager.setFragmentResultListener(
+            AiPersonaAvatarCropDialog.REQUEST_KEY, viewLifecycleOwner
+        ) { _, result ->
+            val uri = result.getString(AiPersonaAvatarCropDialog.URI_KEY) ?: return@setFragmentResultListener
+            val crop = PersonaAvatarCrop.fromArray(result.getFloatArray(AiPersonaAvatarCropDialog.CROP_KEY))
+                ?: return@setFragmentResultListener
+            viewModel.selectAvatar(Uri.parse(uri), crop)
+        }
         binding.chooseAvatar.setOnClickListener {
             try {
                 pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

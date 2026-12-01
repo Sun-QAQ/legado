@@ -2,19 +2,24 @@ package io.legado.app.ui.book.agent
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.View
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.graphics.ColorUtils
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
+import com.bumptech.glide.load.resource.gif.GifDrawable
 import com.bumptech.glide.request.target.CustomViewTarget
 import com.bumptech.glide.request.transition.Transition
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.ThemePalette
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class AgentContactAvatar @JvmOverloads constructor(
     context: Context,
@@ -33,9 +38,12 @@ class AgentContactAvatar @JvmOverloads constructor(
         override fun onResourceCleared(placeholder: Drawable?) = showInitials()
 
         override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
+            (background as? Animatable)?.stop()
+            (resource as? GifDrawable)?.setLoopCount(GifDrawable.LOOP_FOREVER)
             photoLoaded = true
             background = resource
             text = ""
+            updateAnimation()
         }
     }
 
@@ -70,18 +78,55 @@ class AgentContactAvatar @JvmOverloads constructor(
         if (previousAvatar != avatar) {
             val images = Glide.with(this)
             if (avatar.isNullOrEmpty()) images.clear(avatarTarget)
-            else images.load("data:image/webp;base64,$avatar")
-                .diskCacheStrategy(DiskCacheStrategy.NONE)
-                .override(PERSONA_AVATAR_SIZE)
-                .circleCrop()
-                .into(avatarTarget)
+            else {
+                val animated = AnimatedPersonaAvatar.parse(avatar)
+                val request = if (animated == null) {
+                    images.load("data:image/webp;base64,$avatar")
+                        .override(PERSONA_AVATAR_SIZE)
+                        .circleCrop()
+                } else {
+                    images.load("data:image/gif;base64,${animated.data}")
+                        .override((PERSONA_AVATAR_SIZE * animated.crop.zoom).roundToInt())
+                        .downsample(DownsampleStrategy.FIT_CENTER)
+                        .transform(PersonaAvatarTransformation(animated.crop, circular = true))
+                }
+                request.diskCacheStrategy(DiskCacheStrategy.NONE).into(avatarTarget)
+            }
         }
     }
 
     private fun showInitials() {
+        (background as? Animatable)?.stop()
         photoLoaded = false
         background = initialsBackground
         text = initials
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateAnimation()
+    }
+
+    override fun onDetachedFromWindow() {
+        (background as? Animatable)?.stop()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        updateAnimation()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateAnimation()
+    }
+
+    private fun updateAnimation() {
+        val animation = background as? Animatable ?: return
+        if (isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
+            if (!animation.isRunning) animation.start()
+        } else animation.stop()
     }
 
     companion object {
