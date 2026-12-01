@@ -100,7 +100,7 @@ class AgentContactsNavigationTest {
                     assertTrue(overflow.getGlobalVisibleRect(Rect()))
                     assertTrue(overflow.performClick())
                 }
-                onView(withText(R.string.agent_chat_history)).inRoot(isPlatformPopup()).check(matches(isDisplayed()))
+                awaitHistoryMenu()
                 pressBack()
                 instrumentation.runOnMainSync {
                     activity.onBackPressedDispatcher.onBackPressed()
@@ -167,6 +167,20 @@ class AgentContactsNavigationTest {
     private fun capture(activity: MainActivity, name: String) {
         activity.cacheDir.resolve(name).outputStream().use {
             activity.window.decorView.drawToBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun awaitHistoryMenu() {
+        val item = onView(withText(R.string.agent_chat_history)).inRoot(isPlatformPopup())
+        val deadline = SystemClock.uptimeMillis() + 3000
+        while (true) {
+            try {
+                item.check(matches(isDisplayed()))
+                return
+            } catch (e: AssertionError) {
+                if (SystemClock.uptimeMillis() >= deadline) throw e
+                SystemClock.sleep(50)
+            }
         }
     }
 
