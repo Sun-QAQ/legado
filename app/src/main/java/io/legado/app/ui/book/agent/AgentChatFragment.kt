@@ -5,9 +5,8 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -48,6 +47,7 @@ import io.legado.app.ui.association.ImportBookSourceDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.dialog.PhotoDialog
+import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.imeHeight
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
@@ -153,15 +153,11 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     @OptIn(FlowPreview::class)
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         if (savedInstanceState != null) pendingCameraPath = savedInstanceState.getString("agentCameraPath")
-        setSupportToolbar(binding.titleBar.toolbar)
         binding.titleBar.setNavigationOnClickListener {
             (requireActivity() as MainActivity).closeAgentChat()
         }
+        binding.titleBar.toolbar.findViewById<View>(R.id.agent_chat_options).setOnClickListener(::showChatOptions)
         val palette = ThemePalette(requireContext())
-        binding.titleBar.toolbar.overflowIcon =
-            ContextCompat.getDrawable(requireContext(), R.drawable.ic_more_vert)?.mutate()?.apply {
-                setTint(palette.text)
-            }
         binding.root.setBackgroundColor(palette.background)
         binding.chatSurface.setBackgroundColor(ColorUtils.blendARGB(palette.background, palette.accent, 0.08f))
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
@@ -522,7 +518,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         binding.btnSend.alpha = if (binding.btnSend.isEnabled) 1f else 0.4f
         binding.composer.isVisible = !viewModel.contactReady.value || contactAvailable
         binding.agentArchivedNotice.isVisible = viewModel.contactReady.value && !contactAvailable
-        binding.titleBar.menu.findItem(R.id.menu_new_chat)?.isVisible = ready
         binding.localModelControls.isVisible = ready && !cloud
         binding.tvSupplierModel.isEnabled = ready && !cloud && !busy && !waiting
         binding.tvSupplierModel.alpha = if (binding.tvSupplierModel.isEnabled) 1f else 0.4f
@@ -595,15 +590,24 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         super.onDestroyView()
     }
 
-    override fun onCompatCreateOptionsMenu(menu: Menu) {
-        menuInflater.inflate(R.menu.ai_agent, menu)
+    private fun showChatOptions(anchor: View) {
+        PopupMenu(requireContext(), anchor, Gravity.END).apply {
+            inflate(R.menu.ai_agent)
+            menu.findItem(R.id.menu_new_chat).isVisible = viewModel.contactReady.value && contactAvailable
+            menu.applyTint(requireContext())
+            setOnMenuItemClickListener {
+                onChatOptionSelected(it.itemId)
+                true
+            }
+            show()
+        }
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem) {
-        if ((!viewModel.canChangeConversation() || !viewModel.contactReady.value) && item.itemId in listOf(
+    private fun onChatOptionSelected(option: Int) {
+        if ((!viewModel.canChangeConversation() || !viewModel.contactReady.value) && option in listOf(
                 R.id.menu_new_chat, R.id.menu_chat_history, R.id.menu_clear_chat
             )) return
-        when (item.itemId) {
+        when (option) {
             R.id.menu_new_chat -> {
                 if (viewModel.isNewConversation()) {
                     toastOnUi(R.string.agent_already_new_chat)

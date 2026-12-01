@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:minHeight="56dp"
-    android:orientation="horizontal"
-    android:paddingEnd="8dp">
+    android:orientation="horizontal">
 
     <io.legado.app.ui.book.agent.AgentContactAvatar
         android:id="@+id/agent_title_avatar"
@@ -43,5 +43,15 @@
             tools:text="Local AI" />
 
     </LinearLayout>
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/agent_chat_options"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/agent_chat_options"
+        android:padding="12dp"
+        app:srcCompat="@drawable/ic_more_vert"
+        app:tint="@color/primaryText" />
 
 </LinearLayout>

@@ -6,14 +6,18 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
-import androidx.appcompat.widget.ActionMenuView
-import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
 import androidx.core.view.drawToBitmap
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -92,11 +96,13 @@ class AgentContactsNavigationTest {
                     assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
                     capture(activity, "agent_chat_preview.png")
-                    val toolbar = agentView(activity, firstKey)!!.findViewById<Toolbar>(R.id.toolbar)
-                    val overflow = toolbar.children.filterIsInstance<ActionMenuView>().single().getChildAt(0)
+                    val overflow = agentView(activity, firstKey)!!.findViewById<View>(R.id.agent_chat_options)
                     assertTrue(overflow.getGlobalVisibleRect(Rect()))
                     assertTrue(overflow.performClick())
-                    toolbar.dismissPopupMenus()
+                }
+                onView(withText(R.string.agent_chat_history)).inRoot(isPlatformPopup()).check(matches(isDisplayed()))
+                pressBack()
+                instrumentation.runOnMainSync {
                     activity.onBackPressedDispatcher.onBackPressed()
                     assertTrue(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertEquals("联系人甲", activity.findViewById<EditText>(R.id.contact_search).text.toString())
