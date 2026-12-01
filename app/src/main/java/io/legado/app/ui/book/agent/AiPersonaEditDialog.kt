@@ -89,8 +89,10 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
         }
         val ready = state.persona != null && !state.busy
         binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = ready
-        binding.chooseAvatar.isEnabled = ready
-        binding.removeAvatar.isEnabled = ready
+        listOf(binding.chooseAvatar, binding.removeAvatar).forEach {
+            it.isEnabled = ready
+            it.alpha = if (ready) 1f else 0.5f
+        }
         binding.removeAvatar.isVisible = state.avatar != null
         binding.tvName.isEnabled = state.persona != null
         binding.tvPrompt.isEnabled = state.persona != null

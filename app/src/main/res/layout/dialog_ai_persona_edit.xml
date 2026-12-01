@@ -64,7 +64,8 @@
                             android:layout_height="wrap_content"
                             android:minHeight="48dp"
                             android:text="@string/ai_persona_choose_avatar"
-                            android:textAllCaps="false" />
+                            android:textAllCaps="false"
+                            android:textColor="@color/primaryText" />
 
                         <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/remove_avatar"
@@ -74,6 +75,7 @@
                             android:minHeight="48dp"
                             android:text="@string/ai_persona_remove_avatar"
                             android:textAllCaps="false"
+                            android:textColor="@color/secondaryText"
                             android:visibility="gone" />
 
                     </LinearLayout>
