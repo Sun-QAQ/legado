@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_contacts">AI Contacts</string>
     <string name="agent_contact_search">Search contacts</string>
     <string name="agent_contact_clear_search">Clear contact search</string>
     <string name="agent_contact_add">Add persona</string>

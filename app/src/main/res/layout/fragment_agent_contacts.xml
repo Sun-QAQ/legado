@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:attachToActivity="false"
-        app:title="@string/agent_contacts" />
+        app:title="@string/agent" />
 
     <LinearLayout
         android:id="@+id/search_bar"

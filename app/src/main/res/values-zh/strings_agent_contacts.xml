@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_contacts">AI 通讯录</string>
     <string name="agent_contact_search">搜索联系人</string>
     <string name="agent_contact_clear_search">清空联系人搜索</string>
     <string name="agent_contact_add">添加人格</string>
