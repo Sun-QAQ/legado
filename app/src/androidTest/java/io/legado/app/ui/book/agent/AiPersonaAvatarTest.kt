@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.SeekBar
+import android.widget.TextView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -24,8 +25,12 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.content.FileProvider
 import androidx.core.view.children
 import androidx.core.view.drawToBitmap
+import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -51,7 +56,7 @@ class AiPersonaAvatarTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun savesPickedPhotoShowsItInChatAndOnlyRemovesItWhenSaved() {
+    fun savesPickedPhotoAndEditsThePersonaFromItsChatHeader() {
         val context = instrumentation.targetContext
         val prefs = context.defaultSharedPreferences
         val showAi = prefs.getBoolean(PreferKey.showAi, true)
@@ -153,20 +158,47 @@ class AiPersonaAvatarTest {
                 instrumentation.runOnMainSync { assertTrue(row.performClick()) }
                 await("chat avatars") {
                     activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).hasPhoto() &&
-                        activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).hasPhoto()
+                        activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).hasPhoto() &&
+                        activity.findViewById<View>(R.id.agent_persona_header).isClickable
                 }
-            }
-
-            ActivityScenario.launch(AiPersonaManageActivity::class.java).use { scenario ->
-                val editor = openEditor(scenario, persona)
-                await("removal button") { editor.requireView().findViewById<View>(R.id.remove_avatar).isShown }
+                lateinit var chat: AgentChatFragment
+                scenario.onActivity {
+                    chat = it.supportFragmentManager.findFragmentByTag(AgentContactKey(persona.id).tag) as AgentChatFragment
+                }
+                val newName = "星河 · 头像测试"
+                val newPrompt = "你是更新后的合成测试人格。"
+                onView(withId(R.id.agent_title_avatar)).perform(click())
+                val avatarEditor = awaitEditor(chat.childFragmentManager)
                 instrumentation.runOnMainSync {
-                    editor.requireView().findViewById<View>(R.id.remove_avatar).performClick()
-                    save(editor)
+                    val view = avatarEditor.requireView()
+                    assertEquals(name, view.findViewById<EditText>(R.id.tv_name).text.toString())
+                    view.findViewById<EditText>(R.id.tv_name).setText(newName)
+                    view.findViewById<EditText>(R.id.tv_prompt).setText(newPrompt)
+                    save(avatarEditor)
                 }
-                await("avatar removed") { !editor.isAdded }
+                await("updated name in chat") {
+                    !avatarEditor.isAdded &&
+                        activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString() == newName &&
+                        activity.findViewById<TextView>(R.id.agent_empty_name).text.toString() == newName
+                }
+
+                onView(withId(R.id.tv_agent_persona)).perform(click())
+                val nameEditor = awaitEditor(chat.childFragmentManager)
+                instrumentation.runOnMainSync {
+                    val view = nameEditor.requireView()
+                    assertEquals(newName, view.findViewById<EditText>(R.id.tv_name).text.toString())
+                    assertEquals(newPrompt, view.findViewById<EditText>(R.id.tv_prompt).text.toString())
+                    assertTrue(view.findViewById<View>(R.id.remove_avatar).performClick())
+                    save(nameEditor)
+                }
+                await("updated avatar in chat") {
+                    !nameEditor.isAdded &&
+                        activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).text.toString() == "星" &&
+                        activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).text.toString() == "星"
+                }
                 val updated = requireNotNull(appDb.aiPersonaDao.get(persona.id))
-                assertEquals(persona.prompt, updated.prompt)
+                assertEquals(newName, updated.name)
+                assertEquals(newPrompt, updated.prompt)
                 assertNull(updated.avatar)
             }
         } finally {
@@ -301,14 +333,18 @@ class AiPersonaAvatarTest {
         scenario: ActivityScenario<AiPersonaManageActivity>,
         persona: AiPersona
     ): AiPersonaEditDialog {
-        lateinit var activity: AiPersonaManageActivity
+        lateinit var manager: FragmentManager
         scenario.onActivity {
-            activity = it
+            manager = it.supportFragmentManager
             it.edit(persona)
         }
+        return awaitEditor(manager)
+    }
+
+    private fun awaitEditor(manager: FragmentManager): AiPersonaEditDialog {
         lateinit var editor: AiPersonaEditDialog
         await("persona editor") {
-            val dialog = activity.supportFragmentManager.fragments.filterIsInstance<AiPersonaEditDialog>().singleOrNull()
+            val dialog = manager.fragments.filterIsInstance<AiPersonaEditDialog>().singleOrNull()
             if (dialog?.view?.findViewById<View>(R.id.choose_avatar)?.isEnabled == true) {
                 editor = dialog
                 true

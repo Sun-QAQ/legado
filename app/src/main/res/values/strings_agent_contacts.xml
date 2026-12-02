@@ -19,6 +19,7 @@
     <string name="agent_contacts_load_failed">Couldn’t load contacts</string>
     <string name="agent_back_to_contacts">Back to AI contacts</string>
     <string name="agent_chat_options">Chat options</string>
+    <string name="agent_edit_chat_persona">Edit persona %1$s</string>
     <string name="agent_contact_say_hello">Send a message to start chatting</string>
     <string name="agent_message_contact">Message %1$s</string>
     <string name="agent_contact_archived">This contact is archived. You can still read its chat history.</string>

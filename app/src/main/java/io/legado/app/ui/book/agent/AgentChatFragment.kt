@@ -158,6 +158,9 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             (requireActivity() as MainActivity).closeAgentChat()
         }
         binding.titleBar.toolbar.findViewById<View>(R.id.agent_chat_options).setOnClickListener(::showChatOptions)
+        binding.titleBar.toolbar.findViewById<View>(R.id.agent_persona_header).setOnClickListener {
+            editContactPersona()
+        }
         val palette = ThemePalette(requireContext())
         binding.root.setBackgroundColor(palette.background)
         binding.chatSurface.setBackgroundColor(ColorUtils.blendARGB(palette.background, palette.accent, 0.08f))
@@ -337,15 +340,32 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
 
     private fun renderContact(name: String) {
-        binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_persona).text = name
-        binding.titleBar.toolbar.findViewById<TextView>(R.id.tv_agent_contact_type).setText(
+        val toolbar = binding.titleBar.toolbar
+        toolbar.findViewById<View>(R.id.agent_persona_header).apply {
+            val editable = canEditContactPersona()
+            isClickable = editable
+            isFocusable = editable
+            contentDescription = if (editable) getString(R.string.agent_edit_chat_persona, name) else null
+        }
+        toolbar.findViewById<TextView>(R.id.tv_agent_persona).text = name
+        toolbar.findViewById<TextView>(R.id.tv_agent_contact_type).setText(
             if (contactKey.hermesId == null) R.string.agent_contact_local else R.string.agent_cloud_hermes
         )
-        binding.titleBar.toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar)
+        toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar)
             .bind(contactKey, name, contactAvatar)
         binding.agentEmptyAvatar.bind(contactKey, name, contactAvatar)
         binding.agentEmptyName.text = name
         binding.etInput.hint = getString(R.string.agent_message_contact, name)
+    }
+
+    private fun canEditContactPersona(): Boolean = contactKey.hermesId == null && contactAvailable
+
+    private fun editContactPersona() {
+        if (!canEditContactPersona() || childFragmentManager.isStateSaved) return
+        val tag = AiPersonaEditDialog::class.simpleName
+        if (childFragmentManager.findFragmentByTag(tag) == null) {
+            AiPersonaEditDialog(contactKey.personaId).showNow(childFragmentManager, tag)
+        }
     }
 
     private fun updateEmptyState() {

@@ -19,6 +19,7 @@
     <string name="agent_contacts_load_failed">无法加载联系人</string>
     <string name="agent_back_to_contacts">返回 AI 通讯录</string>
     <string name="agent_chat_options">聊天选项</string>
+    <string name="agent_edit_chat_persona">编辑人格 %1$s</string>
     <string name="agent_contact_say_hello">发条消息开始聊天</string>
     <string name="agent_message_contact">给 %1$s 发消息</string>
     <string name="agent_contact_archived">此联系人已归档，仍可查看历史会话。</string>
