@@ -9,7 +9,7 @@
         app:showAsAction="always" />
 
     <item
-        android:id="@id/menu_manage_persona"
+        android:id="@+id/menu_manage_persona"
         android:title="@string/agent_manage_persona"
         app:showAsAction="never" />
 

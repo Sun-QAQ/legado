@@ -40,12 +40,6 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_manage_persona"
-        android:icon="@drawable/ic_personality"
-        android:title="@string/agent_manage_persona"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_manage_tools"
         android:icon="@drawable/ic_build"
         android:title="@string/agent_tools"
