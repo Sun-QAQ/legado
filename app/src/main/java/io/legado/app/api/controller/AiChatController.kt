@@ -3,6 +3,7 @@ package io.legado.app.api.controller
 import android.app.Application
 import androidx.lifecycle.ViewModelStore
 import com.google.gson.JsonParser
+import io.legado.app.R
 import io.legado.app.api.ReturnData
 import io.legado.app.data.appDb
 import io.legado.app.ui.book.agent.AgentViewModel
@@ -181,6 +182,7 @@ class AiChatController(private val hermesConnectionId: String? = null) {
             "persona" -> {
                 check(!agent.waiting.value) { "生成时不能切换角色" }
                 val id = text("id").toLong()
+                check(agent.canSelectPersona(id)) { appCtx.getString(R.string.agent_persona_requires_new_chat) }
                 if (id == 0L) agent.selectDefaultPersona() else {
                     val persona = withContext(Dispatchers.IO) { appDb.aiPersonaDao.get(id) }
                     check(persona != null) { "角色已删除" }

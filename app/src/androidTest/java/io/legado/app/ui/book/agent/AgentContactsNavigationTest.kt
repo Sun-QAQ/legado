@@ -47,6 +47,7 @@ class AgentContactsNavigationTest {
         val prefs = context.defaultSharedPreferences
         val showAi = prefs.getBoolean(PreferKey.showAi, true)
         val previousSupplier = prefs.getLong(PreferKey.aiSupplierId, 0L)
+        val previousPersona = prefs.getLong(PreferKey.aiPersonaId, 0L)
         val now = System.currentTimeMillis() + 60000
         val first = AiPersona(now, "星河 · 测试联系人甲", "联系人的独立提示词甲", now)
         val second = AiPersona(now + 1, "松枝 · 测试联系人乙", "联系人的独立提示词乙", now + 1)
@@ -56,7 +57,8 @@ class AgentContactsNavigationTest {
         val other = conversation(second, "乙的独立会话", now + 2)
         lateinit var activity: MainActivity
         try {
-            prefs.edit().putBoolean(PreferKey.showAi, true).putLong(PreferKey.aiSupplierId, supplier.id).apply()
+            prefs.edit().putBoolean(PreferKey.showAi, true)
+                .putLong(PreferKey.aiSupplierId, supplier.id).putLong(PreferKey.aiPersonaId, second.id).apply()
             appDb.aiPersonaDao.insert(first, second)
             appDb.aiSourceDao.insert(supplier)
             listOf(older, newest, other).forEach(appDb.aiConversationDao::insert)
@@ -92,6 +94,14 @@ class AgentContactsNavigationTest {
                     assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertTrue(systemPrompt(agent).contains(first.prompt))
                     assertFalse(systemPrompt(agent).contains(second.prompt))
+                    assertFalse(agent.canSelectPersona(second.id))
+                    agent.selectPersona(second.id, second.name, second.prompt)
+                    agent.selectDefaultPersona()
+                    agent.restorePersona(listOf(first, second))
+                    agent.updateContactPersona(second)
+                    assertEquals(first.id, agent.currentPersonaId.value)
+                    assertTrue(systemPrompt(agent).contains(first.prompt))
+                    assertFalse(systemPrompt(agent).contains(second.prompt))
                     assertTrue(agent.matchesContact(appDb.aiConversationDao.summary(older.id)!!))
                     assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
@@ -122,9 +132,18 @@ class AgentContactsNavigationTest {
                 instrumentation.runOnMainSync {
                     assertTrue(row(activity, first.name)!!.performClick())
                     assertEquals("保留甲的草稿", activity.findViewById<EditText>(R.id.et_input).text.toString())
-                    checkNotNull(chatModel(activity, firstKey)).deleteAllConversations()
+                    checkNotNull(chatModel(activity, firstKey)).newConversation()
                 }
                 await { chatModel(activity, firstKey)?.currentConversationId?.value == null }
+                instrumentation.runOnMainSync {
+                    val agent = checkNotNull(chatModel(activity, firstKey))
+                    agent.selectPersona(second.id, second.name, second.prompt)
+                    assertEquals(first.id, agent.currentPersonaId.value)
+                    assertFalse(agent.canSelectPersona(second.id))
+                    assertTrue(systemPrompt(agent).contains(first.prompt))
+                    agent.deleteAllConversations()
+                }
+                await { !appDb.aiConversationDao.exists(older.id) && !appDb.aiConversationDao.exists(newest.id) }
                 assertFalse(appDb.aiConversationDao.exists(older.id))
                 assertFalse(appDb.aiConversationDao.exists(newest.id))
                 assertTrue(appDb.aiConversationDao.exists(other.id))
@@ -134,7 +153,8 @@ class AgentContactsNavigationTest {
             appDb.aiPersonaDao.delete(first.id)
             appDb.aiPersonaDao.delete(second.id)
             appDb.aiSourceDao.delete(supplier)
-            prefs.edit().putBoolean(PreferKey.showAi, showAi).putLong(PreferKey.aiSupplierId, previousSupplier).apply()
+            prefs.edit().putBoolean(PreferKey.showAi, showAi)
+                .putLong(PreferKey.aiSupplierId, previousSupplier).putLong(PreferKey.aiPersonaId, previousPersona).apply()
         }
     }
 

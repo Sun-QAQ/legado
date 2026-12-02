@@ -39,7 +39,6 @@ class AiPersonaManageActivity :
             appDb.aiPersonaDao.observeAll().catch {
                 AppLog.put("AI人格管理界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(kotlinx.coroutines.Dispatchers.IO).conflate().collect {
-                adapter.currentId = viewModel.resolveCurrent(it)
                 val defaultPersona = AiPersona(
                     id = AiPersona.DEFAULT_ID,
                     name = getString(R.string.agent_persona_default),
@@ -68,12 +67,6 @@ class AiPersonaManageActivity :
 
     override fun edit(aiPersona: AiPersona) {
         showDialogFragment(AiPersonaEditDialog(aiPersona.id))
-    }
-
-    override fun select(aiPersona: AiPersona) {
-        viewModel.select(aiPersona)
-        adapter.currentId = aiPersona.id
-        toastOnUi(getString(R.string.agent_persona_switched, aiPersona.name))
     }
 
     override fun delete(aiPersona: AiPersona) {

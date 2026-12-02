@@ -12,6 +12,7 @@
     <string name="ai_persona_avatar_read_error">无法打开所选图片</string>
     <string name="ai_persona_load_error">无法加载人格</string>
     <string name="ai_persona_save_error">无法保存人格</string>
+    <string name="agent_persona_requires_new_chat">请新建本地对话后再选择其他人格。</string>
     <string name="agent_contact_local">本地 AI</string>
     <string name="agent_contact_no_messages">还没有会话</string>
     <string name="agent_contacts_no_results">没有匹配的联系人</string>

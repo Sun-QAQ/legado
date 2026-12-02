@@ -4,27 +4,18 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
+import androidx.core.view.isGone
 import androidx.recyclerview.widget.DiffUtil
 import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.databinding.ItemAiPersonaBinding
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
 
 class AiPersonaAdapter(
     context: Context,
     private val callBack: CallBack
 ) : RecyclerAdapter<AiPersona, ItemAiPersonaBinding>(context) {
-
-    var currentId: Long = 0L
-        set(value) {
-            if (field != value) {
-                field = value
-                notifyDataSetChanged()
-            }
-        }
 
     val diffItemCallback = object : DiffUtil.ItemCallback<AiPersona>() {
 
@@ -50,17 +41,12 @@ class AiPersonaAdapter(
         item: AiPersona,
         payloads: MutableList<Any>
     ) {
-        val prefix = if (item.id == currentId) {
-            "[${context.getString(R.string.ai_source_current)}] "
-        } else {
-            ""
-        }
-        binding.tvName.text = prefix + item.name
-        binding.tvName.setTextColor(if (item.id == currentId) context.accentColor else context.primaryTextColor)
+        binding.tvName.text = item.name
         binding.tvPrompt.text = item.prompt.ifBlank {
             context.getString(R.string.ai_persona_prompt)
         }
         binding.avatar.bind(AgentContactKey(item.id), item.name, item.avatar)
+        binding.ivMenuMore.isGone = item.id == AiPersona.DEFAULT_ID
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemAiPersonaBinding) {
@@ -76,14 +62,12 @@ class AiPersonaAdapter(
 
     private fun showMenu(view: View, position: Int) {
         val persona = getItem(position) ?: return
+        if (persona.id == AiPersona.DEFAULT_ID) return
         val popupMenu = PopupMenu(context, view)
         popupMenu.inflate(R.menu.ai_persona_item)
-        popupMenu.menu.findItem(R.id.menu_del).isVisible = persona.id != AiPersona.DEFAULT_ID
         popupMenu.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.menu_select_persona_use -> callBack.select(persona)
-                R.id.menu_del -> callBack.delete(persona)
-            }
+            if (menuItem.itemId != R.id.menu_del) return@setOnMenuItemClickListener false
+            callBack.delete(persona)
             true
         }
         popupMenu.show()
@@ -91,7 +75,6 @@ class AiPersonaAdapter(
 
     interface CallBack {
         fun edit(aiPersona: AiPersona)
-        fun select(aiPersona: AiPersona)
         fun delete(aiPersona: AiPersona)
     }
 

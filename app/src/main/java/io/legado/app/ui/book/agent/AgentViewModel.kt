@@ -259,11 +259,17 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun selectPersona(id: Long, name: String, prompt: String) {
+        if (!canSelectPersona(id)) return
         setPersona(id, name, prompt)
         scheduleConversationSave()
     }
 
+    internal fun canSelectPersona(id: Long): Boolean =
+        contactKey == null && !isHermes &&
+            (_currentConversationId.value == null || _currentPersonaId.value == id)
+
     private fun setPersona(id: Long, name: String, prompt: String) {
+        if (contactKey?.let { it.personaId != id } == true) return
         if (contactKey == null) personaSelection.select(id)
         _currentPersonaId.value = id
         currentPersonaPrompt = prompt
@@ -271,11 +277,19 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun restorePersona(personas: List<AiPersona>) {
-        personaSelection.reload()
-        val restoredId = personaSelection.resolve(personas.mapTo(HashSet()) { it.id })
-        val persona = personas.firstOrNull { it.id == restoredId }
+        if (contactKey != null || isHermes) return
+        val restoredId = if (_currentConversationId.value != null) {
+            // 已保存会话继续使用自己的角色，只有空白新对话才跟随全局选择。
+            _currentPersonaId.value
+        } else {
+            personaSelection.reload()
+            personaSelection.resolve(personas.mapTo(HashSet()) { it.id })
+        }
+        val persona = personas.firstOrNull { it.id != 0L && it.id == restoredId }
         if (persona == null) {
-            if (_currentPersonaId.value != 0L || currentPersonaPrompt != DEFAULT_AGENT_PERSONA_PROMPT) {
+            if (restoredId == 0L &&
+                (_currentPersonaId.value != 0L || currentPersonaPrompt != DEFAULT_AGENT_PERSONA_PROMPT)
+            ) {
                 selectDefaultPersona()
             }
             return
@@ -356,8 +370,12 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal fun updateContactPersona(persona: AiPersona?) {
-        contactPersona = persona?.takeIf { contactKey == AgentContactKey(it.id) }
-        if (persona != null && contactPersona != null) {
+        val key = contactKey ?: return
+        if (key.hermesId != null || key.personaId == 0L ||
+            (persona != null && persona.id != key.personaId)
+        ) return
+        contactPersona = persona
+        if (persona != null) {
             setPersona(persona.id, persona.name, persona.prompt)
         }
     }
@@ -386,6 +404,7 @@ class AgentViewModel @JvmOverloads constructor(
         _currentConversationId.value == null && _messages.value.isEmpty() && canSwitchAgent()
 
     internal suspend fun switchAgent(connectionId: String?) {
+        if (contactKey != null) return
         if (connectionId == _hermes.value?.connectionId) {
             if (connectionId == null && isNewConversation()) {
                 ++conversationSelection
