@@ -128,11 +128,13 @@ class AgentCreatePersonaTest {
             appDb.aiSourceDao.delete(supplier)
             file.delete()
             appDb.bookDao.delete(book)
-            prefs.edit().putLong(PreferKey.aiPersonaId, previousPersona).putBoolean(PreferKey.showAi, previousShowAi)
+            val restored = prefs.edit().putLong(PreferKey.aiPersonaId, previousPersona)
+                .putBoolean(PreferKey.showAi, previousShowAi)
                 .remove("${PreferKey.aiPersonaModel}.$personaId")
                 .remove("${PreferKey.aiPersonaDisabledTools}.$personaId")
-                .apply()
+                .commit()
             server.stop()
+            assertTrue(restored)
         }
     }
 

@@ -27,9 +27,9 @@ class AiToolManageActivityTest {
         val prefs = context.defaultSharedPreferences
         val key = PreferKey.aiDisabledTools
         val previous = prefs.getStringSet(key, null)?.toSet()
-        val personaId = -43210L
+        val personaId = -System.currentTimeMillis()
         val personaKey = "${PreferKey.aiPersonaDisabledTools}.$personaId"
-        val otherId = -43211L
+        val otherId = personaId - 1L
         val otherKey = "${PreferKey.aiPersonaDisabledTools}.$otherId"
         val defaultTools = AgentToolPreferences.disabled(context, AiPersona.DEFAULT_ID)
         val personaName = "工具设置测试人格"
@@ -101,7 +101,7 @@ class AiToolManageActivityTest {
                 }
             }
         } finally {
-            prefs.edit().putStringSet(key, previous).remove(personaKey).remove(otherKey).apply()
+            assertTrue(prefs.edit().putStringSet(key, previous).remove(personaKey).remove(otherKey).commit())
         }
         assertEquals(defaultTools, AgentToolPreferences.disabled(context, AiPersona.DEFAULT_ID))
     }
