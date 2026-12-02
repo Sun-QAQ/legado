@@ -34,6 +34,8 @@ interface AgentToolContext {
 
     suspend fun saveBookSource(): String
 
+    suspend fun createPersona(name: String, prompt: String): String
+
     suspend fun createAiBook(
         type: String,
         theme: String,

@@ -26,6 +26,9 @@ interface AiPersonaDao {
     @Query("select * from aiPersonas where id = :id")
     fun get(id: Long): AiPersona?
 
+    @Query("select id from aiPersonas where id != 0 and name = :name and prompt = :prompt limit 1")
+    fun findMatchingId(name: String, prompt: String): Long?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg aiPersona: AiPersona)
 

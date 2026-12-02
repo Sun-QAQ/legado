@@ -1329,7 +1329,9 @@ class AgentViewModel @JvmOverloads constructor(
                     val arguments =
                         function.get("arguments")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
                     val result = executeTool(name, arguments)
-                    if (name == "create_book_source" || name == "edit_book_source") {
+                    if (name == "create_book_source" || name == "edit_book_source" ||
+                        name == AgentTools.CREATE_PERSONA
+                    ) {
                         finalText = result.text
                     }
                     history.add(
@@ -2264,6 +2266,35 @@ class AgentViewModel @JvmOverloads constructor(
             else -> result.lineSequence().firstOrNull()?.take(60)
                 ?: getString(R.string.agent_step_unknown_result)
         }
+    }
+
+    override suspend fun createPersona(name: String, prompt: String): String {
+        val personaName = name.trim()
+        val personaPrompt = prompt.trim()
+        if (personaName.isEmpty() || personaName.length > AgentTools.PERSONA_NAME_LIMIT ||
+            personaName.any { it.isISOControl() }
+        ) {
+            throw NoStackTraceException(getString(R.string.agent_create_persona_name_invalid, AgentTools.PERSONA_NAME_LIMIT))
+        }
+        if (personaPrompt.isEmpty() || personaPrompt.length > AgentTools.PERSONA_PROMPT_LIMIT) {
+            throw NoStackTraceException(getString(R.string.agent_create_persona_prompt_invalid, AgentTools.PERSONA_PROMPT_LIMIT))
+        }
+        val created = withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            appDb.runInTransaction<Boolean> {
+                val dao = appDb.aiPersonaDao
+                if (dao.findMatchingId(personaName, personaPrompt) != null) return@runInTransaction false
+                // 保持在常见 JSON 客户端可精确表示的范围内，并避开手动编辑器使用的毫秒时间戳。
+                var id = kotlin.random.Random.nextLong(1L shl 52, 1L shl 53)
+                while (dao.get(id) != null) id = kotlin.random.Random.nextLong(1L shl 52, 1L shl 53)
+                dao.insert(AiPersona(id = id, name = personaName, prompt = personaPrompt))
+                true
+            }
+        }
+        return getString(
+            if (created) R.string.agent_create_persona_done else R.string.agent_create_persona_exists,
+            personaName
+        )
     }
 
     override suspend fun createAiBook(

@@ -768,6 +768,10 @@
     <string name="agent_step_library_stats_done">书源 %1$d 个，书籍 %2$d 本</string>
     <string name="agent_step_library_stats_done_short">书库统计完成</string>
     <string name="agent_step_unknown_result">完成</string>
+    <string name="agent_create_persona_name_invalid">请输入 1 至 %1$d 个字符的单行人格名称。</string>
+    <string name="agent_create_persona_prompt_invalid">请输入 1 至 %1$d 个字符的人格提示词。</string>
+    <string name="agent_create_persona_done">已创建人格「%1$s」，可以在 AI 联系人列表中打开。</string>
+    <string name="agent_create_persona_exists">AI 联系人列表中已有相同的人格「%1$s」。</string>
     <string name="agent_week">本周</string>
     <string name="agent_month">本月</string>
     <string name="agent_send">发送</string>

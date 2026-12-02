@@ -775,6 +775,10 @@
     <string name="agent_step_library_stats_done">%1$d sources, %2$d books</string>
     <string name="agent_step_library_stats_done_short">Library stats generated</string>
     <string name="agent_step_unknown_result">Done</string>
+    <string name="agent_create_persona_name_invalid">Enter a single-line persona name between 1 and %1$d characters.</string>
+    <string name="agent_create_persona_prompt_invalid">Enter a persona prompt between 1 and %1$d characters.</string>
+    <string name="agent_create_persona_done">Created persona “%1$s”. You can open it from the AI contact list.</string>
+    <string name="agent_create_persona_exists">The same persona “%1$s” already exists in the AI contact list.</string>
     <string name="agent_week">This week</string>
     <string name="agent_month">This month</string>
     <string name="agent_send">Send</string>
