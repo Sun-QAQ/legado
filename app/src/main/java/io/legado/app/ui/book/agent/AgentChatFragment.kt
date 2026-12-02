@@ -594,6 +594,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         PopupMenu(requireContext(), anchor, Gravity.END).apply {
             inflate(R.menu.ai_agent)
             menu.findItem(R.id.menu_new_chat).isVisible = viewModel.contactReady.value && contactAvailable
+            menu.findItem(R.id.menu_manage_tools).isVisible = contactKey.hermesId == null
             menu.applyTint(requireContext())
             setOnMenuItemClickListener {
                 onChatOptionSelected(it.itemId)
@@ -625,7 +626,9 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
             R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()
             R.id.menu_manage_presets -> startActivity<AiPresetManageActivity>()
-            R.id.menu_manage_tools -> startActivity<AiToolManageActivity>()
+            R.id.menu_manage_tools -> startActivity(
+                AiToolManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
+            )
             R.id.menu_clear_chat -> {
                 alert(R.string.agent_clear_chat) {
                     setMessage(R.string.agent_clear_chat_confirm)

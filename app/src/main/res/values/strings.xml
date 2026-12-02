@@ -779,6 +779,7 @@
     <string name="agent_month">This month</string>
     <string name="agent_send">Send</string>
     <string name="agent_tools">Tools</string>
+    <string name="agent_tool_disabled">This persona has disabled %1$s</string>
     <string name="agent_tools_all">All tools</string>
     <string name="agent_tools_all_partial">All tools (%1$d/%2$d enabled)</string>
     <string name="ai_image_source">Image provider</string>

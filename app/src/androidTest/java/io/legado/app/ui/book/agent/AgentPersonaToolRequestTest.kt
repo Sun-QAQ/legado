@@ -7,17 +7,73 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.entities.AiSource
+import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.putPrefLong
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
 /** 验证真实请求构建路径；使用合成工具结果，不发送 AI 请求或保存会话。 */
 @RunWith(AndroidJUnit4::class)
 class AgentPersonaToolRequestTest {
+    @Test
+    fun activePersonaControlsToolSchemasAndBlocksDisabledCalls() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.defaultSharedPreferences
+        val legacyKey = PreferKey.aiDisabledTools
+        val legacy = prefs.getStringSet(legacyKey, null)?.toSet()
+        val previousPersonaId = context.getPrefLong(PreferKey.aiPersonaId)
+        val firstPersonaId = -43212L
+        val secondPersonaId = -43213L
+        val tool = "web_search"
+        val agent = AgentViewModel(context.applicationContext as Application, restoreLatestConversation = false)
+        val supplier = AiSource(model = "synthetic-test")
+        val build = AgentViewModel::class.java.getDeclaredMethod(
+            "buildChatRequest", AiSource::class.java, List::class.java
+        ).apply { isAccessible = true }
+        fun request() = build.invoke(agent, supplier, emptyList<AgentChatTurn>()) as JsonObject
+        fun JsonObject.toolNames() = getAsJsonArray("tools")?.map {
+            it.asJsonObject.getAsJsonObject("function").get("name").asString
+        }.orEmpty()
+        val execute = AgentViewModel::class.java.getDeclaredMethod(
+            "executeTool", String::class.java, String::class.java, Boolean::class.javaPrimitiveType,
+            Continuation::class.java
+        ).apply { isAccessible = true }
+        try {
+            prefs.edit().putStringSet(legacyKey, setOf(tool)).apply()
+            AgentToolPreferences.setAllEnabled(context, firstPersonaId, true)
+            agent.selectPersona(firstPersonaId, "搜索人格", "合成人格")
+            assertTrue(tool in request().toolNames())
+            assertTrue(AgentToolPreferences.disabled(context, firstPersonaId).isEmpty())
+
+            agent.selectPersona(secondPersonaId, "无搜索人格", "合成人格")
+            assertFalse(tool in request().toolNames())
+            val result = suspendCoroutineUninterceptedOrReturn<Any> { continuation ->
+                execute.invoke(agent, tool, "{}", false, continuation)
+            }
+            val text = result.javaClass.getDeclaredField("text").apply { isAccessible = true }.get(result)
+            assertEquals("未知工具: $tool", text)
+
+            AgentToolPreferences.setAllEnabled(context, secondPersonaId, false)
+            assertFalse(request().has("tools"))
+            agent.selectPersona(firstPersonaId, "搜索人格", "合成人格")
+            assertTrue(tool in request().toolNames())
+        } finally {
+            prefs.edit()
+                .putStringSet(legacyKey, legacy)
+                .remove("${PreferKey.aiPersonaDisabledTools}.$firstPersonaId")
+                .remove("${PreferKey.aiPersonaDisabledTools}.$secondPersonaId")
+                .putLong(PreferKey.aiPersonaId, previousPersonaId)
+                .apply()
+        }
+    }
+
     @Test
     fun customPersonaSurvivesMultipleToolResultsAndSwitchesBackToDefault() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

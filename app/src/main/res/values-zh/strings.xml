@@ -772,6 +772,7 @@
     <string name="agent_month">本月</string>
     <string name="agent_send">发送</string>
     <string name="agent_tools">工具</string>
+    <string name="agent_tool_disabled">当前人格已关闭 %1$s</string>
     <string name="agent_tools_all">全部工具</string>
     <string name="agent_tools_all_partial">全部工具（已开启 %1$d/%2$d）</string>
     <string name="ai_image_source">生图供应商</string>

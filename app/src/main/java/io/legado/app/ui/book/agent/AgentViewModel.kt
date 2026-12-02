@@ -966,6 +966,10 @@ class AgentViewModel @JvmOverloads constructor(
 
     fun continueSearch() {
         if (_waiting.value || !canLoadMoreSearch || lastSearchKey.isBlank()) return
+        if ("search_books" in disabledPersonaTools()) {
+            context.toastOnUi(getString(R.string.agent_tool_disabled, "search_books"))
+            return
+        }
         cancelRequested = false
         requestTracker.track(viewModelScope.launch {
             _waiting.value = true
@@ -1706,7 +1710,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     private suspend fun runBookSourceAgent(task: String, initialize: suspend () -> String): String {
         val supplier = currentSupplier ?: return getString(R.string.agent_no_supplier)
-        val disabled = BookSourceAgent.disabledTools(AgentToolPreferences.disabled(context))
+        val disabled = BookSourceAgent.disabledTools(disabledPersonaTools())
         if ("update_book_source" in disabled || "save_book_source" in disabled) {
             return "书源子代理无法执行：更新草稿或保存书源工具已禁用，未修改书源。"
         }
@@ -2116,9 +2120,11 @@ class AgentViewModel @JvmOverloads constructor(
 
     private data class ExecutedAgentTool(val text: String, val readingContext: ChapterContext? = null)
 
+    private fun disabledPersonaTools() = AgentToolPreferences.disabled(context, _currentPersonaId.value)
+
     private suspend fun executeTool(name: String, arguments: String, sourceAgent: Boolean = false): ExecutedAgentTool {
         currentCoroutineContext().ensureActive()
-        val disabled = AgentToolPreferences.disabled(context).let {
+        val disabled = disabledPersonaTools().let {
             if (sourceAgent) BookSourceAgent.disabledTools(it) else BookSourceAgent.mainDisabledTools(it)
         }
         val questionContext = bookQuestionContext.takeUnless { sourceAgent }
@@ -2697,7 +2703,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun buildChatRequest(supplier: io.legado.app.data.entities.AiSource, requestTurns: List<AgentChatTurn>): JsonObject {
-        val disabledTools = BookSourceAgent.mainDisabledTools(AgentToolPreferences.disabled(context))
+        val disabledTools = BookSourceAgent.mainDisabledTools(disabledPersonaTools())
         val currentChapterTool = bookQuestionContext?.currentChapterTool(disabledTools)
         val toolOverview = listOfNotNull(
             AgentTools.overview(disabledTools).takeIf { it.isNotBlank() },

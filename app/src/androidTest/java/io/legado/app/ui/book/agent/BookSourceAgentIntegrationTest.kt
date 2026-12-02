@@ -16,7 +16,8 @@ import io.legado.app.data.entities.rule.ContentRule
 import io.legado.app.data.entities.rule.SearchRule
 import io.legado.app.data.entities.rule.TocRule
 import io.legado.app.utils.GSON
-import io.legado.app.utils.putPrefStringSet
+import io.legado.app.utils.defaultSharedPreferences
+import io.legado.app.utils.getPrefLong
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +32,9 @@ class BookSourceAgentIntegrationTest {
     @Test
     fun createAndEditUsePrivateRequestsAndPreserveOriginalSettings() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val previousDisabled = AgentToolPreferences.disabled(context)
+        val prefs = context.defaultSharedPreferences
+        val previousPersonaId = context.getPrefLong(PreferKey.aiPersonaId)
+        val personaId = -43214L
         val server = FixtureServer()
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
         val source = server.source()
@@ -41,7 +44,8 @@ class BookSourceAgentIntegrationTest {
             set(agent, AiSource(model = "synthetic-source-agent", baseUrl = server.baseUrl))
         }
         try {
-            context.putPrefStringSet(PreferKey.aiDisabledTools, mutableSetOf())
+            agent.selectPersona(personaId, "书源工具测试人格", "合成人格")
+            AgentToolPreferences.setAllEnabled(context, personaId, true)
             val created = agent.createBookSource(server.baseUrl, "创建合成测试书源")
             assertTrue(created, created.startsWith("书源创建成功"))
             val original = appDb.bookSourceDao.getBookSource(source.bookSourceUrl)!!
@@ -89,12 +93,15 @@ class BookSourceAgentIntegrationTest {
             val missing = agent.editBookSource(server.baseUrl + "/missing", "修复")
             assertTrue(missing.contains("未找到书源"))
             assertEquals(4, server.requests.size)
-            context.putPrefStringSet(PreferKey.aiDisabledTools, mutableSetOf("save_book_source"))
+            AgentToolPreferences.setEnabled(context, personaId, "save_book_source", false)
             val disabled = agent.editBookSource(source.bookSourceUrl, "修复")
             assertTrue(disabled.contains("工具已禁用"))
             assertEquals(4, server.requests.size)
         } finally {
-            context.putPrefStringSet(PreferKey.aiDisabledTools, previousDisabled.toMutableSet())
+            prefs.edit()
+                .remove("${PreferKey.aiPersonaDisabledTools}.$personaId")
+                .putLong(PreferKey.aiPersonaId, previousPersonaId)
+                .apply()
             appDb.bookSourceDao.delete(source.bookSourceUrl)
             server.stop()
         }

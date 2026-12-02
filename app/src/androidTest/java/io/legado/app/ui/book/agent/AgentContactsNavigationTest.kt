@@ -14,9 +14,11 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -29,6 +31,7 @@ import io.legado.app.data.entities.AiConversation
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.ui.main.MainActivity
+import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +114,11 @@ class AgentContactsNavigationTest {
                     assertTrue(overflow.performClick())
                 }
                 awaitHistoryMenu()
+                onView(withText(R.string.agent_tools)).inRoot(isPlatformPopup()).perform(click())
+                onView(withId(R.id.title_bar)).check { view, error ->
+                    if (error != null) throw error
+                    assertEquals(first.name, (view as TitleBar).subtitle.toString())
+                }
                 pressBack()
                 instrumentation.runOnMainSync {
                     activity.onBackPressedDispatcher.onBackPressed()
