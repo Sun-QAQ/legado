@@ -19,6 +19,7 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +88,7 @@ class AgentContactsNavigationTest {
                         val toolbar = contacts.requireView().findViewById<TitleBar>(R.id.title_bar).toolbar
                         assertTrue(toolbar.showOverflowMenu())
                     }
+                    awaitPopupItem(title)
                     onView(withText(title)).inRoot(isPlatformPopup()).perform(click())
                     onView(withText(title)).check(matches(isDisplayed()))
                     pressBack()
@@ -127,7 +129,7 @@ class AgentContactsNavigationTest {
                     assertTrue(overflow.getGlobalVisibleRect(Rect()))
                     assertTrue(overflow.performClick())
                 }
-                awaitHistoryMenu()
+                awaitPopupItem(R.string.agent_chat_history)
                 for (title in configurationTitles) {
                     onView(withText(title)).inRoot(isPlatformPopup()).check(doesNotExist())
                 }
@@ -142,7 +144,7 @@ class AgentContactsNavigationTest {
                 instrumentation.runOnMainSync {
                     assertTrue(agentView(activity, firstKey)!!.findViewById<View>(R.id.agent_chat_options).performClick())
                 }
-                awaitHistoryMenu()
+                awaitPopupItem(R.string.agent_chat_history)
                 onView(withText(R.string.agent_presets)).inRoot(isPlatformPopup()).perform(click())
                 onView(withId(R.id.title_bar)).check { view, error ->
                     if (error != null) throw error
@@ -227,12 +229,12 @@ class AgentContactsNavigationTest {
         }
     }
 
-    private fun awaitHistoryMenu() {
-        val item = onView(withText(R.string.agent_chat_history)).inRoot(isPlatformPopup())
+    private fun awaitPopupItem(title: Int) {
+        val item = onView(withText(title)).inRoot(isPlatformPopup())
         val deadline = SystemClock.uptimeMillis() + 3000
         while (true) {
             try {
-                item.check(matches(isDisplayed()))
+                item.check(matches(isDisplayingAtLeast(90)))
                 return
             } catch (e: AssertionError) {
                 if (SystemClock.uptimeMillis() >= deadline) throw e
