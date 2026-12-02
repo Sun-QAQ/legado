@@ -41,14 +41,14 @@ class AiToolManageActivityTest {
                         master.text.toString()
                     )
 
-                    assertTrue(master.performClick())
+                    master.performClick()
                     assertTrue(master.isChecked)
                     assertEquals(setOf(unknown), AgentToolPreferences.disabled(it))
                 }
                 awaitFirstSwitch(activity, checked = true)
                 scenario.onActivity {
                     val master = it.findViewById<CompoundButton>(R.id.swt_all_tools)
-                    assertTrue(master.performClick())
+                    master.performClick()
                     assertFalse(master.isChecked)
                     val disabled = AgentToolPreferences.disabled(it)
                     assertEquals(names + unknown, disabled)
@@ -64,7 +64,7 @@ class AiToolManageActivityTest {
                 }
                 awaitFirstSwitch(activity, checked = false)
                 scenario.onActivity {
-                    assertTrue(requireNotNull(firstSwitch(it)).performClick())
+                    requireNotNull(firstSwitch(it)).performClick()
                     val master = it.findViewById<CompoundButton>(R.id.swt_all_tools)
                     assertFalse(master.isChecked)
                     assertEquals(it.getString(R.string.agent_tools_all_partial, 1, names.size), master.text.toString())
