@@ -63,7 +63,7 @@ class FastScroller : LinearLayout {
     private val mScrollListener = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
             if (!mHandleView.isSelected && isEnabled) {
-                setViewPositions(getScrollProportion(recyclerView))
+                setViewPositions(scrollHandleCenter(recyclerView))
             }
         }
 
@@ -176,7 +176,7 @@ class FastScroller : LinearLayout {
         mRecyclerView!!.addOnScrollListener(mScrollListener)
         post {
             // set initial positions for bubble and handle
-            setViewPositions(getScrollProportion(mRecyclerView))
+            setViewPositions(scrollHandleCenter(mRecyclerView))
         }
     }
 
@@ -312,18 +312,23 @@ class FastScroller : LinearLayout {
                 }
                 val y = event.y
                 setViewPositions(y)
-                setRecyclerViewPosition(y)
+                setRecyclerViewPosition()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 val y = event.y
                 setViewPositions(y)
-                setRecyclerViewPosition(y)
+                setRecyclerViewPosition()
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 requestDisallowInterceptTouchEvent(false)
                 setHandleSelected(false)
+                post {
+                    if (!mHandleView.isSelected && isEnabled) {
+                        setViewPositions(scrollHandleCenter(mRecyclerView))
+                    }
+                }
                 if (mFadeScrollbar) {
                     handler.postDelayed(mScrollbarHider, sScrollbarHideDelay.toLong())
                 }
@@ -342,13 +347,14 @@ class FastScroller : LinearLayout {
         mViewHeight = h
     }
 
-    private fun setRecyclerViewPosition(y: Float) {
+    private fun setRecyclerViewPosition() {
         mRecyclerView?.adapter?.let { adapter ->
             val itemCount = adapter.itemCount
+            val travel = mViewHeight - mHandleHeight
             val proportion: Float = when {
-                mHandleView.y == 0f -> 0f
-                mHandleView.y + mHandleHeight >= mViewHeight - sTrackSnapRange -> 1f
-                else -> y / mViewHeight.toFloat()
+                travel <= 0 || mHandleView.y == 0f -> 0f
+                mHandleView.y >= travel - sTrackSnapRange -> 1f
+                else -> mHandleView.y / travel
             }
             var scrolledItemCount = (proportion * itemCount).roundToInt()
             if (isLayoutReversed(mRecyclerView?.layoutManager)) {
@@ -364,13 +370,17 @@ class FastScroller : LinearLayout {
         }
     }
 
-    private fun getScrollProportion(recyclerView: RecyclerView?): Float {
+    private fun scrollHandleCenter(recyclerView: RecyclerView?): Float {
         recyclerView ?: return 0f
-        val verticalScrollOffset = recyclerView.computeVerticalScrollOffset()
-        val verticalScrollRange = recyclerView.computeVerticalScrollRange()
-        val rangeDiff = (verticalScrollRange - mViewHeight).toFloat()
-        val proportion = verticalScrollOffset.toFloat() / if (rangeDiff > 0) rangeDiff else 1f
-        return mViewHeight * proportion
+        val scrollDistance = recyclerView.computeVerticalScrollRange() -
+            recyclerView.computeVerticalScrollExtent()
+        val fraction = when {
+            scrollDistance <= 0 || !recyclerView.canScrollVertically(-1) -> 0f
+            !recyclerView.canScrollVertically(1) -> 1f
+            else -> (recyclerView.computeVerticalScrollOffset().toFloat() / scrollDistance).coerceIn(0f, 1f)
+        }
+        val handleHeight = mHandleView.height
+        return handleHeight / 2f + (mViewHeight - handleHeight).coerceAtLeast(0) * fraction
     }
 
     private fun getValueInRange(min: Int, max: Int, value: Int): Int {
@@ -454,7 +464,7 @@ class FastScroller : LinearLayout {
 
     private fun showScrollbar() {
         mRecyclerView?.let { mRecyclerView ->
-            if (mRecyclerView.computeVerticalScrollRange() - mViewHeight > 0) {
+            if (mRecyclerView.canScrollVertically(-1) || mRecyclerView.canScrollVertically(1)) {
                 val transX =
                     resources.getDimensionPixelSize(R.dimen.fastscroll_scrollbar_padding_end)
                         .toFloat()
