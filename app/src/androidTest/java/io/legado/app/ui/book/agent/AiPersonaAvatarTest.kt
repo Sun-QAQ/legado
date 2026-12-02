@@ -28,9 +28,6 @@ import androidx.core.view.drawToBitmap
 import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -157,7 +154,9 @@ class AiPersonaAvatarTest {
                 }
                 instrumentation.runOnMainSync { assertTrue(row.performClick()) }
                 await("chat avatars") {
-                    activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).hasPhoto() &&
+                    activity.window.decorView.hasWindowFocus() &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isShown &&
+                        activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).hasPhoto() &&
                         activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).hasPhoto() &&
                         activity.findViewById<View>(R.id.agent_persona_header).isClickable
                 }
@@ -167,7 +166,7 @@ class AiPersonaAvatarTest {
                 }
                 val newName = "星河 · 头像测试"
                 val newPrompt = "你是更新后的合成测试人格。"
-                onView(withId(R.id.agent_title_avatar)).perform(click())
+                tapChatHeader(activity, R.id.agent_title_avatar)
                 val avatarEditor = awaitEditor(chat.childFragmentManager)
                 instrumentation.runOnMainSync {
                     val view = avatarEditor.requireView()
@@ -177,12 +176,12 @@ class AiPersonaAvatarTest {
                     save(avatarEditor)
                 }
                 await("updated name in chat") {
-                    !avatarEditor.isAdded &&
+                    !avatarEditor.isAdded && activity.window.decorView.hasWindowFocus() &&
                         activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString() == newName &&
                         activity.findViewById<TextView>(R.id.agent_empty_name).text.toString() == newName
                 }
 
-                onView(withId(R.id.tv_agent_persona)).perform(click())
+                tapChatHeader(activity, R.id.tv_agent_persona)
                 val nameEditor = awaitEditor(chat.childFragmentManager)
                 instrumentation.runOnMainSync {
                     val view = nameEditor.requireView()
@@ -356,6 +355,24 @@ class AiPersonaAvatarTest {
     private fun save(editor: AiPersonaEditDialog) {
         val toolbar = editor.requireView().findViewById<Toolbar>(R.id.tool_bar)
         assertTrue(toolbar.menu.performIdentifierAction(R.id.menu_save, 0))
+    }
+
+    private fun tapChatHeader(activity: MainActivity, viewId: Int) {
+        instrumentation.runOnMainSync {
+            val target = activity.findViewById<View>(viewId)
+            val location = IntArray(2).also(target::getLocationInWindow)
+            val x = location[0] + target.width / 2f
+            val y = location[1] + target.height / 2f
+            val downTime = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+                try {
+                    assertTrue(activity.dispatchTouchEvent(event))
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
     }
 
     private fun AgentContactAvatar?.hasPhoto() =
