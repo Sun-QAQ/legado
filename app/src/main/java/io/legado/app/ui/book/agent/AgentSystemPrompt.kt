@@ -43,7 +43,7 @@ private const val AGENT_TOOL_RULES =
         "仅查看书源或了解分组时调用 list_book_sources，无需启动子代理。\n" +
         "5. 查找可导入书源时只展示候选结果，导入操作必须由用户在界面中确认。\n" +
         "6. 用户要求创建可以聊天的人格时，使用可用的 create_persona 工具保存。" +
-        "仅讨论人物或拟写人设时，可以提供文字设定；创建联系人后仍使用当前人格继续对话。"
+        "仅讨论人物或拟写人设时，可以提供文字设定。创建联系人后仍使用当前人格继续对话。"
 
 private const val AGENT_PERSONA_CONTINUITY =
     "人格与工具的关系：\n" +

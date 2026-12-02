@@ -17,12 +17,12 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import fi.iki.elonen.NanoHTTPD
 import io.legado.app.R
+import io.legado.app.constant.BookType
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.help.book.BookHelp
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +38,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -46,19 +47,26 @@ class AgentCreatePersonaTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun modelCanReadCachedNovelAndCreateAContactInTheLastToolRound() = runBlocking {
+    fun modelCanReadLocalNovelAndCreateAContactInTheLastToolRound() = runBlocking<Unit> {
         val context = instrumentation.targetContext
         val prefs = context.defaultSharedPreferences
         val previousPersona = prefs.getLong(PreferKey.aiPersonaId, 0L)
         val previousShowAi = prefs.getBoolean(PreferKey.showAi, true)
         val personaId = System.currentTimeMillis() + 60000
         val key = UUID.randomUUID().toString().take(8)
-        val origin = "https://synthetic.invalid"
-        val book = Book(bookUrl = "$origin/$key", name = "合成小说$key", author = "合成作者", origin = origin)
-        val chapter = BookChapter(bookUrl = book.bookUrl, url = "${book.bookUrl}/1", index = 0, title = "灯塔")
+        val file = File(context.cacheDir, "persona-novel-$key.txt")
+        val book = Book(
+            bookUrl = file.absolutePath, name = "合成小说$key", author = "合成作者",
+            originName = file.name, type = BookType.local or BookType.text, charset = "UTF-8"
+        )
         val name = "灯塔的阿澜$key"
         val prompt = "你是小说中的阿澜，沉着的灯塔守护人。说话简短，会用海况解释自己的决定。"
         val chapterText = "阿澜在暴风中点亮了灯塔，只说了一句：风向变了，先带人靠岸。"
+        val textFile = "灯塔\n$chapterText".toByteArray(Charsets.UTF_8)
+        val chapter = BookChapter(
+            bookUrl = book.bookUrl, url = "$key/1", index = 0, title = "灯塔",
+            start = 0L, end = textFile.size.toLong()
+        )
         val server = PersonaModelServer(book.bookUrl, name, prompt)
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
         val supplier = AiSource(personaId, "合成供应商", "http://127.0.0.1:${server.listeningPort}", model = "fixture")
@@ -67,9 +75,9 @@ class AgentCreatePersonaTest {
         store.put("create-persona-test", agent)
 
         try {
+            file.writeBytes(textFile)
             appDb.bookDao.insert(book)
             appDb.bookChapterDao.insert(chapter)
-            BookHelp.saveText(book, chapter, chapterText)
             appDb.aiSourceDao.insert(supplier)
             AgentModelPreferences.select(context, personaId, supplier.id, supplier.model)
             AgentToolPreferences.setAllEnabled(context, personaId, true)
@@ -85,10 +93,10 @@ class AgentCreatePersonaTest {
             assertTrue(tools.any { it.asJsonObject.getAsJsonObject("function").get("name").asString == AgentTools.CREATE_PERSONA })
             val messages = server.requests.last().getAsJsonArray("messages")
             assertTrue(messages[0].asJsonObject.get("content").asString.startsWith("你是合成阅读助手。"))
-            assertTrue(messages.any {
-                val message = it.asJsonObject
-                message.get("role").asString == "tool" && message.get("content").asString.contains(chapterText)
-            })
+            val toolResults = messages.map { it.asJsonObject }
+                .filter { it.get("role").asString == "tool" }
+                .map { it.get("content").asString }
+            assertTrue(toolResults.joinToString("\n"), toolResults.any { it.contains(chapterText) })
             assertEquals(context.getString(R.string.agent_create_persona_done, name), agent.messages.value.last().text)
             assertEquals(personaId, agent.currentPersonaId.value)
             val createdId = checkNotNull(appDb.aiPersonaDao.findMatchingId(name, prompt))
@@ -118,7 +126,7 @@ class AgentCreatePersonaTest {
             withContext(Dispatchers.Main) { store.clear() }
             appDb.aiPersonaDao.findMatchingId(name, prompt)?.let(appDb.aiPersonaDao::delete)
             appDb.aiSourceDao.delete(supplier)
-            BookHelp.delContent(book, chapter)
+            file.delete()
             appDb.bookDao.delete(book)
             prefs.edit().putLong(PreferKey.aiPersonaId, previousPersona).putBoolean(PreferKey.showAi, previousShowAi)
                 .remove("${PreferKey.aiPersonaModel}.$personaId")
@@ -129,7 +137,7 @@ class AgentCreatePersonaTest {
     }
 
     @Test
-    fun rejectsBlankSettingsAndConcurrentRetriesSaveOnlyOnePersona() = runBlocking {
+    fun rejectsBlankSettingsAndConcurrentRetriesSaveOnlyOnePersona() = runBlocking<Unit> {
         val context = instrumentation.targetContext
         val agent = AgentViewModel(context.applicationContext as Application, restoreLatestConversation = false)
         val name = "合成重试${UUID.randomUUID()}"
