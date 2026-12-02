@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
@@ -114,6 +115,8 @@ class AgentContactsNavigationTest {
                     assertTrue(overflow.performClick())
                 }
                 awaitHistoryMenu()
+                onView(withText(R.string.agent_hermes_connection)).inRoot(isPlatformPopup())
+                    .check(doesNotExist())
                 onView(withText(R.string.agent_tools)).inRoot(isPlatformPopup()).perform(click())
                 onView(withId(R.id.title_bar)).check { view, error ->
                     if (error != null) throw error

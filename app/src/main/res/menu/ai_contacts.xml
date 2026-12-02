@@ -14,7 +14,7 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@id/menu_hermes_connection"
+        android:id="@+id/menu_hermes_connection"
         android:title="@string/agent_hermes_connection"
         app:showAsAction="never" />
 
