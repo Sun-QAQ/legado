@@ -257,7 +257,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val showMain = !inChat || showBackdrop
         binding.agentChatContainer.isVisible = inChat
         binding.viewPagerMain.isInvisible = !showMain
-        binding.bottomNavigationContainer.isVisible = showMain && rssTabs.activeTab == null
+        binding.bottomNavigationContainer.isVisible = !inChat && rssTabs.activeTab == null
         val accessibility = if (inChat) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         binding.viewPagerMain.importantForAccessibility = accessibility
