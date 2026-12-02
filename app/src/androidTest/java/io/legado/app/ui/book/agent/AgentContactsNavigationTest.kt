@@ -1,7 +1,9 @@
 package io.legado.app.ui.book.agent
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.EditText
@@ -33,6 +35,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiConversation
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
+import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
@@ -106,6 +109,7 @@ class AgentContactsNavigationTest {
                     val agent = chatModel(activity, firstKey)
                     val messages = agentView(activity, firstKey)?.findViewById<RecyclerView>(R.id.recycler_view)
                     agent?.currentConversationId?.value == newest.id && agent.contactReady.value &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isVisible &&
                         messages?.findViewHolderForAdapterPosition(1)?.itemView
                             ?.findViewById<TextView>(R.id.tv_message)?.text.toString() == "${newest.title}的回复"
                 }
@@ -164,7 +168,10 @@ class AgentContactsNavigationTest {
                     assertTrue(activity.findViewById<View>(R.id.clear_search).performClick())
                     assertTrue(activity.findViewById<EditText>(R.id.contact_search).text.isEmpty())
                 }
-                await { preview(activity, first.name) == "${older.title}的回复" && row(activity, second.name) != null }
+                await {
+                    chatIsClosed(activity) && preview(activity, first.name) == "${older.title}的回复" &&
+                        row(activity, second.name) != null
+                }
                 assertEquals(older.id, AgentContactPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
                 val secondKey = AgentContactKey(second.id)
@@ -174,7 +181,7 @@ class AgentContactsNavigationTest {
                     assertTrue(activity.findViewById<EditText>(R.id.et_input).text.isEmpty())
                     activity.closeAgentChat()
                 }
-                await { row(activity, first.name) != null }
+                await { chatIsClosed(activity) && row(activity, first.name) != null }
                 instrumentation.runOnMainSync {
                     assertTrue(row(activity, first.name)!!.performClick())
                     assertEquals("保留甲的草稿", activity.findViewById<EditText>(R.id.et_input).text.toString())
@@ -183,7 +190,10 @@ class AgentContactsNavigationTest {
                 }
                 await { chatModel(activity, firstKey)?.currentConversationId?.value == null }
                 instrumentation.runOnMainSync { activity.closeAgentChat() }
-                await { preview(activity, first.name) == context.getString(R.string.agent_contact_no_messages) }
+                await {
+                    chatIsClosed(activity) &&
+                        preview(activity, first.name) == context.getString(R.string.agent_contact_no_messages)
+                }
                 assertEquals("", AgentContactPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync {
                     assertTrue(row(activity, first.name)!!.performClick())
@@ -209,6 +219,51 @@ class AgentContactsNavigationTest {
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(first.id).tag}")
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(second.id).tag}")
                 .commit()
+        }
+    }
+
+    @Test
+    fun chatTransitionsKeepTheBackdropAndSettleAcrossRecreation() {
+        val persona = AiPersona(name = "动画测试联系人", prompt = "合成转场测试")
+        val contact = AgentContact(AgentContactKey(persona.id), persona.name)
+        val animated = !AppConfig.isEInkMode &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
+        lateinit var activity: MainActivity
+        try {
+            appDb.aiPersonaDao.insert(persona)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity = it }
+                await { activity.findViewById<View>(R.id.view_pager_main).isLaidOut }
+                scenario.onActivity {
+                    activity.openAgentChat(contact)
+                    val chat = checkNotNull(agentView(activity, contact.key))
+                    if (animated) {
+                        assertTrue(chat.alpha < 1f && chat.translationX != 0f)
+                        assertTrue(activity.findViewById<View>(R.id.view_pager_main).isVisible)
+                    }
+                }
+                await {
+                    val chat = agentView(activity, contact.key)
+                    chat?.alpha == 1f && chat.translationX == 0f &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isVisible
+                }
+
+                scenario.onActivity {
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    if (animated) {
+                        assertFalse(chatIsClosed(activity))
+                        assertTrue(activity.findViewById<View>(R.id.view_pager_main).isVisible)
+                        activity.closeAgentChat()
+                    }
+                }
+                scenario.recreate()
+                scenario.onActivity { activity = it }
+                await { chatIsClosed(activity) && activity.findViewById<View>(R.id.view_pager_main).isVisible }
+                scenario.onActivity { it.openAgentChat(contact) }
+                await { agentView(activity, contact.key)?.alpha == 1f }
+            }
+        } finally {
+            appDb.aiPersonaDao.delete(persona.id)
         }
     }
 
@@ -280,6 +335,9 @@ class AgentContactsNavigationTest {
 
     private fun preview(activity: MainActivity, name: String) =
         row(activity, name)?.findViewById<TextView>(R.id.contact_preview)?.text?.toString()
+
+    private fun chatIsClosed(activity: MainActivity) =
+        !activity.findViewById<View>(R.id.agent_chat_container).isVisible
 
     private fun chatModel(activity: MainActivity, key: AgentContactKey): AgentViewModel? =
         activity.supportFragmentManager.findFragmentByTag(key.tag)?.let {

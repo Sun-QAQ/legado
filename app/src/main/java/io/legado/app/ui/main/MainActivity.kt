@@ -2,13 +2,21 @@
 
 package io.legado.app.ui.main
 
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.activity.addCallback
 import androidx.activity.viewModels
+import androidx.core.animation.doOnEnd
 import androidx.core.view.get
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -102,6 +110,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private var onUpBooksBadgeView: BadgeView? = null
     private var startupReady = false
     private var activeAgentChatTag: String? = null
+    private var agentChatAnimator: AnimatorSet? = null
+    private var closingAgentChat = false
     val rssTabs by lazy {
         RssTabManager(this, binding.rssTabContainer) { visible ->
             binding.bottomNavigationContainer.isVisible = !visible && activeAgentChatTag == null
@@ -164,35 +174,102 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (activeAgentChatTag != null || supportFragmentManager.isStateSaved) return
         val tag = contact.key.tag
         val existing = supportFragmentManager.findFragmentByTag(tag)
+        val chat = existing ?: AgentChatFragment.newInstance(contact)
         activeAgentChatTag = tag
-        updateAgentChatVisibility()
+        val animate = canAnimateAgentChat()
+        updateAgentChatVisibility(showBackdrop = animate)
         supportFragmentManager.commitNow {
             setReorderingAllowed(true)
-            if (existing == null) add(R.id.agent_chat_container, AgentChatFragment.newInstance(contact), tag)
-            else attach(existing)
+            if (existing == null) add(R.id.agent_chat_container, chat, tag)
+            else attach(chat)
+        }
+        val view = chat.view
+        if (animate && view != null) {
+            animateAgentChat(view, entering = true) { updateAgentChatVisibility() }
+        } else {
+            updateAgentChatVisibility()
         }
     }
 
     internal fun closeAgentChat() {
         val tag = activeAgentChatTag ?: return
-        if (supportFragmentManager.isStateSaved) return
+        if (closingAgentChat || supportFragmentManager.isStateSaved) return
         currentFocus?.hideSoftInput()
-        supportFragmentManager.findFragmentByTag(tag)?.let { chat ->
-            // 保留会话 ViewModel，让生成和待发送附件在返回通讯录时继续保留。
-            supportFragmentManager.commitNow {
-                setReorderingAllowed(true)
-                detach(chat)
-            }
+        val chat = supportFragmentManager.findFragmentByTag(tag)
+        val view = chat?.view
+        cancelAgentChatAnimation()
+        if (view != null && view.isLaidOut && canAnimateAgentChat()) {
+            closingAgentChat = true
+            updateAgentChatVisibility(showBackdrop = true)
+            animateAgentChat(view, entering = false) { finishAgentChatClose(chat) }
+        } else {
+            finishAgentChatClose(chat)
         }
+    }
+
+    private fun finishAgentChatClose(chat: Fragment?) {
+        // 保留会话 ViewModel，让生成和待发送附件在返回通讯录时继续保留。
+        if (chat != null) {
+            supportFragmentManager.beginTransaction().setReorderingAllowed(true)
+                .detach(chat).commitNowAllowingStateLoss()
+        }
+        closingAgentChat = false
         activeAgentChatTag = null
         updateAgentChatVisibility()
     }
 
-    private fun updateAgentChatVisibility() {
+    private fun canAnimateAgentChat() = binding.root.isLaidOut && !AppConfig.isEInkMode &&
+        (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
+
+    private fun animateAgentChat(view: View, entering: Boolean, onEnd: () -> Unit) {
+        val rtl = binding.agentChatContainer.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val offset = minOf(binding.root.width * 0.15f, 64.dpToPx().toFloat()) * if (rtl) -1 else 1
+        if (entering) {
+            view.translationX = offset
+            view.alpha = 0f
+        }
+        val animation = AnimatorSet().apply {
+            playTogether(
+                ObjectAnimator.ofFloat(view, View.TRANSLATION_X, if (entering) 0f else offset),
+                ObjectAnimator.ofFloat(view, View.ALPHA, if (entering) 1f else 0f)
+            )
+            duration = if (entering) 240L else 200L
+            interpolator = AnimationUtils.loadInterpolator(this@MainActivity, android.R.interpolator.fast_out_slow_in)
+        }
+        animation.doOnEnd {
+            if (agentChatAnimator === animation) {
+                agentChatAnimator = null
+                onEnd()
+            }
+        }
+        agentChatAnimator = animation
+        animation.start()
+    }
+
+    private fun cancelAgentChatAnimation() {
+        val animation = agentChatAnimator
+        agentChatAnimator = null
+        animation?.cancel()
+    }
+
+    private fun updateAgentChatVisibility(showBackdrop: Boolean = false) {
         val inChat = activeAgentChatTag != null
+        val showMain = !inChat || showBackdrop
         binding.agentChatContainer.isVisible = inChat
-        binding.viewPagerMain.isInvisible = inChat
-        binding.bottomNavigationContainer.isVisible = !inChat && rssTabs.activeTab == null
+        binding.viewPagerMain.isInvisible = !showMain
+        binding.bottomNavigationContainer.isVisible = showMain && rssTabs.activeTab == null
+        val accessibility = if (inChat) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        binding.viewPagerMain.importantForAccessibility = accessibility
+        binding.bottomNavigationContainer.importantForAccessibility = accessibility
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        closingAgentChat || super.dispatchTouchEvent(ev)
+
+    override fun onPause() {
+        agentChatAnimator?.end()
+        super.onPause()
     }
 
     override fun onResume() {
@@ -416,6 +493,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        agentChatAnimator?.end()
         rssTabs.saveState(outState)
         outState.putString("activeAgentChatTag", activeAgentChatTag)
         super.onSaveInstanceState(outState)
@@ -425,6 +503,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     override fun onDestroy() {
+        cancelAgentChatAnimation()
         super.onDestroy()
         Coroutine.async {
             BookHelp.clearInvalidCache()
