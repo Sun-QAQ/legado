@@ -6,25 +6,21 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiPreset
 
 class AiPresetManageViewModel(application: Application) : BaseViewModel(application) {
-    fun resolveCurrent(presets: List<AiPreset>): Long {
-        val id = AgentPresetPreferences.currentId(context)
-        if (id != 0L && presets.none { it.id == id }) {
-            AgentPresetPreferences.select(context, 0L)
-            return 0L
-        }
-        return id
+    fun resolveCurrent(personaId: Long, presets: List<AiPreset>): Long {
+        val id = AgentPresetPreferences.currentId(context, personaId)
+        return id.takeIf { presets.any { preset -> preset.id == id } } ?: 0L
     }
 
     fun select(preset: AiPreset) {
-        AgentPresetPreferences.select(context, preset.id)
+        AgentPresetPreferences.select(context, preset.personaId, preset.id)
     }
 
     fun delete(preset: AiPreset) {
         execute {
-            appDb.aiPresetDao.delete(preset.id)
+            appDb.aiPresetDao.delete(preset.personaId, preset.id)
         }.onSuccess {
-            if (AgentPresetPreferences.currentId(context) == preset.id) {
-                AgentPresetPreferences.select(context, 0L)
+            if (AgentPresetPreferences.currentId(context, preset.personaId) == preset.id) {
+                AgentPresetPreferences.select(context, preset.personaId, 0L)
             }
         }
     }

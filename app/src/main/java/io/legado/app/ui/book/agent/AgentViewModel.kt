@@ -2711,7 +2711,9 @@ class AgentViewModel @JvmOverloads constructor(
         ).joinToString("；")
             .ifBlank { "当前没有启用的工具。" }
         val systemPrompt = composeAgentSystemPrompt(
-            currentPersonaPrompt, AgentPresetPreferences.selectedPrompt(context), toolOverview
+            currentPersonaPrompt,
+            AgentPresetPreferences.selectedPrompt(context, _currentPersonaId.value),
+            toolOverview
         ) + bookQuestionContext?.let { "\n\n${it.prompt(currentChapterTool != null)}" }.orEmpty()
         return buildAgentRequest(supplier, requestTurns, systemPrompt, disabledTools, currentChapterTool)
     }

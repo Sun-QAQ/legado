@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import com.google.gson.JsonObject
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.constant.AppConst.androidId
@@ -204,8 +205,13 @@ restoreEncryptedList<AiSource>(path, "aiSources.json", aes, "AI供应商配置")
 restoreEncryptedList<AiPersona>(path, "aiPersonas.json", aes, "AI人设配置") {
     appDb.aiPersonaDao.insert(*it.toTypedArray())
 }
-restoreEncryptedList<AiPreset>(path, "aiPresets.json", aes, "AI预设提示词") {
-    appDb.aiPresetDao.insert(*it.toTypedArray())
+restoreEncryptedList<JsonObject>(path, "aiPresets.json", aes, "AI预设提示词") { entries ->
+    val personaIds by lazy { listOf(AiPersona.DEFAULT_ID) + appDb.aiPersonaDao.all.map { it.id } }
+    val presets = entries.flatMap { entry ->
+        val preset = GSON.fromJson(entry, AiPreset::class.java)
+        if (entry.has("personaId")) listOf(preset) else personaIds.map { preset.copy(personaId = it) }
+    }
+    appDb.aiPresetDao.insert(*presets.toTypedArray())
 }
 restoreEncryptedList<AiImageSource>(path, "aiImageSources.json", aes, "AI图像生成配置") {
     it.forEach { source -> appDb.aiImageSourceDao.insert(source) }

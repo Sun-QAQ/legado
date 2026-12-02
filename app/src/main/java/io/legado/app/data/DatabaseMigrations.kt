@@ -28,7 +28,28 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
+            migration_88_89,
         )
+    }
+
+    private val migration_88_89 = object : Migration(88, 89) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """CREATE TABLE aiPresets_new (
+                    id INTEGER NOT NULL, name TEXT NOT NULL, prompt TEXT NOT NULL,
+                    lastUpdateTime INTEGER NOT NULL, personaId INTEGER NOT NULL,
+                    PRIMARY KEY (personaId, id)
+                )"""
+            )
+            db.execSQL(
+                """INSERT INTO aiPresets_new (id, name, prompt, lastUpdateTime, personaId)
+                    SELECT presets.id, presets.name, presets.prompt, presets.lastUpdateTime, personas.id
+                    FROM aiPresets AS presets
+                    CROSS JOIN (SELECT 0 AS id UNION SELECT id FROM aiPersonas) AS personas"""
+            )
+            db.execSQL("DROP TABLE aiPresets")
+            db.execSQL("ALTER TABLE aiPresets_new RENAME TO aiPresets")
+        }
     }
 
     private val migration_10_11 = object : Migration(10, 11) {

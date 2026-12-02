@@ -8,6 +8,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
+import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiPreset
 import io.legado.app.databinding.DialogAiPresetEditBinding
 import io.legado.app.lib.theme.backgroundColor
@@ -22,8 +23,9 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 class AiPresetEditDialog() : BaseDialogFragment(R.layout.dialog_ai_preset_edit, true),
     Toolbar.OnMenuItemClickListener {
 
-    constructor(id: Long) : this() {
+    constructor(personaId: Long, id: Long = 0L) : this() {
         arguments = Bundle().apply {
+            putLong("personaId", personaId)
             putLong("id", id)
         }
     }
@@ -38,17 +40,21 @@ class AiPresetEditDialog() : BaseDialogFragment(R.layout.dialog_ai_preset_edit, 
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        savedInstanceState?.let { aiPreset = aiPreset.copy(id = it.getLong("presetId")) }
+        val personaId = arguments?.getLong("personaId") ?: AiPersona.DEFAULT_ID
+        val presetId = arguments?.getLong("id") ?: 0L
+        aiPreset = aiPreset.copy(
+            id = savedInstanceState?.getLong("presetId") ?: presetId.takeUnless { it == 0L } ?: aiPreset.id,
+            personaId = personaId
+        )
         binding.toolBar.setBackgroundColor(backgroundColor)
         binding.toolBar.inflateMenu(R.menu.ai_preset_edit)
         binding.toolBar.menu.applyTint(requireContext())
         binding.toolBar.setOnMenuItemClickListener(this)
-        val isEdit = arguments?.getLong("id") != null
-        viewModel.initData(arguments) {
+        viewModel.initData(personaId, presetId) {
             aiPreset = it
             if (savedInstanceState == null) initView()
         }
-        if (!isEdit && savedInstanceState == null) {
+        if (presetId == 0L && savedInstanceState == null) {
             initView()
         }
     }

@@ -7,18 +7,19 @@ import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.putPrefLong
 
 internal object AgentPresetPreferences {
-    fun currentId(context: Context): Long = context.getPrefLong(PreferKey.aiPresetId)
+    private fun key(personaId: Long) = "${PreferKey.aiPersonaPresetId}.$personaId"
 
-    fun select(context: Context, id: Long) {
-        context.putPrefLong(PreferKey.aiPresetId, id)
+    fun currentId(context: Context, personaId: Long): Long =
+        context.getPrefLong(key(personaId), context.getPrefLong(PreferKey.aiPresetId))
+
+    fun select(context: Context, personaId: Long, id: Long) {
+        context.putPrefLong(key(personaId), id)
     }
 
-    fun selectedPrompt(context: Context): String {
-        val id = currentId(context)
+    fun selectedPrompt(context: Context, personaId: Long): String {
+        val id = currentId(context, personaId)
         if (id == 0L) return ""
         // 每次请求读取最新内容，已选预设的编辑无需重新选择。
-        val preset = appDb.aiPresetDao.get(id)
-        if (preset == null) select(context, 0L)
-        return preset?.prompt.orEmpty()
+        return appDb.aiPresetDao.get(personaId, id)?.prompt.orEmpty()
     }
 }

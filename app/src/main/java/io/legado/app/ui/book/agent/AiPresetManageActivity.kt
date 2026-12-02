@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.agent
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -9,6 +11,7 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiPreset
 import io.legado.app.databinding.ActivityAiPresetBinding
 import io.legado.app.lib.dialogs.alert
@@ -31,22 +34,26 @@ class AiPresetManageActivity :
 
     override val binding by viewBinding(ActivityAiPresetBinding::inflate)
     override val viewModel by viewModels<AiPresetManageViewModel>()
+    private val personaId by lazy { intent.getLongExtra(EXTRA_PERSONA_ID, AiPersona.DEFAULT_ID) }
     private val adapter by lazy { AiPresetAdapter(this, this) }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        binding.titleBar.subtitle = intent.getStringExtra(EXTRA_PERSONA_NAME)
+            .orEmpty().ifBlank { getString(R.string.agent_persona_default) }
         binding.tvUsage.setTextColor(secondaryTextColor)
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
         binding.recyclerView.adapter = adapter
         lifecycleScope.launch {
-            appDb.aiPresetDao.observeAll().catch {
+            appDb.aiPresetDao.observeAll(personaId).catch {
                 AppLog.put("AI预设管理界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(kotlinx.coroutines.Dispatchers.IO).conflate().collect {
-                adapter.currentId = viewModel.resolveCurrent(it)
+                adapter.currentId = viewModel.resolveCurrent(personaId, it)
                 val noPreset = AiPreset(
                     id = AiPresetAdapter.NO_PRESET_ID,
                     name = getString(R.string.agent_preset_default),
                     prompt = getString(R.string.ai_preset_default_desc),
-                    lastUpdateTime = 0L
+                    lastUpdateTime = 0L,
+                    personaId = personaId
                 )
                 adapter.setItems(listOf(noPreset) + it, adapter.diffItemCallback)
             }
@@ -60,13 +67,13 @@ class AiPresetManageActivity :
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_add_ai_preset -> showDialogFragment(AiPresetEditDialog())
+            R.id.menu_add_ai_preset -> showDialogFragment(AiPresetEditDialog(personaId))
         }
         return super.onCompatOptionsItemSelected(item)
     }
 
     override fun edit(aiPreset: AiPreset) {
-        showDialogFragment(AiPresetEditDialog(aiPreset.id))
+        showDialogFragment(AiPresetEditDialog(personaId, aiPreset.id))
     }
 
     override fun select(aiPreset: AiPreset) {
@@ -86,4 +93,13 @@ class AiPresetManageActivity :
         }
     }
 
+    companion object {
+        private const val EXTRA_PERSONA_ID = "personaId"
+        private const val EXTRA_PERSONA_NAME = "personaName"
+
+        internal fun intent(context: Context, personaId: Long, personaName: String) =
+            Intent(context, AiPresetManageActivity::class.java)
+                .putExtra(EXTRA_PERSONA_ID, personaId)
+                .putExtra(EXTRA_PERSONA_NAME, personaName)
+    }
 }

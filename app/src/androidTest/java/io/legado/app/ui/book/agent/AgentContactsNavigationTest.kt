@@ -124,6 +124,16 @@ class AgentContactsNavigationTest {
                 }
                 pressBack()
                 instrumentation.runOnMainSync {
+                    assertTrue(agentView(activity, firstKey)!!.findViewById<View>(R.id.agent_chat_options).performClick())
+                }
+                awaitHistoryMenu()
+                onView(withText(R.string.agent_presets)).inRoot(isPlatformPopup()).perform(click())
+                onView(withId(R.id.title_bar)).check { view, error ->
+                    if (error != null) throw error
+                    assertEquals(first.name, (view as TitleBar).subtitle.toString())
+                }
+                pressBack()
+                instrumentation.runOnMainSync {
                     activity.onBackPressedDispatcher.onBackPressed()
                     assertTrue(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertEquals("联系人甲", activity.findViewById<EditText>(R.id.contact_search).text.toString())

@@ -41,6 +41,7 @@ object PreferKey {
     const val aiSupplierId = "aiSupplierId"
     const val aiPersonaId = "aiPersonaId"
     const val aiPresetId = "aiPresetId"
+    const val aiPersonaPresetId = "aiPersonaPresetId"
     // 当前 AI 对话（空串表示新对话状态）
     const val aiConversationId = "aiConversationId"
     const val aiHermesConnectionId = "aiHermesConnectionId"

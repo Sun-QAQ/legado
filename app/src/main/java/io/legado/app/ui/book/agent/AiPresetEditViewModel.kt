@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.agent
 
 import android.app.Application
-import android.os.Bundle
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiPreset
@@ -11,13 +10,10 @@ import io.legado.app.data.entities.AiPreset
  */
 class AiPresetEditViewModel(app: Application) : BaseViewModel(app) {
 
-    fun initData(arguments: Bundle?, success: (aiPreset: AiPreset) -> Unit) {
+    fun initData(personaId: Long, presetId: Long, success: (aiPreset: AiPreset) -> Unit) {
+        if (presetId == 0L) return
         execute {
-            val argumentId = arguments?.getLong("id")
-            if (argumentId != null && argumentId != 0L) {
-                return@execute appDb.aiPresetDao.get(argumentId)
-            }
-            null
+            appDb.aiPresetDao.get(personaId, presetId)
         }.onSuccess {
             it?.let(success)
         }
