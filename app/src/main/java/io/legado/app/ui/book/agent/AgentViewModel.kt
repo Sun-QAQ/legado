@@ -160,16 +160,8 @@ class AgentViewModel @JvmOverloads constructor(
     private var hermesRunId: String? = null
     private var hermesStopJob: Job? = null
 
-    private val supplierSelection = AgentSupplierSelection(
-        load = { context.getPrefLong(PreferKey.aiSupplierId) },
-        save = { context.putPrefLong(PreferKey.aiSupplierId, it) }
-    )
-
-    private val _supplierName = MutableStateFlow("")
-    val supplierName: StateFlow<String> = _supplierName
-
-    private val _currentSupplierId = MutableStateFlow(supplierSelection.currentId)
-    val currentSupplierId: StateFlow<Long> = _currentSupplierId
+    private val _selectedSource = MutableStateFlow<AiSource?>(null)
+    internal val selectedSource: StateFlow<AiSource?> = _selectedSource
 
     private val personaSelection = AgentPersonaSelection(
         load = { context.getPrefLong(PreferKey.aiPersonaId) },
@@ -200,7 +192,6 @@ class AgentViewModel @JvmOverloads constructor(
     private val _contactReady = MutableStateFlow(false)
     internal val contactReady: StateFlow<Boolean> = _contactReady
     private var conversationCreatedAt = 0L
-    private var selectedSupplierId: Long = supplierSelection.currentId
     private var lastBooks: List<SearchBook> = emptyList()
     private var lastRepositorySources: List<SourceRepositoryItem> = emptyList()
     private var lastGeneratedImages: List<AgentGeneratedImage> = emptyList()
@@ -225,11 +216,10 @@ class AgentViewModel @JvmOverloads constructor(
     private val readingTools by lazy { ReadingTools(context) }
     internal var bookQuestionContext: BookQuestionContext? = null
 
-    fun selectSupplier(id: Long, name: String) {
-        supplierSelection.select(id)
-        selectedSupplierId = id
-        _currentSupplierId.value = id
-        _supplierName.value = name
+    internal fun selectModel(source: AiSource, model: String) {
+        if (!source.enabled || isHermes) return
+        AgentModelPreferences.select(context, _currentPersonaId.value, source.id, model)
+        _selectedSource.value = source.copy(model = model)
         scheduleConversationSave()
     }
 
@@ -237,26 +227,10 @@ class AgentViewModel @JvmOverloads constructor(
         selectPersona(0L, getString(R.string.agent_persona_default), DEFAULT_AGENT_PERSONA_PROMPT)
     }
 
-    fun restoreSupplier(suppliers: List<AiSource>) {
-        supplierSelection.reload()
-        val resolvedId = supplierSelection.resolve(suppliers.map { it.id })
-        val supplier = suppliers.firstOrNull { it.id == resolvedId }
-        if (supplier == null) {
-            if (selectedSupplierId != 0L || _currentSupplierId.value != 0L) {
-                selectedSupplierId = 0L
-                _currentSupplierId.value = 0L
-                _supplierName.value = ""
-                scheduleConversationSave()
-            }
-            return
-        }
-        if (selectedSupplierId != supplier.id ||
-            _currentSupplierId.value != supplier.id ||
-            _supplierName.value != supplier.name
-        ) {
-            selectSupplier(supplier.id, supplier.name)
-        }
-    }
+    internal fun restoreSupplier(suppliers: List<AiSource>): AiSource? =
+        AgentModelPreferences.resolve(
+            context, _currentPersonaId.value.takeIf { bookQuestionContext == null }, suppliers
+        ).also { _selectedSource.value = it }
 
     fun selectPersona(id: Long, name: String, prompt: String) {
         if (!canSelectPersona(id)) return
@@ -661,11 +635,6 @@ class AgentViewModel @JvmOverloads constructor(
             if (_hermes.value?.protocol == HermesProtocol.RUNS && _hermes.value?.pending != null) resumeHermes()
             return
         }
-        if (conversation.supplierId > 0) {
-            supplierSelection.select(conversation.supplierId)
-            selectedSupplierId = conversation.supplierId
-            _currentSupplierId.value = conversation.supplierId
-        }
         when {
             conversation.personaId == 0L ->
                 setPersona(0L, getString(R.string.agent_persona_default), DEFAULT_AGENT_PERSONA_PROMPT)
@@ -701,7 +670,7 @@ class AgentViewModel @JvmOverloads constructor(
             ),
             messagesJson = "",
             turnsJson = "",
-            supplierId = _currentSupplierId.value,
+            supplierId = _selectedSource.value?.id ?: 0L,
             personaId = _currentPersonaId.value,
             personaName = _currentPersonaName.value,
             personaPrompt = currentPersonaPrompt,
@@ -721,7 +690,7 @@ class AgentViewModel @JvmOverloads constructor(
         rememberConversationId(id)
     }
 
-    internal suspend fun sendAttachments(text: String, prepared: List<PreparedAgentAttachment>, modelOverride: String? = null) {
+    internal suspend fun sendAttachments(text: String, prepared: List<PreparedAgentAttachment>) {
         check(!isHermes) { getString(R.string.agent_hermes_text_only) }
         check(!_waiting.value) { "请等待当前回复完成" }
         val id = _currentConversationId.value ?: UUID.randomUUID().toString()
@@ -741,10 +710,10 @@ class AgentViewModel @JvmOverloads constructor(
             conversationCreatedAt = System.currentTimeMillis()
             rememberConversationId(id)
         }
-        send(text, files, modelOverride)
+        send(text, files)
     }
 
-    fun send(text: String, attachments: List<AgentAttachment> = emptyList(), modelOverride: String? = null) {
+    fun send(text: String, attachments: List<AgentAttachment> = emptyList()) {
         val key = text.trim()
         if (key.isEmpty() || _waiting.value) return
         if (isHermes) {
@@ -756,15 +725,11 @@ class AgentViewModel @JvmOverloads constructor(
         cancelRequested = false
         addUserMessage(key, attachments)
         requestTracker.track(viewModelScope.launch {
-            val supplier = if (selectedSupplierId > 0) {
-                appDb.aiSourceDao.get(selectedSupplierId)
-            } else {
-                appDb.aiSourceDao.allEnabled.firstOrNull()
-            }
-            if (supplier == null || (modelOverride ?: supplier.model).isBlank()) {
+            val supplier = restoreSupplier(appDb.aiSourceDao.allEnabled)
+            if (supplier == null || supplier.model.isBlank()) {
                 addAgentMessage(getString(R.string.ai_not_configured))
             } else {
-                agentLoop(if (modelOverride.isNullOrBlank()) supplier else supplier.copy(model = modelOverride), key)
+                agentLoop(supplier, key)
             }
         })
     }

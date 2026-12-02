@@ -39,6 +39,7 @@ object PreferKey {
     const val showDiscovery = "showDiscovery"
     const val showAi = "showAi"
     const val aiSupplierId = "aiSupplierId"
+    const val aiPersonaModel = "aiPersonaModel"
     const val aiPersonaId = "aiPersonaId"
     const val aiPresetId = "aiPresetId"
     const val aiPersonaPresetId = "aiPersonaPresetId"

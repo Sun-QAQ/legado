@@ -30,7 +30,6 @@ class AiChatController(private val hermesConnectionId: String? = null) {
     private var model: AgentViewModel? = null
     private var closed = false
     private val availableModels = mutableMapOf<Long, List<String>>()
-    private val selectedModels = mutableMapOf<Long, String>()
     private val stateTracker = AiChatStateTracker()
     private val hermesAuthorized get() = hermesConnectionId != null
     private val conversationPreferenceKey = when {
@@ -67,8 +66,8 @@ class AiChatController(private val hermesConnectionId: String? = null) {
         val (sources, personas) = withContext(Dispatchers.IO) {
             appDb.aiSourceDao.allEnabled to appDb.aiPersonaDao.all
         }
-        agent.restoreSupplier(sources)
         agent.restorePersona(personas)
+        agent.restoreSupplier(sources)
     }
 
     suspend fun config(): ReturnData = withAgent { agent ->
@@ -88,7 +87,8 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                     modelError = "模型列表获取失败，显示已保存的模型：${e.localizedMessage ?: "请求失败"}"
                     source.getModelList()
                 }
-                AiChatPayload.supplier(source, models, modelError)
+                val selectedModel = agent.selectedSource.value?.takeIf { it.id == source.id }?.model
+                AiChatPayload.supplier(source, models + listOfNotNull(selectedModel), modelError)
             } }.awaitAll()
         }
         suppliers.forEach { payload ->
@@ -99,7 +99,7 @@ class AiChatController(private val hermesConnectionId: String? = null) {
         mapOf(
             "suppliers" to suppliers,
             "personas" to personas.map { mapOf("id" to it.id.toString(), "name" to it.name) },
-            "supplierId" to agent.currentSupplierId.value.toString(),
+            "supplierId" to (agent.selectedSource.value?.id ?: 0L).toString(),
             "personaId" to agent.currentPersonaId.value.toString(),
             "hermesAuthorized" to hermesAuthorized
         )
@@ -139,10 +139,8 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                 val message = text("text").trim().ifEmpty { if (prepared.isNotEmpty()) "请分析这些附件。" else "" }
                 require(message.isNotEmpty() && message.length <= 32000) { "请输入消息或添加附件，文字不超过 32000 字" }
                 refreshSelection(agent)
-                val source = withContext(Dispatchers.IO) { appDb.aiSourceDao.get(agent.currentSupplierId.value) }
-                val selectedModel = source?.let { selectedModels[it.id] ?: it.model }
-                check(source != null && source.enabled && !selectedModel.isNullOrBlank()) { "请先选择 AI 供应商和模型" }
-                if (prepared.isEmpty()) agent.send(message, modelOverride = selectedModel) else agent.sendAttachments(message, prepared, selectedModel)
+                check(!agent.selectedSource.value?.model.isNullOrBlank()) { "请先选择 AI 供应商和模型" }
+                if (prepared.isEmpty()) agent.send(message) else agent.sendAttachments(message, prepared)
             }
             "cancel" -> agent.cancel()
             "resumeHermes" -> {
@@ -173,11 +171,15 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                 val source = withContext(Dispatchers.IO) { appDb.aiSourceDao.get(text("id").toLong()) }
                 check(source != null && source.enabled) { "供应商未启用或已删除" }
                 val requestedModel = text("model")
+                val current = agent.selectedSource.value?.takeIf { it.id == source.id }?.model
                 if (requestedModel.isNotBlank()) {
-                    check(requestedModel in availableModels[source.id].orEmpty() || requestedModel == source.model) { "模型列表已变更，请刷新页面重新选择" }
-                    selectedModels[source.id] = requestedModel
+                    check(
+                        requestedModel in availableModels[source.id].orEmpty() ||
+                            requestedModel in source.getModelList() || requestedModel == source.model ||
+                            requestedModel == current
+                    ) { "模型列表已变更，请刷新页面重新选择" }
                 }
-                agent.selectSupplier(source.id, source.name)
+                agent.selectModel(source, requestedModel.ifBlank { current?.ifBlank { source.model } ?: source.model })
             }
             "persona" -> {
                 check(!agent.waiting.value) { "生成时不能切换角色" }
@@ -198,21 +200,24 @@ class AiChatController(private val hermesConnectionId: String? = null) {
         snapshot(agent)
     }
 
-    private suspend fun snapshot(agent: AgentViewModel, revision: String? = null): Map<String, Any?> = stateTracker.snapshot(mapOf(
-        "conversationId" to agent.currentConversationId.value,
-        "waiting" to agent.waiting.value,
-        "supplierId" to agent.currentSupplierId.value.toString(),
-        "model" to (selectedModels[agent.currentSupplierId.value] ?: withContext(Dispatchers.IO) {
-            appDb.aiSourceDao.get(agent.currentSupplierId.value)?.model.orEmpty()
-        }),
-        "personaId" to agent.currentPersonaId.value.toString(),
-        "agent" to if (agent.isHermes) "hermes" else "local",
-        "hermesProtocol" to agent.hermes.value?.protocol?.label,
-        "hermesPending" to (agent.hermes.value?.pending != null),
-        "hermesStopping" to agent.hermesStopping.value,
-        "hermesNotice" to agent.hermesNotice.value,
-        "messages" to agent.messages.value.mapIndexed { index, message -> AiChatPayload.message(message, agent.streamingText.value, "legacy:$index") }
-    ), revision)
+    private suspend fun snapshot(agent: AgentViewModel, revision: String? = null): Map<String, Any?> {
+        val source = agent.restoreSupplier(withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled })
+        return stateTracker.snapshot(mapOf(
+            "conversationId" to agent.currentConversationId.value,
+            "waiting" to agent.waiting.value,
+            "supplierId" to (source?.id ?: 0L).toString(),
+            "model" to source?.model.orEmpty(),
+            "personaId" to agent.currentPersonaId.value.toString(),
+            "agent" to if (agent.isHermes) "hermes" else "local",
+            "hermesProtocol" to agent.hermes.value?.protocol?.label,
+            "hermesPending" to (agent.hermes.value?.pending != null),
+            "hermesStopping" to agent.hermesStopping.value,
+            "hermesNotice" to agent.hermesNotice.value,
+            "messages" to agent.messages.value.mapIndexed { index, message ->
+                AiChatPayload.message(message, agent.streamingText.value, "legacy:$index")
+            }
+        ), revision)
+    }
 
     /** 由 WebService 在主线程销毁，取消流式请求和后台任务。 */
     fun close() {

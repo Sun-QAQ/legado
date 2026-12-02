@@ -29,16 +29,17 @@ internal class AgentModelAdapter(
     private val manage: () -> Unit
 ) : RecyclerAdapter<AgentModelItem, ItemAgentModelBinding>(context) {
 
-    private var currentId = 0L
+    private var currentSource: AiSource? = null
     private var sources = emptyList<AiSource>()
     private val collapsedSupplierIds = mutableSetOf<Long>()
 
     fun currentGroupPosition(): Int = (0 until itemCount).firstOrNull {
-        (getItem(it) as? AgentModelItem.Supplier)?.source?.id == currentId
+        val supplier = getItem(it) as? AgentModelItem.Supplier
+        supplier != null && supplier.source.id == currentSource?.id
     } ?: 0
 
-    fun update(sources: List<AiSource>, selectedId: Long) {
-        currentId = selectedId
+    fun update(sources: List<AiSource>, selectedSource: AiSource?) {
+        currentSource = selectedSource
         this.sources = sources.toList()
         collapsedSupplierIds.retainAll(sources.map { it.id }.toSet())
         renderGroups()
@@ -50,7 +51,9 @@ internal class AgentModelAdapter(
             sources.forEach { source ->
                 add(AgentModelItem.Supplier(source))
                 if (source.id in collapsedSupplierIds) return@forEach
-                val models = (listOf(source.model) + source.getModelList()).filter { it.isNotBlank() }.distinct()
+                val selectedModel = currentSource?.takeIf { it.id == source.id }?.model
+                val models = (listOf(source.model) + source.getModelList() + listOfNotNull(selectedModel))
+                    .filter { it.isNotBlank() }.distinct()
                 if (models.isEmpty()) add(AgentModelItem.Hint(context.getString(R.string.ai_source_no_models)))
                 models.forEach { add(AgentModelItem.Model(source, it)) }
             }
@@ -66,7 +69,8 @@ internal class AgentModelAdapter(
         item: AgentModelItem,
         payloads: MutableList<Any>
     ) {
-        val selected = item is AgentModelItem.Model && item.source.id == currentId && item.name == item.source.model
+        val selected = item is AgentModelItem.Model && item.source.id == currentSource?.id &&
+            item.name == currentSource?.model
         val heading = item is AgentModelItem.Supplier
         binding.tvName.text = when (item) {
             is AgentModelItem.Supplier -> item.source.name.ifBlank { context.getString(R.string.ai_source_supplier) }

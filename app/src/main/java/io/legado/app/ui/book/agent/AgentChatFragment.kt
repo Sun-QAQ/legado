@@ -80,7 +80,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
 
     private val binding by viewBinding(FragmentAgentBinding::bind)
     private val viewModel by viewModels<AgentViewModel>()
-    private val supplierViewModel by viewModels<AiSourceManageViewModel>()
     private val thinkingViewModel by viewModels<AiSourceEditViewModel>()
     private var currentThinkingSource: AiSource? = null
     private val thinkingEfforts = listOf("", "minimal", "low", "medium", "high", "xhigh", "max")
@@ -88,7 +87,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     private val modelAdapter by lazy {
         AgentModelAdapter(requireContext(), select = { source, model ->
             if (binding.tvSupplierModel.isEnabled) {
-                supplierViewModel.select(source, model)
+                viewModel.selectModel(source, model)
                 setModelListExpanded(false)
             }
         }, manage = {
@@ -361,11 +360,11 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                     appDb.aiSourceDao.observeAll().catch {
                         AppLog.put("获取AI供应商列表失败", it)
                     }.flowOn(Dispatchers.IO),
-                    viewModel.currentSupplierId
-                ) { sources, _ -> sources.filter { it.enabled } }.collect { sources ->
-                    viewModel.restoreSupplier(sources)
-                    modelAdapter.update(sources, viewModel.currentSupplierId.value)
-                    val source = sources.firstOrNull { it.id == viewModel.currentSupplierId.value }
+                    viewModel.currentPersonaId,
+                    viewModel.selectedSource
+                ) { sources, _, _ -> sources.filter { it.enabled } }.collect { sources ->
+                    val source = viewModel.restoreSupplier(sources)
+                    modelAdapter.update(sources, source)
                     if (currentThinkingSource?.id != source?.id || currentThinkingSource?.model != source?.model) {
                         setThinkingExpanded(false)
                     }
