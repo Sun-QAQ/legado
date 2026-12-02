@@ -10,9 +10,15 @@ internal object AgentToolPreferences {
     fun disabled(context: Context): Set<String> =
         context.getPrefStringSet(PreferKey.aiDisabledTools).orEmpty().toSet()
 
-    fun setEnabled(context: Context, name: String, enabled: Boolean) {
+    fun setEnabled(context: Context, name: String, enabled: Boolean) =
+        setEnabled(context, listOf(name), enabled)
+
+    fun setAllEnabled(context: Context, enabled: Boolean) =
+        setEnabled(context, AgentTools.names, enabled)
+
+    private fun setEnabled(context: Context, names: Collection<String>, enabled: Boolean) {
         val disabled = disabled(context).toMutableSet()
-        if (enabled) disabled.remove(name) else disabled.add(name)
+        if (enabled) disabled.removeAll(names) else disabled.addAll(names)
         context.putPrefStringSet(PreferKey.aiDisabledTools, disabled)
     }
 }

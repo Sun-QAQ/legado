@@ -683,6 +683,7 @@ object AgentTools {
         listBookChaptersTool
     )
     private val toolMap = allTools.associateBy { it.name }
+    internal val names: Set<String> get() = toolMap.keys
 
     fun find(name: String, disabledNames: Set<String> = emptySet()): AgentTool? =
         toolMap[name]?.takeIf { it.name !in disabledNames }
