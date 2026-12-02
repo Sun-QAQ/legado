@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
@@ -164,7 +165,7 @@ class AgentContactsNavigationTest {
                     assertTrue(activity.findViewById<EditText>(R.id.contact_search).text.isEmpty())
                 }
                 await { preview(activity, first.name) == "${older.title}的回复" && row(activity, second.name) != null }
-                assertEquals(older.id, AgentContactConversationPreferences.currentId(context, firstKey))
+                assertEquals(older.id, AgentContactPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
                 val secondKey = AgentContactKey(second.id)
                 await { chatModel(activity, secondKey)?.currentConversationId?.value == other.id }
@@ -183,7 +184,7 @@ class AgentContactsNavigationTest {
                 await { chatModel(activity, firstKey)?.currentConversationId?.value == null }
                 instrumentation.runOnMainSync { activity.closeAgentChat() }
                 await { preview(activity, first.name) == context.getString(R.string.agent_contact_no_messages) }
-                assertEquals("", AgentContactConversationPreferences.currentId(context, firstKey))
+                assertEquals("", AgentContactPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync {
                     assertTrue(row(activity, first.name)!!.performClick())
                     val agent = checkNotNull(chatModel(activity, firstKey))
@@ -208,6 +209,61 @@ class AgentContactsNavigationTest {
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(first.id).tag}")
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(second.id).tag}")
                 .commit()
+        }
+    }
+
+    @Test
+    fun longPressPinsAndUnpinsAPersonaAcrossActivityRecreation() {
+        val context = instrumentation.targetContext
+        val prefs = context.defaultSharedPreferences
+        val showAi = prefs.getBoolean(PreferKey.showAi, true)
+        val previousPins = prefs.getString(PreferKey.aiPinnedPersonas, null)
+        val now = System.currentTimeMillis() + 60000
+        val older = AiPersona(now, "置顶测试联系人甲", "合成甲", now)
+        val newer = AiPersona(now + 1, "置顶测试联系人乙", "合成乙", now + 1)
+        lateinit var activity: MainActivity
+        try {
+            prefs.edit().putBoolean(PreferKey.showAi, true).apply()
+            appDb.aiPersonaDao.insert(older, newer)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                fun showTestContacts() {
+                    scenario.onActivity {
+                        activity = it
+                        it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_ai
+                    }
+                    await { activity.findViewById<EditText>(R.id.contact_search) != null }
+                    instrumentation.runOnMainSync {
+                        activity.findViewById<EditText>(R.id.contact_search).setText("置顶测试联系人")
+                    }
+                }
+                fun isFirst(persona: AiPersona, pinned: Boolean): Boolean {
+                    val contacts = activity.findViewById<RecyclerView>(R.id.contacts)
+                    val item = contacts.findViewHolderForAdapterPosition(0)?.itemView
+                    return contacts.adapter?.itemCount == 2 &&
+                        item?.findViewById<TextView>(R.id.contact_name)?.text.toString() == persona.name &&
+                        item?.findViewById<View>(R.id.contact_pin)?.isVisible == pinned
+                }
+
+                showTestContacts()
+                await { isFirst(newer, pinned = false) && row(activity, older.name) != null }
+                onView(withText(older.name)).perform(longClick())
+                awaitPopupItem(R.string.agent_contact_pin)
+                onView(withText(R.string.agent_contact_pin)).inRoot(isPlatformPopup()).perform(click())
+                await { isFirst(older, pinned = true) }
+
+                scenario.recreate()
+                showTestContacts()
+                await { isFirst(older, pinned = true) }
+                onView(withText(older.name)).perform(longClick())
+                awaitPopupItem(R.string.agent_contact_unpin)
+                onView(withText(R.string.agent_contact_unpin)).inRoot(isPlatformPopup()).perform(click())
+                await { isFirst(newer, pinned = false) }
+            }
+        } finally {
+            appDb.aiPersonaDao.delete(older.id)
+            appDb.aiPersonaDao.delete(newer.id)
+            assertTrue(prefs.edit().putBoolean(PreferKey.showAi, showAi)
+                .putString(PreferKey.aiPinnedPersonas, previousPins).commit())
         }
     }
 

@@ -15,6 +15,9 @@
     <string name="agent_persona_requires_new_chat">请新建本地对话后再选择其他人格。</string>
     <string name="agent_contact_local">本地 AI</string>
     <string name="agent_contact_no_messages">还没有消息</string>
+    <string name="agent_contact_pin">置顶</string>
+    <string name="agent_contact_unpin">取消置顶</string>
+    <string name="agent_contact_pinned">已置顶</string>
     <string name="agent_contact_preview_image">[图片]</string>
     <string name="agent_contact_preview_attachment">[附件]</string>
     <string name="agent_contact_preview_books">[图书结果]</string>

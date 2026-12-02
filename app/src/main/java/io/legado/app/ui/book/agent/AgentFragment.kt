@@ -4,12 +4,14 @@ import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -52,11 +54,14 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
     override val position: Int? get() = arguments?.getInt("position")
     private val binding by viewBinding(FragmentAgentContactsBinding::bind)
     private var contacts = emptyList<AgentContact>()
-    private val adapter = AgentContactAdapter { contact ->
-        binding.contactSearch.hideSoftInput()
-        binding.contactSearch.clearFocus()
-        (requireActivity() as MainActivity).openAgentChat(contact)
-    }
+    private val adapter = AgentContactAdapter(
+        open = { contact ->
+            binding.contactSearch.hideSoftInput()
+            binding.contactSearch.clearFocus()
+            (requireActivity() as MainActivity).openAgentChat(contact)
+        },
+        showOptions = ::showContactOptions
+    )
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         val palette = ThemePalette(requireContext())
@@ -93,9 +98,12 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
                     appDb.aiPersonaDao.observeAll(),
                     HermesConnectionStore.names,
                     appDb.aiConversationDao.observeAll(),
-                    AgentContactConversationPreferences.observe(appContext)
-                ) { personas, names, conversations, currentIds ->
-                    agentContacts(defaultName, hermesName, personas, names, conversations, currentIds)
+                    AgentContactPreferences.observe(appContext)
+                ) { personas, names, conversations, preferences ->
+                    agentContacts(
+                        defaultName, hermesName, personas, names, conversations,
+                        preferences.currentIds, preferences.pinnedPersonaIds
+                    )
                         .map { contact ->
                             val current = contact.current
                             if (current == null || contact.preview != null) return@map contact
@@ -129,6 +137,17 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
         if (binding.contactsEmpty.isVisible) binding.contactsEmpty.setText(R.string.agent_contacts_no_results)
     }
 
+    private fun showContactOptions(contact: AgentContact, anchor: View) {
+        PopupMenu(requireContext(), anchor, Gravity.END).apply {
+            menu.add(if (contact.pinned) R.string.agent_contact_unpin else R.string.agent_contact_pin)
+                .setOnMenuItemClickListener {
+                    AgentContactPreferences.setPinned(anchor.context, contact.key.personaId, !contact.pinned)
+                    true
+                }
+            show()
+        }
+    }
+
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         menuInflater.inflate(R.menu.ai_contacts, menu)
     }
@@ -150,7 +169,10 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
     }
 }
 
-private class AgentContactAdapter(private val open: (AgentContact) -> Unit) :
+private class AgentContactAdapter(
+    private val open: (AgentContact) -> Unit,
+    private val showOptions: (AgentContact, View) -> Unit
+) :
     ListAdapter<AgentContact, AgentContactAdapter.Holder>(object : DiffUtil.ItemCallback<AgentContact>() {
         override fun areItemsTheSame(oldItem: AgentContact, newItem: AgentContact) = oldItem.key == newItem.key
         override fun areContentsTheSame(oldItem: AgentContact, newItem: AgentContact) = oldItem == newItem
@@ -165,6 +187,12 @@ private class AgentContactAdapter(private val open: (AgentContact) -> Unit) :
                 val position = holder.bindingAdapterPosition
                 if (position != RecyclerView.NO_POSITION) open(getItem(position))
             }
+            binding.root.setOnLongClickListener { anchor ->
+                val contact = currentList.getOrNull(holder.bindingAdapterPosition)
+                if (contact?.canPin != true) return@setOnLongClickListener false
+                showOptions(contact, anchor)
+                true
+            }
         }
     }
 
@@ -173,6 +201,8 @@ private class AgentContactAdapter(private val open: (AgentContact) -> Unit) :
         val context = root.context
         avatar.bind(contact.key, contact.name, contact.avatar)
         contactName.text = contact.name
+        contactPin.isVisible = contact.pinned
+        root.isLongClickable = contact.canPin
         val preview = when (contact.preview?.kind) {
             AiConversationPreview.Kind.TEXT -> contact.preview.text.orEmpty()
             AiConversationPreview.Kind.IMAGE -> context.getString(R.string.agent_contact_preview_image)

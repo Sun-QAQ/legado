@@ -18,8 +18,11 @@ internal data class AgentContact(
     val archived: Boolean = false,
     val avatar: String? = null,
     val current: AiConversationSummary? = null,
-    val preview: AiConversationPreview? = null
-)
+    val preview: AiConversationPreview? = null,
+    val pinned: Boolean = false
+) {
+    val canPin get() = key.hermesId == null && !archived
+}
 
 private fun AiConversationSummary.contactKey(): AgentContactKey? =
     if (hermesStateJson == null) AgentContactKey(personaId)
@@ -31,7 +34,8 @@ internal fun agentContacts(
     personas: List<AiPersona>,
     hermesNames: Map<String, String>,
     conversations: List<AiConversationSummary>,
-    currentIds: Map<String, String> = emptyMap()
+    currentIds: Map<String, String> = emptyMap(),
+    pinnedPersonaIds: List<Long> = emptyList()
 ): List<AgentContact> {
     val defaultKey = AgentContactKey()
     val contacts = linkedMapOf(defaultKey to AgentContact(defaultKey, defaultName))
@@ -56,11 +60,19 @@ internal fun agentContacts(
         }
     }
     val conversationsById = conversations.associateBy { it.id }
-    return contacts.values.sortedByDescending { it.latest?.updatedAt ?: Long.MIN_VALUE }.map { contact ->
+    val pinOrder = pinnedPersonaIds.withIndex().associate { it.value to it.index }
+    return contacts.values.map { contact ->
         val id = currentIds[contact.key.tag]
         val current = if (id == "") null else {
             id?.let(conversationsById::get)?.takeIf(contact.key::matches) ?: contact.latest
         }
-        contact.copy(current = current, preview = current?.preview)
-    }
+        contact.copy(
+            current = current,
+            preview = current?.preview,
+            pinned = contact.canPin && contact.key.personaId in pinOrder
+        )
+    }.sortedWith(
+        compareBy<AgentContact> { if (it.pinned) pinOrder.getValue(it.key.personaId) else Int.MAX_VALUE }
+            .thenByDescending { it.latest?.updatedAt ?: Long.MIN_VALUE }
+    )
 }

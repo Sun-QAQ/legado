@@ -322,7 +322,7 @@ class AgentViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 val restored = conversationPersistence.load(getString(R.string.agent_interrupted)) {
-                    val selectedId = AgentContactConversationPreferences.currentId(context, key)
+                    val selectedId = AgentContactPreferences.currentId(context, key)
                     val dao = appDb.aiConversationDao
                     when {
                         selectedId == "" -> null
@@ -375,7 +375,7 @@ class AgentViewModel @JvmOverloads constructor(
      */
     private fun rememberConversationId(id: String?) {
         contactKey?.let {
-            AgentContactConversationPreferences.remember(context, it, id)
+            AgentContactPreferences.remember(context, it, id)
             return
         }
         context.defaultSharedPreferences.edit {

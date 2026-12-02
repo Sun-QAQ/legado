@@ -83,6 +83,22 @@ class AgentContactTest {
         assertFalse(contacts[3].key.matches(archivedHermes))
     }
 
+    @Test
+    fun `pinned personas stay above newer conversations in pin order`() {
+        val local = AiPersona(id = 1, name = "Persona")
+        val archived = conversation("deleted", 3, 10)
+        val hermes = conversation("remote", 1, 9, """{"connectionId":"active"}""")
+        val localOlder = conversation("local", 1, 1)
+        val contacts = agentContacts(
+            "Default", "Hermes", listOf(local), mapOf("active" to "Remote"),
+            listOf(localOlder, hermes, archived), pinnedPersonaIds = listOf(0L, 3L, 1L)
+        )
+
+        assertEquals(listOf(AgentContactKey(), AgentContactKey(1), AgentContactKey(3),
+            AgentContactKey(hermesId = "active")), contacts.map { it.key })
+        assertEquals(listOf(true, true, false, false), contacts.map { it.pinned })
+    }
+
     private fun conversation(id: String, personaId: Long, updatedAt: Long, hermesState: String? = null) =
         AiConversationSummary(id, id, 0, personaId, "Persona $personaId", 0, updatedAt, hermesState != null, hermesState,
             AiConversationPreview(AiConversationPreview.Kind.TEXT, "Message from $id"))

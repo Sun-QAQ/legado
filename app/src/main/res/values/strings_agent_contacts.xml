@@ -15,6 +15,9 @@
     <string name="agent_persona_requires_new_chat">Start a new local conversation to choose another persona.</string>
     <string name="agent_contact_local">Local AI</string>
     <string name="agent_contact_no_messages">No messages yet</string>
+    <string name="agent_contact_pin">Pin</string>
+    <string name="agent_contact_unpin">Unpin</string>
+    <string name="agent_contact_pinned">Pinned</string>
     <string name="agent_contact_preview_image">[Image]</string>
     <string name="agent_contact_preview_attachment">[Attachment]</string>
     <string name="agent_contact_preview_books">[Book results]</string>
