@@ -2,6 +2,8 @@ package io.legado.app.ui.book.agent
 
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
+import io.legado.app.data.entities.AiConversationPreview
+import io.legado.app.data.entities.AiConversationPreview.Kind
 import io.legado.app.utils.GSON
 
 data class AgentChatTurn(
@@ -26,7 +28,14 @@ internal object AgentConversationCodec {
 
     fun decodeMessages(json: String): List<AgentMessage> = runCatching {
         GSON.fromJson<List<AgentMessage>>(json, messageListType).orEmpty().map {
-            it.copy(generatedImages = it.generatedImages.orEmpty(), attachments = it.attachments.orEmpty())
+            it.copy(
+                text = it.text.orEmpty(),
+                books = it.books.orEmpty(),
+                steps = it.steps.orEmpty(),
+                repositorySources = it.repositorySources.orEmpty(),
+                generatedImages = it.generatedImages.orEmpty(),
+                attachments = it.attachments.orEmpty()
+            )
         }
     }.getOrDefault(emptyList())
 
@@ -35,6 +44,26 @@ internal object AgentConversationCodec {
     fun decodeTurns(json: String): List<AgentChatTurn> = runCatching {
         GSON.fromJson<List<AgentChatTurn>>(json, turnListType).orEmpty()
     }.getOrDefault(emptyList())
+
+    fun preview(messages: List<AgentMessage>): AiConversationPreview? =
+        messages.asReversed().firstNotNullOfOrNull { message ->
+            if (message.placeholder || message.streaming) return@firstNotNullOfOrNull null
+            val text = previewWhitespace.replace(message.text.orEmpty(), " ").trim()
+            val kind = when {
+                text.isNotEmpty() -> Kind.TEXT
+                message.generatedImages.orEmpty().isNotEmpty() ||
+                    message.attachments.orEmpty().any { it.mimeType.orEmpty().startsWith("image/") } -> Kind.IMAGE
+                message.attachments.orEmpty().isNotEmpty() -> Kind.ATTACHMENT
+                message.books.orEmpty().isNotEmpty() -> Kind.BOOKS
+                message.repositorySources.orEmpty().isNotEmpty() -> Kind.SOURCES
+                else -> return@firstNotNullOfOrNull null
+            }
+            val snippet = text.takeIf { it.isNotEmpty() }?.let {
+                val length = it.codePointCount(0, it.length).coerceAtMost(MAX_PREVIEW_LENGTH)
+                it.substring(0, it.offsetByCodePoints(0, length))
+            }
+            AiConversationPreview(kind, snippet)
+        }
 
     fun titleFrom(text: String, fallback: String): String {
         val normalized = text.trim().replace(Regex("\\s+"), " ")
@@ -45,4 +74,6 @@ internal object AgentConversationCodec {
         .takeIf { it.isNotBlank() && it.length <= MAX_CUSTOM_TITLE_LENGTH }
 
     private const val MAX_TITLE_LENGTH = 40
+    private const val MAX_PREVIEW_LENGTH = 160
+    private val previewWhitespace = Regex("[\\s\\p{Z}]+")
 }

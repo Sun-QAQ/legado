@@ -80,7 +80,8 @@ class AgentContactsNavigationTest {
                 }
                 await {
                     activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 2 &&
-                        row(activity, first.name)?.alpha == 1f && row(activity, second.name)?.alpha == 1f
+                        preview(activity, first.name) == "${newest.title}的回复" &&
+                        preview(activity, second.name) == "${other.title}的回复"
                 }
                 for (title in configurationTitles) {
                     instrumentation.runOnMainSync {
@@ -105,7 +106,7 @@ class AgentContactsNavigationTest {
                     val messages = agentView(activity, firstKey)?.findViewById<RecyclerView>(R.id.recycler_view)
                     agent?.currentConversationId?.value == newest.id && agent.contactReady.value &&
                         messages?.findViewHolderForAdapterPosition(1)?.itemView
-                            ?.findViewById<TextView>(R.id.tv_message)?.text.toString() == "合成测试回复"
+                            ?.findViewById<TextView>(R.id.tv_message)?.text.toString() == "${newest.title}的回复"
                 }
                 instrumentation.runOnMainSync {
                     val agent = checkNotNull(chatModel(activity, firstKey))
@@ -142,6 +143,10 @@ class AgentContactsNavigationTest {
                 }
                 pressBack()
                 instrumentation.runOnMainSync {
+                    assertTrue(chatModel(activity, firstKey)?.openConversation(older.id) != null)
+                }
+                await { chatModel(activity, firstKey)?.currentConversationId?.value == older.id }
+                instrumentation.runOnMainSync {
                     assertTrue(agentView(activity, firstKey)!!.findViewById<View>(R.id.agent_chat_options).performClick())
                 }
                 awaitPopupItem(R.string.agent_chat_history)
@@ -158,7 +163,8 @@ class AgentContactsNavigationTest {
                     assertTrue(activity.findViewById<View>(R.id.clear_search).performClick())
                     assertTrue(activity.findViewById<EditText>(R.id.contact_search).text.isEmpty())
                 }
-                await { row(activity, second.name) != null }
+                await { preview(activity, first.name) == "${older.title}的回复" && row(activity, second.name) != null }
+                assertEquals(older.id, AgentContactConversationPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
                 val secondKey = AgentContactKey(second.id)
                 await { chatModel(activity, secondKey)?.currentConversationId?.value == other.id }
@@ -171,10 +177,15 @@ class AgentContactsNavigationTest {
                 instrumentation.runOnMainSync {
                     assertTrue(row(activity, first.name)!!.performClick())
                     assertEquals("保留甲的草稿", activity.findViewById<EditText>(R.id.et_input).text.toString())
+                    assertEquals(older.id, chatModel(activity, firstKey)?.currentConversationId?.value)
                     checkNotNull(chatModel(activity, firstKey)).newConversation()
                 }
                 await { chatModel(activity, firstKey)?.currentConversationId?.value == null }
+                instrumentation.runOnMainSync { activity.closeAgentChat() }
+                await { preview(activity, first.name) == context.getString(R.string.agent_contact_no_messages) }
+                assertEquals("", AgentContactConversationPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync {
+                    assertTrue(row(activity, first.name)!!.performClick())
                     val agent = checkNotNull(chatModel(activity, firstKey))
                     agent.selectPersona(second.id, second.name, second.prompt)
                     assertEquals(first.id, agent.currentPersonaId.value)
@@ -193,13 +204,16 @@ class AgentContactsNavigationTest {
             appDb.aiPersonaDao.delete(second.id)
             appDb.aiSourceDao.delete(supplier)
             prefs.edit().putBoolean(PreferKey.showAi, showAi)
-                .putLong(PreferKey.aiSupplierId, previousSupplier).putLong(PreferKey.aiPersonaId, previousPersona).apply()
+                .putLong(PreferKey.aiSupplierId, previousSupplier).putLong(PreferKey.aiPersonaId, previousPersona)
+                .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(first.id).tag}")
+                .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(second.id).tag}")
+                .commit()
         }
     }
 
     private fun conversation(persona: AiPersona, text: String, time: Long) = AiConversation(
         UUID.randomUUID().toString(), text,
-        AgentConversationCodec.encodeMessages(listOf(AgentMessage(true, text), AgentMessage(text = "合成测试回复"))),
+        AgentConversationCodec.encodeMessages(listOf(AgentMessage(true, text), AgentMessage(text = "${text}的回复"))),
         "[]", 0, persona.id, persona.name, persona.prompt, time, time
     )
 
@@ -207,6 +221,9 @@ class AgentContactsNavigationTest {
         activity.findViewById<RecyclerView>(R.id.contacts)?.children?.firstOrNull {
             it.findViewById<TextView>(R.id.contact_name)?.text.toString() == name
         }
+
+    private fun preview(activity: MainActivity, name: String) =
+        row(activity, name)?.findViewById<TextView>(R.id.contact_preview)?.text?.toString()
 
     private fun chatModel(activity: MainActivity, key: AgentContactKey): AgentViewModel? =
         activity.supportFragmentManager.findFragmentByTag(key.tag)?.let {

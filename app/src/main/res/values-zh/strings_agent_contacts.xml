@@ -14,7 +14,11 @@
     <string name="ai_persona_save_error">无法保存人格</string>
     <string name="agent_persona_requires_new_chat">请新建本地对话后再选择其他人格。</string>
     <string name="agent_contact_local">本地 AI</string>
-    <string name="agent_contact_no_messages">还没有会话</string>
+    <string name="agent_contact_no_messages">还没有消息</string>
+    <string name="agent_contact_preview_image">[图片]</string>
+    <string name="agent_contact_preview_attachment">[附件]</string>
+    <string name="agent_contact_preview_books">[图书结果]</string>
+    <string name="agent_contact_preview_sources">[书源结果]</string>
     <string name="agent_contacts_no_results">没有匹配的联系人</string>
     <string name="agent_contacts_load_failed">无法加载联系人</string>
     <string name="agent_back_to_contacts">返回 AI 通讯录</string>

@@ -12,7 +12,8 @@ import java.io.ByteArrayOutputStream
 
 private const val TEXT_CHUNK_BYTES = 256 * 1024
 private const val CONVERSATION_SUMMARIES = "select id, title, supplierId, personaId, personaName, " +
-    "createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson from aiConversations"
+    "createdAt, updatedAt, hermesStateJson is not null as isHermes, hermesStateJson, " +
+    "preview_kind, preview_text from aiConversations"
 
 @Dao
 interface AiConversationDao {
@@ -50,8 +51,12 @@ interface AiConversationDao {
             readText { offset -> turnsChunk(id, offset, TEXT_CHUNK_BYTES) },
             info.supplierId, info.personaId, info.personaName,
             readText { offset -> personaPromptChunk(id, offset, TEXT_CHUNK_BYTES) },
-            info.createdAt, info.updatedAt, info.hermesStateJson)
+            info.createdAt, info.updatedAt, info.hermesStateJson, info.preview)
     }
+
+    @Transaction
+    fun readMessages(id: String): String =
+        readText { offset -> messagesChunk(id, offset, TEXT_CHUNK_BYTES) }
 
     // 使用 BLOB 按 UTF-8 字节分块，拼接后统一解码，保留跨分块的汉字、emoji 和 NUL。
     @Query("select substr(cast(messagesJson as blob), :offset, :size) from aiConversations where id = :id")

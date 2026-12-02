@@ -1,5 +1,7 @@
 package io.legado.app.data.entities
 
+import androidx.room.Embedded
+
 /** 不含消息、模型上下文和人格提示词的轻量会话信息。 */
 data class AiConversationSummary(
     val id: String,
@@ -10,5 +12,7 @@ data class AiConversationSummary(
     val createdAt: Long,
     val updatedAt: Long,
     val isHermes: Boolean,
-    val hermesStateJson: String?
+    val hermesStateJson: String?,
+    @Embedded(prefix = "preview_")
+    val preview: AiConversationPreview? = null
 )

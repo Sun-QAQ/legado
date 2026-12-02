@@ -1,5 +1,6 @@
 package io.legado.app.data.entities
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -19,5 +20,7 @@ data class AiConversation(
     val personaPrompt: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val hermesStateJson: String? = null
+    val hermesStateJson: String? = null,
+    @Embedded(prefix = "preview_")
+    val preview: AiConversationPreview? = null
 )

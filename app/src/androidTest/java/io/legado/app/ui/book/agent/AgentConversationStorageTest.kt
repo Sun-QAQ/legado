@@ -2,12 +2,15 @@ package io.legado.app.ui.book.agent
 
 import android.app.Application
 import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.AppDatabase
+import io.legado.app.data.DatabaseMigrations
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiConversation
+import io.legado.app.data.entities.AiConversationPreview
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.putPrefLong
@@ -15,6 +18,7 @@ import io.legado.app.utils.putPrefString
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -22,6 +26,46 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class AgentConversationStorageTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @get:Rule
+    val migration = MigrationTestHelper(instrumentation, AppDatabase::class.java)
+
+    @Test
+    fun migratedHistoryRetainsMessagesAndStoresPreviewsOnSave() {
+        val context = instrumentation.targetContext
+        val name = "conversation-preview-migration-${UUID.randomUUID()}"
+        val old = fixture()
+        val messages = AgentConversationCodec.decodeMessages(old.messagesJson)
+        try {
+            migration.createDatabase(name, 89).use { db ->
+                db.execSQL(
+                    """insert into aiConversations
+                       (id, title, messagesJson, turnsJson, supplierId, personaId, personaName, personaPrompt, createdAt, updatedAt)
+                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    arrayOf<Any?>(old.id, old.title, old.messagesJson, old.turnsJson, old.supplierId, old.personaId,
+                        old.personaName, old.personaPrompt, old.createdAt, old.updatedAt)
+                )
+            }
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .addMigrations(*DatabaseMigrations.migrations).build()
+            try {
+                val dao = db.aiConversationDao
+                assertEquals(old, dao.get(old.id))
+                assertNull(dao.summary(old.id)?.preview)
+                assertEquals(old.messagesJson, dao.readMessages(old.id))
+
+                val saved = AgentConversationSnapshot.capture(old, messages, emptyList()).encode()
+                dao.saveSnapshot(saved)
+                assertEquals(AiConversationPreview(AiConversationPreview.Kind.TEXT, "原始回复"),
+                    dao.summary(old.id)?.preview)
+                assertEquals(saved, dao.get(old.id))
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun oversizedLegacySnapshotRestoresAllFieldsAcrossUtf8ChunkBoundaries() {

@@ -19,7 +19,8 @@ internal data class AgentConversationSnapshot private constructor(
 ) {
     fun encode() = metadata.copy(
         messagesJson = AgentConversationCodec.encodeMessages(messages),
-        turnsJson = AgentConversationCodec.encodeTurns(turns)
+        turnsJson = AgentConversationCodec.encodeTurns(turns),
+        preview = AgentConversationCodec.preview(messages)
     )
 
     companion object {

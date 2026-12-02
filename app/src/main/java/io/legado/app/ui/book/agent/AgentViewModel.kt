@@ -322,7 +322,14 @@ class AgentViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             try {
                 val restored = conversationPersistence.load(getString(R.string.agent_interrupted)) {
-                    latestConversation()
+                    val selectedId = AgentContactConversationPreferences.currentId(context, key)
+                    val dao = appDb.aiConversationDao
+                    when {
+                        selectedId == "" -> null
+                        selectedId == null -> latestConversation()
+                        else -> dao.summary(selectedId)?.takeIf(key::matches)?.let { dao.get(it.id) }
+                            ?: latestConversation()
+                    }
                 }
                 if (restored != null) restoreConversation(restored)
                 val (persona, connection) = withContext(Dispatchers.IO) {
@@ -367,7 +374,10 @@ class AgentViewModel @JvmOverloads constructor(
      * 空对话也要记录选中的连接，便于重启后继续使用同一个 Agent。
      */
     private fun rememberConversationId(id: String?) {
-        if (contactKey != null) return
+        contactKey?.let {
+            AgentContactConversationPreferences.remember(context, it, id)
+            return
+        }
         context.defaultSharedPreferences.edit {
             putString(conversationPreferenceKey, id.orEmpty())
             agentConnectionPreferenceKey?.let { putString(it, _hermes.value?.connectionId) }
@@ -581,7 +591,7 @@ class AgentViewModel @JvmOverloads constructor(
         ?.takeIf { contactKey?.hermesId == it.connectionId }
         ?.copy(sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null)
 
-    private fun resetConversationState(hermes: HermesConversation? = null) {
+    private fun resetConversationState(hermes: HermesConversation? = null, rememberEmpty: Boolean = true) {
         _hermes.value = hermes
         _hermesNotice.value = null
         _hermesStopping.value = false
@@ -608,7 +618,7 @@ class AgentViewModel @JvmOverloads constructor(
         savedSourceResult = null
         _currentConversationId.value = null
         conversationCreatedAt = 0L
-        rememberConversationId(null)
+        if (rememberEmpty) rememberConversationId(null)
     }
 
     private suspend fun stopActiveRequest() {
@@ -624,7 +634,10 @@ class AgentViewModel @JvmOverloads constructor(
 
     private fun restoreConversation(restored: RestoredAgentConversation) {
         val conversation = restored.metadata
-        resetConversationState(conversation.hermesStateJson?.let { GSON.fromJson(it, HermesConversation::class.java) })
+        resetConversationState(
+            conversation.hermesStateJson?.let { GSON.fromJson(it, HermesConversation::class.java) },
+            rememberEmpty = false
+        )
         _currentConversationId.value = conversation.id
         conversationCreatedAt = conversation.createdAt
         rememberConversationId(conversation.id)

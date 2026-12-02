@@ -24,6 +24,7 @@ import io.legado.app.R
 import io.legado.app.base.BaseFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiConversationPreview
 import io.legado.app.databinding.FragmentAgentContactsBinding
 import io.legado.app.databinding.ItemAgentContactBinding
 import io.legado.app.lib.theme.ThemePalette
@@ -81,6 +82,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
         val defaultName = getString(R.string.agent_persona_default)
         val hermesName = getString(R.string.agent_cloud_hermes)
         val appContext = requireContext().applicationContext
+        val legacyPreviews = mutableMapOf<Pair<String, Long>, AiConversationPreview>()
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.IO) {
@@ -90,10 +92,20 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
                 combine(
                     appDb.aiPersonaDao.observeAll(),
                     HermesConnectionStore.names,
-                    appDb.aiConversationDao.observeAll()
-                ) { personas, names, conversations ->
-                    agentContacts(defaultName, hermesName, personas, names, conversations)
-                }.flowOn(Dispatchers.Default).catch {
+                    appDb.aiConversationDao.observeAll(),
+                    AgentContactConversationPreferences.observe(appContext)
+                ) { personas, names, conversations, currentIds ->
+                    agentContacts(defaultName, hermesName, personas, names, conversations, currentIds)
+                        .map { contact ->
+                            val current = contact.current
+                            if (current == null || contact.preview != null) return@map contact
+                            val cacheKey = current.id to current.updatedAt
+                            val preview = legacyPreviews[cacheKey] ?: AgentConversationCodec.preview(
+                                AgentConversationCodec.decodeMessages(appDb.aiConversationDao.readMessages(current.id))
+                            )?.also { legacyPreviews[cacheKey] = it }
+                            contact.copy(preview = preview)
+                        }
+                }.flowOn(Dispatchers.IO).catch {
                     AppLog.put("读取 AI 联系人失败", it)
                     binding.contactsEmpty.setText(R.string.agent_contacts_load_failed)
                     binding.contactsEmpty.isVisible = true
@@ -161,13 +173,18 @@ private class AgentContactAdapter(private val open: (AgentContact) -> Unit) :
         val context = root.context
         avatar.bind(contact.key, contact.name, contact.avatar)
         contactName.text = contact.name
-        val title = contact.latest?.title
-        contactPreview.text = when {
-            contact.archived && title != null -> context.getString(R.string.agent_contact_archived_preview, title)
-            title != null -> title
-            else -> context.getString(R.string.agent_contact_no_messages)
+        val preview = when (contact.preview?.kind) {
+            AiConversationPreview.Kind.TEXT -> contact.preview.text.orEmpty()
+            AiConversationPreview.Kind.IMAGE -> context.getString(R.string.agent_contact_preview_image)
+            AiConversationPreview.Kind.ATTACHMENT -> context.getString(R.string.agent_contact_preview_attachment)
+            AiConversationPreview.Kind.BOOKS -> context.getString(R.string.agent_contact_preview_books)
+            AiConversationPreview.Kind.SOURCES -> context.getString(R.string.agent_contact_preview_sources)
+            null -> context.getString(R.string.agent_contact_no_messages)
         }
-        val updatedAt = contact.latest?.updatedAt
+        contactPreview.text = if (contact.archived && contact.preview != null) {
+            context.getString(R.string.agent_contact_archived_preview, preview)
+        } else preview
+        val updatedAt = contact.current?.updatedAt
         contactTime.isVisible = updatedAt != null
         contactTime.text = updatedAt?.let {
             if (DateUtils.isToday(it)) DateFormat.getTimeFormat(context).format(Date(it))
