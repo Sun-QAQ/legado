@@ -126,6 +126,9 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
             R.id.menu_add_ai_persona -> showDialogFragment<AiPersonaEditDialog>()
             R.id.menu_manage_persona -> startActivity<AiPersonaManageActivity>()
             R.id.menu_hermes_connection -> showHermesConnections()
+            R.id.menu_manage_supplier -> startActivity<AiSourceManageActivity>()
+            R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
+            R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()
         }
     }
 

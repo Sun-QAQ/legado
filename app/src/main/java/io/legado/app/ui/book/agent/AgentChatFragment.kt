@@ -622,9 +622,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 autoScroll?.followLatest()
                 showDialogFragment<AgentConversationHistoryDialog>()
             }
-            R.id.menu_manage_supplier -> startActivity<AiSourceManageActivity>()
-            R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
-            R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()
             R.id.menu_manage_presets -> startActivity(
                 AiPresetManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
             )

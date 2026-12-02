@@ -18,4 +18,22 @@
         android:title="@string/agent_hermes_connection"
         app:showAsAction="never" />
 
+    <item
+        android:id="@+id/menu_manage_supplier"
+        android:icon="@drawable/ic_cfg_source"
+        android:title="@string/ai_source_manage"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_manage_image_source"
+        android:icon="@drawable/ic_image"
+        android:title="@string/ai_image_source_manage"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_manage_search_source"
+        android:icon="@drawable/ic_search"
+        android:title="@string/ai_search_source_manage"
+        app:showAsAction="never" />
+
 </menu>

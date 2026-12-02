@@ -59,6 +59,9 @@ class AgentContactsNavigationTest {
         val older = conversation(first, "甲的较早会话", now)
         val newest = conversation(first, "甲的最近会话", now + 1)
         val other = conversation(second, "乙的独立会话", now + 2)
+        val configurationTitles = listOf(
+            R.string.ai_source_manage, R.string.ai_image_source_manage, R.string.ai_search_source_manage
+        )
         lateinit var activity: MainActivity
         try {
             prefs.edit().putBoolean(PreferKey.showAi, true)
@@ -77,6 +80,16 @@ class AgentContactsNavigationTest {
                 await {
                     activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 2 &&
                         row(activity, first.name)?.alpha == 1f && row(activity, second.name)?.alpha == 1f
+                }
+                for (title in configurationTitles) {
+                    instrumentation.runOnMainSync {
+                        val contacts = activity.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
+                        val toolbar = contacts.requireView().findViewById<TitleBar>(R.id.title_bar).toolbar
+                        assertTrue(toolbar.showOverflowMenu())
+                    }
+                    onView(withText(title)).inRoot(isPlatformPopup()).perform(click())
+                    onView(withText(title)).check(matches(isDisplayed()))
+                    pressBack()
                 }
                 instrumentation.runOnMainSync {
                     capture(activity, "agent_contacts_preview.png")
@@ -115,6 +128,9 @@ class AgentContactsNavigationTest {
                     assertTrue(overflow.performClick())
                 }
                 awaitHistoryMenu()
+                for (title in configurationTitles) {
+                    onView(withText(title)).inRoot(isPlatformPopup()).check(doesNotExist())
+                }
                 onView(withText(R.string.agent_hermes_connection)).inRoot(isPlatformPopup())
                     .check(doesNotExist())
                 onView(withText(R.string.agent_tools)).inRoot(isPlatformPopup()).perform(click())
