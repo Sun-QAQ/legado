@@ -164,7 +164,7 @@ class AgentContactsNavigationTest {
                 instrumentation.runOnMainSync {
                     activity.onBackPressedDispatcher.onBackPressed()
                 }
-                await { chatIsClosed(activity) && bottomNavigationIsVisible(activity) }
+                await { chatIsClosed(activity) && bottomNavigationIsDisplayed(activity) }
                 instrumentation.runOnMainSync {
                     assertEquals("联系人甲", activity.findViewById<EditText>(R.id.contact_search).text.toString())
                     assertTrue(activity.findViewById<View>(R.id.clear_search).performClick())
@@ -256,15 +256,31 @@ class AgentContactsNavigationTest {
                     activity.onBackPressedDispatcher.onBackPressed()
                     if (animated) {
                         assertFalse(chatIsClosed(activity))
-                        assertFalse("Bottom navigation is visible during chat exit", bottomNavigationIsVisible(activity))
+                        assertTrue("Bottom navigation has not returned with the contact list", bottomNavigationIsVisible(activity))
                         assertTrue(activity.findViewById<View>(R.id.view_pager_main).isVisible)
                         activity.closeAgentChat()
                     }
                 }
+                await { chatIsClosed(activity) && bottomNavigationIsDisplayed(activity) }
+
+                scenario.onActivity { it.openAgentChat(contact) }
+                await {
+                    agentView(activity, contact.key)?.alpha == 1f &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isVisible
+                }
+                scenario.onActivity {
+                    val toolbar = checkNotNull(agentView(it, contact.key))
+                        .findViewById<TitleBar>(R.id.title_bar).toolbar
+                    val back = toolbar.children.first {
+                        it.contentDescription == activity.getString(R.string.agent_back_to_contacts)
+                    }
+                    assertTrue(back.performClick())
+                    assertTrue(bottomNavigationIsVisible(activity))
+                }
                 scenario.recreate()
                 scenario.onActivity { activity = it }
                 await {
-                    chatIsClosed(activity) && bottomNavigationIsVisible(activity) &&
+                    chatIsClosed(activity) && bottomNavigationIsDisplayed(activity) &&
                         activity.findViewById<View>(R.id.view_pager_main).isVisible
                 }
                 scenario.onActivity { it.openAgentChat(contact) }
@@ -349,6 +365,13 @@ class AgentContactsNavigationTest {
 
     private fun bottomNavigationIsVisible(activity: MainActivity) =
         activity.findViewById<View>(R.id.bottom_navigation_container).isVisible
+
+    private fun bottomNavigationIsDisplayed(activity: MainActivity): Boolean {
+        val navigation = activity.findViewById<View>(R.id.bottom_navigation_view)
+        val bounds = Rect()
+        return navigation.isShown && navigation.height > 0 &&
+            navigation.getGlobalVisibleRect(bounds) && bounds.height() == navigation.height
+    }
 
     private fun chatModel(activity: MainActivity, key: AgentContactKey): AgentViewModel? =
         activity.supportFragmentManager.findFragmentByTag(key.tag)?.let {

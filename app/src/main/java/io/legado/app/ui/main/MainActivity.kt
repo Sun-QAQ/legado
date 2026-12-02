@@ -113,9 +113,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private var agentChatAnimator: AnimatorSet? = null
     private var closingAgentChat = false
     val rssTabs by lazy {
-        RssTabManager(this, binding.rssTabContainer) { visible ->
-            binding.bottomNavigationContainer.isVisible = !visible && activeAgentChatTag == null
-        }
+        RssTabManager(this, binding.rssTabContainer, ::updateBottomNavigationVisibility)
     }
 
     override fun minimizeRssTab() = rssTabs.minimize()
@@ -257,11 +255,20 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val showMain = !inChat || showBackdrop
         binding.agentChatContainer.isVisible = inChat
         binding.viewPagerMain.isInvisible = !showMain
-        binding.bottomNavigationContainer.isVisible = !inChat && rssTabs.activeTab == null
+        updateBottomNavigationVisibility(rssTabs.activeTab != null)
         val accessibility = if (inChat) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         binding.viewPagerMain.importantForAccessibility = accessibility
         binding.bottomNavigationContainer.importantForAccessibility = accessibility
+    }
+
+    private fun updateBottomNavigationVisibility(rssVisible: Boolean) {
+        val show = !rssVisible && (activeAgentChatTag == null || closingAgentChat)
+        binding.bottomNavigationContainer.apply {
+            val restoring = show && !isVisible
+            isInvisible = !show
+            if (restoring) requestApplyInsets()
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
