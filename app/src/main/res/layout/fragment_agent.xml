@@ -24,7 +24,7 @@
         android:clipToPadding="false"
         android:fadingEdgeLength="28dp"
         android:paddingStart="12dp"
-        android:paddingTop="8dp"
+        android:paddingTop="4dp"
         android:paddingEnd="12dp"
         android:paddingBottom="8dp"
         android:requiresFadingEdge="vertical"

@@ -2,6 +2,8 @@ package io.legado.app.ui.book.agent
 
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -106,7 +108,7 @@ class AgentStreamingRenderingTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 list = RecyclerView(activity).apply {
-                    layoutManager = LinearLayoutManager(activity).apply { stackFromEnd = true }
+                    layoutManager = LinearLayoutManager(activity)
                     itemAnimator = null
                 }
                 adapter = AgentAdapter(activity, object : AgentAdapter.CallBack {
@@ -132,6 +134,15 @@ class AgentStreamingRenderingTest {
                 }
                 awaitMain { lastBinding(list)?.tvMessage?.text?.contains("追加 19") == true && !list.canScrollVertically(1) }
                 instrumentation.runOnMainSync { assertSame(originalStep, lastBinding(list)!!.llSteps.getChildAt(0)) }
+
+                var fullHeight = 0
+                instrumentation.runOnMainSync {
+                    fullHeight = list.height
+                    list.updateLayoutParams { height = fullHeight / 2 }
+                }
+                awaitMain { list.height == fullHeight / 2 && !list.canScrollVertically(1) }
+                instrumentation.runOnMainSync { list.updateLayoutParams { height = MATCH_PARENT } }
+                awaitMain { list.height == fullHeight && !list.canScrollVertically(1) }
 
                 instrumentation.runOnMainSync { list.smoothScrollBy(0, -list.height * 2) }
                 awaitMain { list.scrollState == RecyclerView.SCROLL_STATE_IDLE && list.canScrollVertically(1) }

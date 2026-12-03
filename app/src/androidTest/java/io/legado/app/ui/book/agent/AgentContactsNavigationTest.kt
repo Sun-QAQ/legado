@@ -41,6 +41,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
+import io.legado.app.utils.dpToPx
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -119,7 +120,17 @@ class AgentContactsNavigationTest {
                 }
                 instrumentation.runOnMainSync {
                     val agent = checkNotNull(chatModel(activity, firstKey))
-                    assertEquals(first.name, activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString())
+                    val chat = checkNotNull(agentView(activity, firstKey))
+                    val name = chat.findViewById<TextView>(R.id.tv_agent_persona)
+                    val list = chat.findViewById<RecyclerView>(R.id.recycler_view)
+                    val firstItem = checkNotNull(list.findViewHolderForAdapterPosition(0)).itemView
+                    assertEquals(first.name, name.text.toString())
+                    assertEquals(list.paddingTop, firstItem.top)
+                    val nameBounds = Rect()
+                    val firstBubbleBounds = Rect()
+                    assertTrue(name.getGlobalVisibleRect(nameBounds))
+                    assertTrue(firstItem.findViewById<View>(R.id.tv_message).getGlobalVisibleRect(firstBubbleBounds))
+                    assertTrue(firstBubbleBounds.top - nameBounds.bottom in 0..12.dpToPx())
                     assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertTrue(systemPrompt(agent).contains(first.prompt))
                     assertFalse(systemPrompt(agent).contains(second.prompt))
@@ -135,7 +146,7 @@ class AgentContactsNavigationTest {
                     assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
                     capture(activity, "agent_chat_preview.png")
-                    val overflow = agentView(activity, firstKey)!!.findViewById<View>(R.id.agent_chat_options)
+                    val overflow = chat.findViewById<View>(R.id.agent_chat_options)
                     assertTrue(overflow.getGlobalVisibleRect(Rect()))
                     assertTrue(overflow.performClick())
                 }

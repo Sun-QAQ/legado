@@ -174,10 +174,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         val sendIconColor = if (ColorUtils.calculateLuminance(palette.accent) > 0.18) Color.BLACK else Color.WHITE
         binding.btnSend.imageTintList = ColorStateList.valueOf(sendIconColor)
         binding.llInput.applyAgentInputInsets()
-        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext()).apply {
-            // 键盘改变列表高度时，以底部消息为锚点，保持最新对话可见。
-            stackFromEnd = true
-        }
+        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         // 流式回复持续改变高度，默认 change 动画会反复交叉淡入并造成跳动。
         binding.recyclerView.itemAnimator = null
         binding.recyclerView.adapter = adapter
