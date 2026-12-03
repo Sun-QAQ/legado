@@ -725,8 +725,6 @@
     <string name="agent_no_more_results">No more results</string>
     <string name="agent_invalid_response">Invalid API response format</string>
     <string name="agent_api_error">API error: %s</string>
-    <string name="agent_steps_count">Execution steps (%1$d)</string>
-    <string name="agent_expand_steps">Expand or collapse execution steps</string>
     <string name="agent_no_supplier">No enabled AI supplier</string>
     <string name="agent_change_persona">%1$s. Tap to switch persona</string>
     <string name="agent_supplier_model">%1$s · %2$s</string>

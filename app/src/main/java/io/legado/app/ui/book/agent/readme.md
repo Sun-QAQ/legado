@@ -9,7 +9,7 @@
 | `AgentFragment.kt` | 主界面的 AI 对话入口，处理消息输入、供应商与人格选择、菜单操作和输入框避让键盘。 |
 | `AgentViewModel.kt` | 对话核心逻辑，管理提示词、流式请求、工具执行与会话持久化，并维护供应商和人格选择状态。 |
 | `AgentSystemPrompt.kt` | 按预设、当前人格、通用工具规则和工具清单组合系统提示词，约束工具调用后的回复继续保持当前人格。 |
-| `AgentAdapter.kt` | 展示用户消息和 AI 回复，渲染 Markdown、执行步骤、书籍、书源仓库结果及生成图片。 |
+| `AgentAdapter.kt` | 展示用户消息和 AI 回复，渲染 Markdown、书籍、书源仓库结果及生成图片。 |
 | `AgentMessage.kt` | 定义对话消息数据，包括文本、书籍、执行步骤、图片及流式显示状态。 |
 | `AgentConversationEditor.kt` | 用消息 ID 关联可见消息和模型轮次，支持修改、删除及旧会话关联补齐。 |
 | `AgentMessageEditDialog.kt` | Android 消息长按菜单的多行编辑弹窗，保存正文但不自动重发。 |

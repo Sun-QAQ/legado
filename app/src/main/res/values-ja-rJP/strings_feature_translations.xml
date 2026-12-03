@@ -81,8 +81,6 @@
     <string name="agent_no_more_results">ほかの結果はありません</string>
     <string name="agent_invalid_response">API 応答の形式が無効です</string>
     <string name="agent_api_error">API エラー：%s</string>
-    <string name="agent_steps_count">実行ステップ（%1$d）</string>
-    <string name="agent_expand_steps">実行ステップを展開・折りたたみ</string>
     <string name="agent_no_supplier">有効な AI プロバイダーがありません</string>
     <string name="agent_no_source_group">ソースグループまたは書籍ソースがありません：%1$s</string>
     <string name="agent_step_requesting">AI にリクエスト中</string>

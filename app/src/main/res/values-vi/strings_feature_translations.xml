@@ -83,8 +83,6 @@
     <string name="agent_no_more_results">Không còn kết quả</string>
     <string name="agent_invalid_response">Định dạng phản hồi API không hợp lệ</string>
     <string name="agent_api_error">Lỗi API: %s</string>
-    <string name="agent_steps_count">Các bước thực hiện (%1$d)</string>
-    <string name="agent_expand_steps">Mở rộng hoặc thu gọn các bước</string>
     <string name="agent_no_supplier">Chưa có nhà cung cấp AI được bật</string>
     <string name="agent_no_source_group">Không có nhóm hoặc nguồn sách: %1$s</string>
     <string name="agent_step_requesting">Đang gửi yêu cầu tới AI</string>

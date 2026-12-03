@@ -81,8 +81,6 @@
     <string name="agent_no_more_results">No hay más resultados</string>
     <string name="agent_invalid_response">Formato de respuesta de API no válido</string>
     <string name="agent_api_error">Error de API: %s</string>
-    <string name="agent_steps_count">Pasos de ejecución (%1$d)</string>
-    <string name="agent_expand_steps">Expandir o contraer pasos</string>
     <string name="agent_no_supplier">No hay un proveedor de IA activo</string>
     <string name="agent_no_source_group">No hay grupo o fuente de libros: %1$s</string>
     <string name="agent_step_requesting">Solicitando a la IA</string>

@@ -29,19 +29,19 @@ class AgentMessageDiffTest {
     }
 
     @Test
-    fun `步骤更新不触发文字重新解析`() {
+    fun `仅内部步骤变化不刷新消息`() {
         val reply = AgentMessage(text = "回复", steps = listOf(AgentStep("1", "请求")), streaming = true)
         val updated = reply.copy(steps = listOf(reply.steps.single().copy(state = AgentStepState.DONE)))
-        assertEquals(listOf("change:0:1:STEPS"), events(listOf(reply), listOf(updated)))
+        assertEquals(emptyList<String>(), events(listOf(reply), listOf(updated)))
     }
 
     @Test
-    fun `流式正文与步数同时变化时合并局部刷新`() {
+    fun `流式正文与内部步骤同时变化时只刷新正文`() {
         val reply = AgentMessage(text = "部分回复", streaming = true)
         val updated = reply.copy(text = "部分回复继续", steps = listOf(AgentStep("1", "调用工具")))
-        assertEquals(listOf("change:0:1:TEXT_AND_STEPS"), events(listOf(reply), listOf(updated)))
+        assertEquals(listOf("change:0:1:TEXT"), events(listOf(reply), listOf(updated)))
         assertEquals(
-            listOf("change:0:1:TEXT_AND_STEPS"),
+            listOf("change:0:1:TEXT"),
             events(listOf(updated), listOf(updated.copy(
                 streaming = false,
                 steps = updated.steps.map { it.copy(state = AgentStepState.DONE) }

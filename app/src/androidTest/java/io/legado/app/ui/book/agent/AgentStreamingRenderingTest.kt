@@ -2,19 +2,21 @@ package io.legado.app.ui.book.agent
 
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.TextView
+import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.legado.app.R
+import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemAgentReplyBinding
 import io.legado.app.ui.main.MainActivity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,11 +27,12 @@ class AgentStreamingRenderingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun collapsedStepCountUpdatesWhileTextStreamsAndExpandingShowsLatestSteps() {
+    fun stepsStayHiddenWhileStreamingAndWhenDisplayingCompletedReplies() {
         lateinit var list: RecyclerView
         lateinit var adapter: AgentAdapter
-        val question = AgentMessage(true, "合成执行过程更新测试")
-        var reply = AgentMessage(text = "开始执行", streaming = true)
+        val question = AgentMessage(true, "合成问题")
+        val step = AgentStep("test", "合成工具步骤")
+        val reply = AgentMessage(text = "开始回复", steps = listOf(step), streaming = true)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 list = RecyclerView(activity).apply {
@@ -44,49 +47,28 @@ class AgentStreamingRenderingTest {
                 })
                 list.adapter = adapter
                 activity.setContentView(list)
-                adapter.setItems(listOf(question, reply))
+                adapter.setItems(listOf(question, AgentMessage(steps = listOf(step), placeholder = true)))
             }
             try {
-                awaitMain { lastBinding(list) != null }
-                for (count in listOf(1, 2, 9, 10, 99, 100, 136, 137)) {
-                    instrumentation.runOnMainSync {
-                        reply = reply.copy(
-                            text = "正在执行 $count",
-                            steps = List(count) { AgentStep("step-$it", "执行步骤 $it") }
-                        )
-                        adapter.setItems(listOf(question, reply))
-                        adapter.updateLastText("正在执行 $count，回复分片")
-                    }
-                    awaitMain {
-                        lastBinding(list)?.tvStepsHeader?.text ==
-                            list.context.getString(R.string.agent_steps_count, count)
-                    }
-                    instrumentation.runOnMainSync {
-                        assertEquals(View.GONE, lastBinding(list)!!.llSteps.visibility)
-                        assertEquals(0, lastBinding(list)!!.llSteps.childCount)
-                    }
-                }
-                instrumentation.runOnMainSync { lastBinding(list)!!.tvStepsHeader.performClick() }
-                awaitMain { lastBinding(list)?.llSteps?.childCount == 137 }
-                instrumentation.runOnMainSync { lastBinding(list)!!.tvStepsHeader.performClick() }
-                awaitMain { lastBinding(list)?.llSteps?.visibility == View.GONE }
                 instrumentation.runOnMainSync {
-                    reply = reply.copy(steps = reply.steps + AgentStep("next", "新增步骤"))
-                    adapter.setItems(listOf(question, reply))
-                }
-                awaitMain {
-                    lastBinding(list)?.tvStepsHeader?.text ==
-                        list.context.getString(R.string.agent_steps_count, 138)
-                }
-                instrumentation.runOnMainSync {
-                    assertEquals(View.GONE, lastBinding(list)!!.llSteps.visibility)
-                    reply = reply.copy(streaming = false)
+                    assertEquals(1, adapter.itemCount)
                     adapter.setItems(listOf(question, reply))
                 }
                 awaitMain { lastBinding(list)?.tvMessage?.text?.toString() == reply.text }
                 instrumentation.runOnMainSync {
-                    assertEquals(list.context.getString(R.string.agent_steps_count, 138), lastBinding(list)!!.tvStepsHeader.text)
-                    assertEquals(View.GONE, lastBinding(list)!!.llSteps.visibility)
+                    assertEquals(listOf(reply.text), visibleTexts(lastBinding(list)!!.root))
+                    adapter.updateLastText("回复分片")
+                }
+                awaitMain { lastBinding(list)?.tvMessage?.text?.toString() == "回复分片" }
+                instrumentation.runOnMainSync {
+                    assertEquals(listOf("回复分片"), visibleTexts(lastBinding(list)!!.root))
+                    adapter.setItems(listOf(question, reply.copy(
+                        text = "完整回复", steps = listOf(step.copy(state = AgentStepState.DONE)), streaming = false
+                    )))
+                }
+                awaitMain { lastBinding(list)?.tvMessage?.text?.toString() == "完整回复" }
+                instrumentation.runOnMainSync {
+                    assertEquals(listOf("完整回复"), visibleTexts(lastBinding(list)!!.root))
                 }
             } finally {
                 instrumentation.runOnMainSync { list.adapter = null }
@@ -95,7 +77,7 @@ class AgentStreamingRenderingTest {
     }
 
     @Test
-    fun streamingKeepsStepViewsAndHistoryPositionAndDisplaysFinalText() {
+    fun streamingKeepsHistoryPositionAndDisplaysFinalText() {
         lateinit var list: RecyclerView
         lateinit var adapter: AgentAdapter
         lateinit var scrolling: AgentAutoScroll
@@ -124,16 +106,11 @@ class AgentStreamingRenderingTest {
             }
             try {
                 awaitMain { lastBinding(list)?.tvMessage?.text?.contains("初始回复") == true && !list.canScrollVertically(1) }
-                instrumentation.runOnMainSync { lastBinding(list)!!.tvStepsHeader.performClick() }
-                awaitMain { lastBinding(list)?.llSteps?.childCount == 1 }
-                var originalStep: android.view.View? = null
-                instrumentation.runOnMainSync { originalStep = lastBinding(list)!!.llSteps.getChildAt(0) }
                 repeat(20) { index ->
                     instrumentation.runOnMainSync { adapter.updateLastText(reply.text + "追加 $index\n") }
                     SystemClock.sleep(10)
                 }
                 awaitMain { lastBinding(list)?.tvMessage?.text?.contains("追加 19") == true && !list.canScrollVertically(1) }
-                instrumentation.runOnMainSync { assertSame(originalStep, lastBinding(list)!!.llSteps.getChildAt(0)) }
 
                 var fullHeight = 0
                 instrumentation.runOnMainSync {
@@ -180,10 +157,19 @@ class AgentStreamingRenderingTest {
         }
     }
 
-    private fun lastBinding(list: RecyclerView): ItemAgentReplyBinding? =
-        list.findViewHolderForAdapterPosition((list.adapter?.itemCount ?: 0) - 1)?.itemView
-            ?.takeIf { it.findViewById<android.view.View>(R.id.ll_steps_root) != null }
-            ?.let(ItemAgentReplyBinding::bind)
+    private fun lastBinding(list: RecyclerView): ItemAgentReplyBinding? {
+        val holder = list.findViewHolderForAdapterPosition((list.adapter?.itemCount ?: 0) - 1)
+        return (holder as? ItemViewHolder)?.binding as? ItemAgentReplyBinding
+    }
+
+    private fun visibleTexts(view: View): List<String> {
+        if (view.visibility != View.VISIBLE) return emptyList()
+        return when (view) {
+            is TextView -> listOf(view.text.toString())
+            is ViewGroup -> view.children.flatMap { visibleTexts(it).asSequence() }.toList()
+            else -> emptyList()
+        }
+    }
 
     private fun awaitMain(condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 10000

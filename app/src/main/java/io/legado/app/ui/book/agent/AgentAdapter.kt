@@ -14,7 +14,6 @@ import androidx.appcompat.widget.AppCompatImageView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.DiffUtil
-import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
 import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.load.DataSource
@@ -29,7 +28,6 @@ import io.legado.app.databinding.ItemAgentAttachmentBinding
 import io.legado.app.databinding.ItemAgentReplyBinding
 import io.legado.app.databinding.ItemAgentSourceRepositoryBinding
 import io.legado.app.databinding.ItemSearchBinding
-import io.legado.app.databinding.ItemAgentStepBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.ThemePalette
@@ -49,7 +47,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import java.io.File
 
 class AgentAdapter(
@@ -59,7 +56,6 @@ class AgentAdapter(
 
     private val palette = ThemePalette(context)
     private val items = arrayListOf<AgentMessage>()
-    private val expandedSteps = HashSet<String>()
     private var renderScope: CoroutineScope? = null
     private val renderJobs = mutableMapOf<TextView, Job>()
     private val pendingTexts = mutableMapOf<TextView, String>()
@@ -103,18 +99,17 @@ class AgentAdapter(
         .build()
 
     fun setItems(newItems: List<AgentMessage>) {
-        if (items == newItems) return
+        val visibleItems = newItems.filterNot { it.placeholder }
+        if (items == visibleItems) return
         // getChangePayload 在 dispatchUpdatesTo 时才调用；不能引用随后会被覆盖的 items。
-        val diff = DiffUtil.calculateDiff(AgentMessageDiff(items.toList(), newItems), false)
-        if (newItems.size < items.size || newItems.firstOrNull() != items.firstOrNull()) {
-            expandedSteps.clear()
-        }
+        val diff = DiffUtil.calculateDiff(AgentMessageDiff(items.toList(), visibleItems), false)
         items.clear()
-        items.addAll(newItems)
+        items.addAll(visibleItems)
         diff.dispatchUpdatesTo(this)
     }
 
     fun addItem(item: AgentMessage) {
+        if (item.placeholder) return
         items.add(item)
         notifyItemInserted(items.size - 1)
     }
@@ -154,7 +149,6 @@ class AgentAdapter(
 
     fun clear() {
         items.clear()
-        expandedSteps.clear()
         notifyDataSetChanged()
     }
 
@@ -178,7 +172,7 @@ class AgentAdapter(
         holder.itemView.findViewById<View>(R.id.tv_message).setOnLongClickListener { showMessageActions(holder, it) }
         if (holder.binding is ItemAgentReplyBinding) {
             val binding = holder.binding
-            listOf(binding.llStepsRoot, binding.tvStepsHeader, binding.llBookResult,
+            listOf(binding.llBookResult,
                 binding.tvResultTitle, binding.llSourceRepositoryResult, binding.tvSourceRepositoryTitle,
                 binding.llGeneratedImages).forEach { view ->
                 view.setOnLongClickListener { showMessageActions(holder, it) }
@@ -198,17 +192,8 @@ class AgentAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: ItemViewHolder, position: Int, payloads: MutableList<Any>) {
-        if (!items[position].isUser && payloads.isNotEmpty() && payloads.all { it is AgentMessagePayload }) {
-            val binding = ItemAgentReplyBinding.bind(holder.itemView)
-            val item = items[position]
-            // 正文与步骤可能交错或合并到达；折叠时也始终同步执行过程的步数。
-            bindStepsHeader(binding, item)
-            if (AgentMessagePayload.TEXT in payloads || AgentMessagePayload.TEXT_AND_STEPS in payloads) {
-                bindReplyText(binding, item)
-            }
-            if (AgentMessagePayload.STEPS in payloads || AgentMessagePayload.TEXT_AND_STEPS in payloads) {
-                bindSteps(binding, item, position)
-            }
+        if (!items[position].isUser && payloads.isNotEmpty() && payloads.all { it == AgentMessagePayload.TEXT }) {
+            bindReplyText(ItemAgentReplyBinding.bind(holder.itemView), items[position])
         } else {
             onBindViewHolder(holder, position)
         }
@@ -248,7 +233,6 @@ class AgentAdapter(
             viewBinding.btnLoadMore.setOnClickListener {
                 callBack.onLoadMore()
             }
-            bindSteps(viewBinding, item, position)
             bindGeneratedImages(viewBinding, item)
             if (item.books.isEmpty()) {
                 viewBinding.llBookResult.visibility = android.view.View.GONE
@@ -311,85 +295,6 @@ class AgentAdapter(
                 if (renderJobs[textView] === coroutineContext[Job]) renderJobs.remove(textView)
             }
         }
-    }
-
-    private fun bindStepsHeader(viewBinding: ItemAgentReplyBinding, item: AgentMessage) {
-        viewBinding.llStepsRoot.visibility = if (item.steps.isEmpty()) View.GONE else View.VISIBLE
-        viewBinding.tvStepsHeader.text =
-            context.getString(R.string.agent_steps_count, item.steps.size)
-    }
-
-    private fun bindSteps(
-        viewBinding: ItemAgentReplyBinding,
-        item: AgentMessage,
-        position: Int
-    ) {
-        bindStepsHeader(viewBinding, item)
-        if (item.steps.isEmpty()) return
-        val key = item.id ?: "position:$position"
-        val expanded = expandedSteps.contains(key)
-        viewBinding.llSteps.visibility = if (expanded) View.VISIBLE else View.GONE
-        viewBinding.ivStepsArrow.setImageResource(
-            if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
-        )
-        viewBinding.tvStepsHeader.setOnClickListener {
-            if (!expandedSteps.add(key)) {
-                expandedSteps.remove(key)
-            }
-            val current = if (item.id != null) items.indexOfFirst { it.id == item.id } else position
-            if (current in items.indices) notifyItemChanged(current)
-        }
-        if (!expanded) return
-        viewBinding.llSteps.removeAllViews()
-        item.steps.forEach { step ->
-            val rowBinding = ItemAgentStepBinding.inflate(
-                LayoutInflater.from(context),
-                viewBinding.llSteps,
-                false
-            )
-            bindStep(rowBinding, step)
-            viewBinding.llSteps.addView(rowBinding.root)
-        }
-    }
-
-    private fun bindStep(binding: ItemAgentStepBinding, step: AgentStep) {
-        binding.tvStepTitle.text = step.title
-        val detail = buildString {
-            step.detail?.let { append(it) }
-            step.durationMs?.let { ms ->
-                if (isNotEmpty()) append(" · ")
-                append(formatDuration(ms))
-            }
-        }
-        binding.tvStepDetail.text = detail
-        binding.tvStepDetail.visibility =
-            if (detail.isBlank()) View.GONE else View.VISIBLE
-        binding.tvStepSummary.text = step.summary.orEmpty()
-        binding.tvStepSummary.visibility =
-            if (step.summary.isNullOrBlank()) View.GONE else View.VISIBLE
-        when (step.state) {
-            AgentStepState.RUNNING -> {
-                binding.progressStep.visibility = View.VISIBLE
-                binding.ivStepState.visibility = View.GONE
-            }
-            AgentStepState.DONE -> {
-                binding.progressStep.visibility = View.GONE
-                binding.ivStepState.visibility = View.VISIBLE
-                binding.ivStepState.setImageResource(R.drawable.ic_check)
-                binding.ivStepState.setColorFilter(ContextCompat.getColor(context, R.color.success))
-            }
-            AgentStepState.FAILED -> {
-                binding.progressStep.visibility = View.GONE
-                binding.ivStepState.visibility = View.VISIBLE
-                binding.ivStepState.setImageResource(R.drawable.ic_warning)
-                binding.ivStepState.setColorFilter(ContextCompat.getColor(context, R.color.error))
-            }
-        }
-    }
-
-    private fun formatDuration(ms: Long): String {
-        if (ms < 1000) return "${ms}ms"
-        return String.format(Locale.US, "%.1fs", ms / 1000.0)
     }
 
     class BookListAdapter(
