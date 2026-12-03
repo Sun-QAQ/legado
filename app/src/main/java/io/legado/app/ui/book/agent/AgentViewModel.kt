@@ -91,13 +91,16 @@ class AgentViewModel @JvmOverloads constructor(
     private val _waiting = MutableStateFlow(false)
     val waiting: StateFlow<Boolean> = _waiting
 
+    private val _changingConversation = MutableStateFlow(false)
+    internal val changingConversation: StateFlow<Boolean> = _changingConversation
+
     private val _draftAttachments = MutableStateFlow<List<PreparedAgentAttachment>>(emptyList())
     internal val draftAttachments: StateFlow<List<PreparedAgentAttachment>> = _draftAttachments
     private val _attachmentBusy = MutableStateFlow(false)
     val attachmentBusy: StateFlow<Boolean> = _attachmentBusy
 
     internal fun addDraftAttachment(uri: Uri, temporaryFile: java.io.File? = null) {
-        if (isHermes || _attachmentBusy.value || _waiting.value) {
+        if (isHermes || _attachmentBusy.value || _waiting.value || _changingConversation.value) {
             temporaryFile?.delete()
             return
         }
@@ -126,7 +129,9 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal suspend fun sendDraftAttachments(text: String): Boolean {
-        if (_attachmentBusy.value || _waiting.value || _draftAttachments.value.isEmpty()) return false
+        if (_attachmentBusy.value || _waiting.value || _changingConversation.value ||
+            _draftAttachments.value.isEmpty()
+        ) return false
         _attachmentBusy.value = true
         return try {
             val message = text.ifBlank { getString(R.string.agent_attachment_prompt) }
@@ -423,63 +428,65 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun canSwitchAgent() =
-        !_waiting.value && !_attachmentBusy.value && requestTracker.job?.isActive != true
+        !_changingConversation.value && !_waiting.value && !_attachmentBusy.value && requestTracker.job?.isActive != true
 
     internal fun canChangeConversation(): Boolean =
-        !_attachmentBusy.value && (!isHermes || !_waiting.value)
+        !_changingConversation.value && !_attachmentBusy.value && (!isHermes || !_waiting.value)
 
-    fun newConversation(): Job {
-        if (!canChangeConversation()) return viewModelScope.launch {}
-        val selection = ++conversationSelection
-        return viewModelScope.launch {
-            val previousHermes = _hermes.value
-            stopActiveRequest()
-            persistConversationNow()
-            val connection = previousHermes?.let { hermes ->
-                withContext(Dispatchers.IO) { HermesConnectionStore.read(context, hermes.connectionId) }
-            }
-            if (selection == conversationSelection) {
-                resetConversationState(
-                    connection?.newConversation() ?: previousHermes?.copy(
-                        sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null
-                    )
-                )
-            }
+    private fun launchConversationChange(block: suspend () -> Unit): Job? {
+        if (!canChangeConversation()) return null
+        ++conversationSelection
+        _changingConversation.value = true
+        return viewModelScope.launch { block() }.also { job ->
+            job.invokeOnCompletion { _changingConversation.value = false }
         }
     }
 
+    fun newConversation(): Job = launchConversationChange {
+        val previousHermes = _hermes.value
+        stopActiveRequest()
+        persistConversationNow()
+        val connection = previousHermes?.let { hermes ->
+            withContext(Dispatchers.IO) { HermesConnectionStore.read(context, hermes.connectionId) }
+        }
+        resetConversationState(
+            connection?.newConversation() ?: previousHermes?.copy(
+                sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null
+            )
+        )
+    } ?: viewModelScope.launch {}
+
     fun openConversation(id: String): Job? {
-        if (!canChangeConversation() || (id == _currentConversationId.value && !isHermes)) return null
-        val selection = ++conversationSelection
-        return viewModelScope.launch {
+        if (id == _currentConversationId.value && !isHermes) return null
+        return launchConversationChange {
             stopActiveRequest()
             persistConversationNow()
             val conversation = conversationPersistence.load(getString(R.string.agent_interrupted)) {
                 val dao = appDb.aiConversationDao
                 if (contactKey == null || dao.summary(id)?.let(::matchesContact) == true) dao.get(id)
                 else null
-            } ?: return@launch
-            if (selection == conversationSelection) restoreConversation(conversation)
+            } ?: return@launchConversationChange
+            restoreConversation(conversation)
         }
     }
 
     fun deleteConversation(id: String) {
         if (id in activeHermesConversations) return
-        viewModelScope.launch {
+        launchConversationChange {
             if (contactKey != null && !withContext(Dispatchers.IO) {
                     appDb.aiConversationDao.summary(id)?.let(::matchesContact) == true
-                }) return@launch
+                }) return@launchConversationChange
             conversationPersistence.invalidate(id)
-            val selection = if (id == _currentConversationId.value) ++conversationSelection else conversationSelection
-            if (id == _currentConversationId.value) {
+            val deletingCurrent = id == _currentConversationId.value
+            if (deletingCurrent) {
                 stopActiveRequest()
+                conversationPersistence.invalidate(id)
             }
-            conversationPersistence.invalidate(id)
             val latest = withContext(Dispatchers.IO) {
                 persistenceMutex.withLock {
                     appDb.aiConversationDao.delete(id)
                     AgentImageStorage.deleteConversation(context, id)
-                    if (id == _currentConversationId.value) {
+                    if (deletingCurrent) {
                         latestConversation()?.let {
                             conversationPersistence.decode(it, getString(R.string.agent_interrupted))
                         }
@@ -488,7 +495,7 @@ class AgentViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            if (selection == conversationSelection && id == _currentConversationId.value) {
+            if (deletingCurrent) {
                 resetConversationState(emptyContactHermes())
                 latest?.let(::restoreConversation)
             }
@@ -526,10 +533,9 @@ class AgentViewModel @JvmOverloads constructor(
             return
         }
         if (activeHermesConversations.isNotEmpty()) return
-        _currentConversationId.value?.let(conversationPersistence::invalidate)
-        conversationPersistence.invalidateAll()
-        val selection = ++conversationSelection
-        viewModelScope.launch {
+        launchConversationChange {
+            _currentConversationId.value?.let(conversationPersistence::invalidate)
+            conversationPersistence.invalidateAll()
             stopActiveRequest()
             _currentConversationId.value?.let(conversationPersistence::invalidate)
             conversationPersistence.invalidateAll()
@@ -539,20 +545,19 @@ class AgentViewModel @JvmOverloads constructor(
                     AgentImageStorage.deleteAll(context)
                 }
             }
-            if (selection == conversationSelection) resetConversationState()
+            resetConversationState()
         }
     }
 
     private fun deleteContactConversations() {
-        viewModelScope.launch {
+        launchConversationChange {
             val ids = withContext(Dispatchers.IO) {
                 appDb.aiConversationDao.allSummaries().filter(::matchesContact).map { it.id }
             }
             val currentId = _currentConversationId.value
             if (ids.any { it in activeHermesConversations } ||
                 currentId?.let { it in activeHermesConversations } == true
-            ) return@launch
-            val selection = ++conversationSelection
+            ) return@launchConversationChange
             val affectedIds = if (currentId == null) ids else (ids + currentId).distinct()
             affectedIds.forEach(conversationPersistence::invalidate)
             stopActiveRequest()
@@ -564,17 +569,17 @@ class AgentViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            if (selection == conversationSelection) resetConversationState(emptyContactHermes())
+            resetConversationState(emptyContactHermes())
         }
     }
 
-    fun clearChat() {
-        if (_currentConversationId.value?.let { it in activeHermesConversations } == true) return
-        _currentConversationId.value?.let(conversationPersistence::invalidate)
-        val selection = ++conversationSelection
-        viewModelScope.launch {
+    fun clearChat(): Job? {
+        val id = _currentConversationId.value
+        if (id != null && id in activeHermesConversations) return null
+        return launchConversationChange {
+            id?.let(conversationPersistence::invalidate)
             stopActiveRequest()
-            _currentConversationId.value?.let { id ->
+            if (id != null) {
                 conversationPersistence.invalidate(id)
                 withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
@@ -583,7 +588,7 @@ class AgentViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            if (selection == conversationSelection) resetConversationState(emptyContactHermes())
+            resetConversationState(emptyContactHermes())
         }
     }
 
@@ -645,7 +650,7 @@ class AgentViewModel @JvmOverloads constructor(
         history.addAll(restored.content.turns)
         if (isHermes) {
             _draftAttachments.value = emptyList()
-            if (_hermes.value?.protocol == HermesProtocol.RUNS && _hermes.value?.pending != null) resumeHermes()
+            if (_hermes.value?.protocol == HermesProtocol.RUNS && _hermes.value?.pending != null) startHermesTurn(null)
             return
         }
         when {
@@ -705,7 +710,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     internal suspend fun sendAttachments(text: String, prepared: List<PreparedAgentAttachment>) {
         check(!isHermes) { getString(R.string.agent_hermes_text_only) }
-        check(!_waiting.value) { "请等待当前回复完成" }
+        check(!_waiting.value && !_changingConversation.value) { getString(R.string.agent_message_busy) }
         val id = _currentConversationId.value ?: UUID.randomUUID().toString()
         val files = arrayListOf<AgentAttachment>()
         try {
@@ -728,7 +733,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     fun send(text: String, attachments: List<AgentAttachment> = emptyList()) {
         val key = text.trim()
-        if (key.isEmpty() || _waiting.value) return
+        if (key.isEmpty() || _waiting.value || _changingConversation.value) return
         if (isHermes) {
             check(attachments.isEmpty()) { getString(R.string.agent_hermes_text_only) }
             check(_hermes.value?.pending == null) { getString(R.string.agent_hermes_resume) }
@@ -748,7 +753,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal fun resumeHermes() {
-        if (!_waiting.value && _hermes.value?.pending != null) startHermesTurn(null)
+        if (!_waiting.value && !_changingConversation.value && _hermes.value?.pending != null) startHermesTurn(null)
     }
 
     private fun startHermesTurn(input: String?) {
@@ -934,7 +939,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun searchBook(key: String) {
-        if (key.isBlank() || _waiting.value) return
+        if (key.isBlank() || _waiting.value || _changingConversation.value) return
         cancelRequested = false
         addUserMessage(key)
         requestTracker.track(viewModelScope.launch {
@@ -943,7 +948,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     fun continueSearch() {
-        if (_waiting.value || !canLoadMoreSearch || lastSearchKey.isBlank()) return
+        if (_waiting.value || _changingConversation.value || !canLoadMoreSearch || lastSearchKey.isBlank()) return
         if ("search_books" in disabledPersonaTools()) {
             context.toastOnUi(getString(R.string.agent_tool_disabled, "search_books"))
             return
@@ -1027,7 +1032,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal fun canModifyMessages(): Boolean =
-        !isHermes && !_waiting.value && requestTracker.job?.isActive != true
+        !isHermes && !_waiting.value && !_changingConversation.value && requestTracker.job?.isActive != true
 
     fun editMessage(id: String, text: String): Boolean {
         if (!canModifyMessages()) {

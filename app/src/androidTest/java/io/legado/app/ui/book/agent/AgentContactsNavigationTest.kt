@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
 import androidx.core.view.children
@@ -15,6 +16,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.room.withTransaction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -46,6 +48,13 @@ import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.dpToPx
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -253,6 +262,95 @@ class AgentContactsNavigationTest {
         val last = checkNotNull(list.findViewHolderForAdapterPosition(lastPosition)).itemView
         assertTrue(first.top > list.paddingTop)
         assertEquals(list.height - list.paddingBottom, last.bottom)
+    }
+
+    @Test
+    fun switchingConversationsBlocksSendingAndKeepsTheDraftUntilReady() = runBlocking {
+        val context = instrumentation.targetContext
+        val persona = AiPersona(name = "切换会话测试", prompt = "合成测试人格")
+        val key = AgentContactKey(persona.id)
+        val latest = conversation(persona, "当前会话", persona.id)
+        val older = conversation(persona, "历史会话", persona.id - 1)
+        val supplier = AiSource(id = persona.id, name = "合成模型", model = "fixture", baseUrl = "http://127.0.0.1:9")
+        val draft = "切换时保留的草稿"
+        lateinit var agent: AgentViewModel
+        lateinit var send: View
+        lateinit var input: EditText
+        try {
+            appDb.aiPersonaDao.insert(persona)
+            appDb.aiSourceDao.insert(supplier)
+            AgentModelPreferences.select(context, persona.id, supplier.id, supplier.model)
+            appDb.aiConversationDao.insert(older)
+            appDb.aiConversationDao.insert(latest)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    activity.openAgentChat(AgentContact(key, persona.name))
+                    agent = checkNotNull(chatModel(activity, key))
+                    val chat = checkNotNull(agentView(activity, key))
+                    send = chat.findViewById(R.id.btn_send)
+                    input = chat.findViewById(R.id.et_input)
+                }
+                await { agent.currentConversationId.value == latest.id && send.isEnabled }
+                scenario.onActivity { input.setText(draft) }
+
+                val transitions: List<Pair<String?, () -> Job?>> = listOf(
+                    older.id to { agent.openConversation(older.id) },
+                    null to { agent.newConversation() }
+                )
+                for ((targetId, start) in transitions) {
+                    val originalId = agent.currentConversationId.value
+                    val originalMessages = agent.messages.value
+                    lateinit var transition: Job
+                    whileDatabaseWriteIsBlocked {
+                        scenario.onActivity { transition = checkNotNull(start()) }
+                        await { agent.changingConversation.value && !send.isEnabled }
+                        scenario.onActivity {
+                            assertTrue(transition.isActive)
+                            assertEquals(originalId, agent.currentConversationId.value)
+                            send.callOnClick()
+                            input.onEditorAction(EditorInfo.IME_ACTION_SEND)
+                            agent.send("切换期间的直接请求")
+                            assertEquals(draft, input.text.toString())
+                            assertEquals(originalMessages, agent.messages.value)
+                            assertFalse(agent.waiting.value)
+                        }
+                    }
+                    withTimeout(10000) { transition.join() }
+                    await { !agent.changingConversation.value && send.isEnabled }
+                    scenario.onActivity {
+                        assertEquals(targetId, agent.currentConversationId.value)
+                        assertEquals(draft, input.text.toString())
+                    }
+                }
+            }
+        } finally {
+            appDb.aiConversationDao.delete(latest.id)
+            appDb.aiConversationDao.delete(older.id)
+            appDb.aiSourceDao.delete(supplier.id)
+            appDb.aiPersonaDao.delete(persona.id)
+            context.defaultSharedPreferences.edit()
+                .remove("${PreferKey.aiContactConversationId}.${key.tag}")
+                .remove("${PreferKey.aiPersonaModel}.${persona.id}")
+                .apply()
+        }
+    }
+
+    private suspend fun whileDatabaseWriteIsBlocked(block: () -> Unit) = coroutineScope {
+        val ready = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transaction = launch(Dispatchers.IO) {
+            appDb.withTransaction {
+                ready.complete(Unit)
+                release.await()
+            }
+        }
+        try {
+            withTimeout(10000) { ready.await() }
+            block()
+        } finally {
+            release.complete(Unit)
+            transaction.join()
+        }
     }
 
     @Test

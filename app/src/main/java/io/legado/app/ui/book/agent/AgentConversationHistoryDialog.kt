@@ -89,6 +89,7 @@ class AgentConversationHistoryDialog : BaseDialogFragment(R.layout.dialog_recycl
     }
 
     override fun open(conversation: AiConversationSummary) {
+        if (!viewModel.canChangeConversation()) return
         viewModel.openConversation(conversation.id)
         dismiss()
     }

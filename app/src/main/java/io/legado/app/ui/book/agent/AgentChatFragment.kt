@@ -305,7 +305,9 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                     }
                 }
                 launch {
-                    viewModel.attachmentBusy.collect { updateAttachmentControls() }
+                    combine(viewModel.attachmentBusy, viewModel.changingConversation) { attaching, changing ->
+                        attaching || changing
+                    }.collect { updateAttachmentControls() }
                 }
             }
         }
@@ -500,7 +502,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
 
     private fun sendInput() {
-        if (!viewModel.contactReady.value || !contactAvailable) return
+        if (!viewModel.contactReady.value || !contactAvailable || viewModel.changingConversation.value) return
         closeInputPanels()
         if (viewModel.waiting.value) {
             viewModel.cancel()
@@ -529,14 +531,15 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
 
     private fun updateAttachmentControls() {
-        val busy = viewModel.attachmentBusy.value
+        val changing = viewModel.changingConversation.value
+        val busy = viewModel.attachmentBusy.value || changing
         val cloud = contactKey.hermesId != null
         val waiting = viewModel.waiting.value
         val ready = viewModel.contactReady.value && contactAvailable
         binding.btnUpload.isVisible = !cloud
         binding.btnUpload.isEnabled = ready && !busy && !waiting
         binding.btnUpload.alpha = if (binding.btnUpload.isEnabled) 1f else 0.4f
-        binding.btnSend.isEnabled = ready && (!busy || waiting) && !viewModel.hermesStopping.value
+        binding.btnSend.isEnabled = ready && !changing && (!busy || waiting) && !viewModel.hermesStopping.value
         binding.btnSend.alpha = if (binding.btnSend.isEnabled) 1f else 0.4f
         binding.composer.isVisible = !viewModel.contactReady.value || contactAvailable
         binding.agentArchivedNotice.isVisible = viewModel.contactReady.value && !contactAvailable
@@ -655,8 +658,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                     setMessage(R.string.agent_clear_chat_confirm)
                     noButton()
                     yesButton {
-                        viewModel.clearChat()
-                        toastOnUi(R.string.agent_clear_chat)
+                        if (viewModel.clearChat() != null) toastOnUi(R.string.agent_clear_chat)
                     }
                 }
             }
