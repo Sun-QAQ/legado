@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +17,7 @@ import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.os.bundleOf
 import androidx.core.view.doOnAttach
@@ -154,19 +154,26 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     @OptIn(FlowPreview::class)
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         if (savedInstanceState != null) pendingCameraPath = savedInstanceState.getString("agentCameraPath")
-        val toolbar = binding.titleBar.toolbar
-        toolbar.findViewById<View>(R.id.agent_back_to_contacts).setOnClickListener {
+        val header = binding.agentChatHeader
+        header.agentBackToContacts.setOnClickListener {
             (requireActivity() as MainActivity).closeAgentChat()
         }
-        toolbar.findViewById<View>(R.id.agent_chat_options).setOnClickListener(::showChatOptions)
-        toolbar.findViewById<View>(R.id.agent_persona_header).setOnClickListener {
+        header.agentChatOptions.setOnClickListener(::showChatOptions)
+        header.agentPersonaHeader.setOnClickListener {
             editContactPersona()
         }
+        val messages = binding.recyclerView
+        header.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            messages.setHeaderHeight(bottom - top)
+        }
+        binding.root.setOnApplyWindowInsetsListenerCompat { root, insets ->
+            root.updatePadding(top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top)
+            insets
+        }
+        binding.root.doOnAttach { it.requestApplyInsets() }
         val palette = ThemePalette(requireContext())
         val chatBackground = ColorUtils.blendARGB(palette.background, palette.accent, 0.08f)
         binding.root.setBackgroundColor(chatBackground)
-        binding.titleBar.background = null
-        binding.titleBar.elevation = 0f
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
         renderContact(contactName)
         viewModel.startContactConversation(contactKey, contactName)
@@ -340,16 +347,15 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
 
     private fun renderContact(name: String) {
-        val toolbar = binding.titleBar.toolbar
-        toolbar.findViewById<View>(R.id.agent_persona_header).apply {
+        val header = binding.agentChatHeader
+        header.agentPersonaHeader.apply {
             val editable = canEditContactPersona()
             isClickable = editable
             isFocusable = editable
             contentDescription = if (editable) getString(R.string.agent_edit_chat_persona, name) else null
         }
-        toolbar.findViewById<TextView>(R.id.tv_agent_persona).text = name
-        toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar)
-            .bind(contactKey, name, contactAvatar)
+        header.tvAgentPersona.text = name
+        header.agentTitleAvatar.bind(contactKey, name, contactAvatar)
         binding.etInput.hint = getString(R.string.agent_message_contact, name)
     }
 

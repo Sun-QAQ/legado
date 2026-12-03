@@ -18,6 +18,10 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.CoordinatesProvider
+import androidx.test.espresso.action.GeneralSwipeAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Swipe
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -240,7 +244,7 @@ class AgentContactsNavigationTest {
     }
 
     @Test
-    fun messagesFadeBelowTheFixedTransparentChatHeader() {
+    fun messagesScrollBehindTheFixedTransparentChatHeaderAndFade() {
         val persona = AiPersona(name = "消息渐隐测试", prompt = "合成测试人格")
         val key = AgentContactKey(persona.id)
         val messages = List(20) { index ->
@@ -254,6 +258,7 @@ class AgentContactsNavigationTest {
         lateinit var list: RecyclerView
         lateinit var header: View
         val initialBounds = Rect()
+        val samplePosition = messages.size / 2
         try {
             appDb.aiPersonaDao.insert(persona)
             appDb.aiConversationDao.insert(history)
@@ -272,10 +277,16 @@ class AgentContactsNavigationTest {
                 scenario.onActivity {
                     val chat = checkNotNull(agentView(it, key))
                     list = chat.findViewById(R.id.recycler_view)
-                    header = chat.findViewById(R.id.title_bar)
+                    header = chat.findViewById(R.id.agent_chat_header)
                     assertTrue(header.getGlobalVisibleRect(initialBounds))
-                    list.smoothScrollBy(0, -list.height / 2)
                 }
+                val start = CoordinatesProvider { view ->
+                    val location = IntArray(2).also(view::getLocationOnScreen)
+                    floatArrayOf(location[0] + view.width / 4f, location[1] + view.height * 0.75f)
+                }
+                onView(withId(R.id.agent_chat_header)).perform(GeneralSwipeAction(Swipe.SLOW, start, { view ->
+                    start.calculateCoordinates(view).also { it[1] += 180.dpToPx() }
+                }, Press.FINGER))
                 await { list.scrollState == RecyclerView.SCROLL_STATE_IDLE && list.canScrollVertically(1) }
                 scenario.onActivity {
                     val bounds = Rect()
@@ -284,8 +295,15 @@ class AgentContactsNavigationTest {
                     assertEquals(1f, header.alpha, 0f)
                     assertNull(header.background)
                     assertEquals(0f, header.elevation, 0f)
-                    assertEquals(header.bottom, list.top)
-                    assertTopMessageFade(list)
+                    assertEquals(header.top, list.top)
+                    assertTrue(list.top + list.paddingTop >= header.bottom)
+                    assertEquals(header.height, list.verticalFadingEdgeLength)
+                    val manager = list.layoutManager as LinearLayoutManager
+                    manager.scrollToPositionWithOffset(samplePosition, -list.paddingTop - header.height / 2)
+                }
+                await { list.findViewHolderForAdapterPosition(samplePosition)?.itemView?.top?.let { it < 0 } == true }
+                scenario.onActivity {
+                    assertTopMessageFade(list, samplePosition)
                 }
                 instrumentation.waitForIdleSync()
                 val screenshot = instrumentation.uiAutomation.takeScreenshot()
@@ -297,6 +315,8 @@ class AgentContactsNavigationTest {
                 } finally {
                     screenshot.recycle()
                 }
+                onView(withId(R.id.agent_back_to_contacts)).perform(click())
+                await { chatIsClosed(activity) }
             }
         } finally {
             appDb.aiConversationDao.delete(history.id)
@@ -306,16 +326,14 @@ class AgentContactsNavigationTest {
         }
     }
 
-    private fun assertTopMessageFade(list: RecyclerView) {
-        val manager = list.layoutManager as LinearLayoutManager
-        val item = checkNotNull(manager.findViewByPosition(manager.findFirstCompletelyVisibleItemPosition()))
+    private fun assertTopMessageFade(list: RecyclerView, position: Int) {
+        val item = checkNotNull(list.findViewHolderForAdapterPosition(position)).itemView
         val bubble = item.findViewById<View>(R.id.tv_message)
         val bubbleBounds = Rect(0, 0, bubble.width, bubble.height)
         list.offsetDescendantRectToMyCoords(bubble, bubbleBounds)
-        list.scrollBy(0, bubbleBounds.top + bubbleBounds.height() / 2)
-
         val x = bubbleBounds.centerX()
         val fadeLength = list.verticalFadingEdgeLength
+        assertTrue(bubbleBounds.top < 0 && bubbleBounds.bottom > fadeLength)
         val faded = list.drawToBitmap()
         list.isVerticalFadingEdgeEnabled = false
         try {

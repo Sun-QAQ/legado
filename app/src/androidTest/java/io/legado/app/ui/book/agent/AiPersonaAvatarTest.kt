@@ -166,7 +166,7 @@ class AiPersonaAvatarTest {
                     chat = it.supportFragmentManager.findFragmentByTag(AgentContactKey(persona.id).tag) as AgentChatFragment
                     val chatView = chat.requireView()
                     assertCenteredChatHeader(chatView)
-                    val header = chatView.findViewById<View>(R.id.title_bar).drawToBitmap()
+                    val header = chatView.findViewById<View>(R.id.agent_chat_header).drawToBitmap()
                     try {
                         File(context.getExternalFilesDir(null), "agent_chat_header.png").outputStream().use { file ->
                             header.compress(Bitmap.CompressFormat.PNG, 100, file)
@@ -372,7 +372,7 @@ class AiPersonaAvatarTest {
             assertTrue(view.resources.getResourceEntryName(viewId), view.getGlobalVisibleRect(it))
         }
 
-        val bar = bounds(R.id.title_bar)
+        val bar = bounds(R.id.agent_chat_header)
         val avatar = bounds(R.id.agent_title_avatar)
         val name = bounds(R.id.tv_agent_persona)
         val back = bounds(R.id.agent_back_to_contacts)

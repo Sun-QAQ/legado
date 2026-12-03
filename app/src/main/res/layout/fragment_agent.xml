@@ -7,22 +7,11 @@
     android:focusableInTouchMode="true"
     tools:context=".ui.book.agent.AgentChatFragment">
 
-    <io.legado.app.ui.widget.TitleBar
-        android:id="@+id/title_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:attachToActivity="false"
-        app:contentInsetEnd="0dp"
-        app:contentInsetStart="0dp"
-        app:contentLayout="@layout/view_agent_title"
-        app:layout_constraintTop_toTopOf="parent" />
-
     <io.legado.app.ui.book.agent.AgentMessageList
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:fadingEdgeLength="28dp"
         android:paddingStart="12dp"
         android:paddingTop="4dp"
         android:paddingEnd="12dp"
@@ -30,8 +19,15 @@
         android:requiresFadingEdge="vertical"
         android:scrollbars="none"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintTop_toTopOf="parent"
         tools:listitem="@layout/item_agent_message" />
+
+    <include
+        android:id="@+id/agent_chat_header"
+        layout="@layout/view_agent_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
         android:id="@+id/agent_empty"
@@ -43,7 +39,7 @@
         android:textColor="@color/secondaryText"
         android:textSize="14sp"
         android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintTop_toBottomOf="@id/agent_chat_header"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -217,7 +213,7 @@
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintTop_toBottomOf="@id/agent_chat_header"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintHeight_default="wrap"
         app:layout_constraintHeight_max="320dp"
@@ -235,7 +231,7 @@
         android:padding="8dp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
+        app:layout_constraintTop_toBottomOf="@id/agent_chat_header"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintHeight_default="wrap"
         app:layout_constraintHeight_max="420dp"
