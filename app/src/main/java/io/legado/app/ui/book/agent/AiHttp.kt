@@ -8,7 +8,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
-internal object AiImageHttp {
+internal object AiHttp {
 
     /** 在 OkHttp 工作线程读取完整响应，直到正文读完前都保留取消连接的能力。 */
     suspend fun <T> read(

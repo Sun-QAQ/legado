@@ -79,7 +79,7 @@ internal object AiImageGenerationHelper {
         val endpoint = source.baseUrl.trimEnd('/').let {
             if (it.endsWith("/images/generations")) it else "$it/images/generations"
         }
-        val body = AiImageHttp.read(client, {
+        val body = AiHttp.read(client, {
             addHeaders(headers)
             url(endpoint)
             post(buildRequest(source, prompt, size).toString().toRequestBody(JSON_MEDIA_TYPE))
@@ -109,7 +109,7 @@ internal object AiImageGenerationHelper {
         client: OkHttpClient,
         imageUrl: String,
         headers: Map<String, String> = emptyMap()
-    ): ByteArray = AiImageHttp.read(client, {
+    ): ByteArray = AiHttp.read(client, {
         url(imageUrl)
         addHeaders(headers)
     }) {

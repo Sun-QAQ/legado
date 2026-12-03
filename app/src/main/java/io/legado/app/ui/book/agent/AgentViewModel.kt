@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.core.content.edit
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonArray
-import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.legado.app.base.BaseViewModel
@@ -30,6 +29,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.newCallStrResponse
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.http.text
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.analyzeRule.RuleData
 import io.legado.app.model.ReadBook
@@ -44,9 +44,13 @@ import io.legado.app.utils.putPrefLong
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -63,12 +67,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 import kotlin.math.max
@@ -213,7 +218,6 @@ class AgentViewModel @JvmOverloads constructor(
     private var stepSequence = 0L
     private var liveReply: AgentMessage? = null
     private val requestTracker = AgentRequestTracker()
-    private var currentCall: okhttp3.Call? = null
     private var cancelRequested = false
     private var draftSource: BookSource? = null
     private var editingSource: BookSource? = null
@@ -606,8 +610,6 @@ class AgentViewModel @JvmOverloads constructor(
         liveReply = null
         _streamingText.value = null
         cancelRequested = false
-        currentCall?.cancel()
-        currentCall = null
         _messages.value = emptyList()
         lastSearchKey = ""
         lastSearchGroup = ""
@@ -627,12 +629,8 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private suspend fun stopActiveRequest() {
-        if (requestTracker.job?.isActive == true) {
-            cancelRequested = true
-            currentCall?.cancel()
-        }
+        if (requestTracker.job?.isActive == true) cancelRequested = true
         requestTracker.cancelAndJoin()
-        currentCall = null
         cancelRequested = false
         _waiting.value = false
     }
@@ -740,16 +738,10 @@ class AgentViewModel @JvmOverloads constructor(
             startHermesTurn(key)
             return
         }
-        cancelRequested = false
-        addUserMessage(key, attachments)
-        requestTracker.track(viewModelScope.launch {
-            val supplier = restoreSupplier(appDb.aiSourceDao.allEnabled)
-            if (supplier == null || supplier.model.isBlank()) {
-                addAgentMessage(getString(R.string.ai_not_configured))
-            } else {
-                agentLoop(supplier, key)
-            }
-        })
+        launchLocalRequest {
+            addUserMessage(key, attachments)
+            runLocalReply()
+        }
     }
 
     internal fun resumeHermes() {
@@ -934,17 +926,31 @@ class AgentViewModel @JvmOverloads constructor(
 
     internal fun detachRequest() {
         cancelRequested = true
-        currentCall?.cancel()
         requestTracker.cancel()
+    }
+
+    private fun launchLocalRequest(block: suspend () -> Unit) {
+        if (_waiting.value || requestTracker.job?.isCompleted == false) return
+        cancelRequested = false
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            _waiting.value = true
+            try {
+                block()
+            } finally {
+                cancelRequested = false
+                _waiting.value = false
+            }
+        }
+        requestTracker.track(job)
+        job.start()
     }
 
     fun searchBook(key: String) {
         if (key.isBlank() || _waiting.value || _changingConversation.value) return
-        cancelRequested = false
-        addUserMessage(key)
-        requestTracker.track(viewModelScope.launch {
+        launchLocalRequest {
+            addUserMessage(key)
             searchDirect(key)
-        })
+        }
     }
 
     fun continueSearch() {
@@ -953,9 +959,7 @@ class AgentViewModel @JvmOverloads constructor(
             context.toastOnUi(getString(R.string.agent_tool_disabled, "search_books"))
             return
         }
-        cancelRequested = false
-        requestTracker.track(viewModelScope.launch {
-            _waiting.value = true
+        launchLocalRequest {
             val stepId = startStep(getString(R.string.agent_step_continue_search))
             try {
                 val start = searchedSourceCount
@@ -995,7 +999,6 @@ class AgentViewModel @JvmOverloads constructor(
                 }
             } catch (e: Exception) {
                 if (cancelRequested) {
-                    cancelRequested = false
                     failStep(stepId, NoStackTraceException(getString(R.string.agent_interrupted)))
                     finishAgentReply(getString(R.string.agent_interrupted))
                 } else {
@@ -1003,10 +1006,8 @@ class AgentViewModel @JvmOverloads constructor(
                     context.toastOnUi(e.localizedMessage ?: e.message ?: "搜索失败")
                     finishAgentReply(e.localizedMessage ?: "搜索失败")
                 }
-            } finally {
-                _waiting.value = false
             }
-        })
+        }
     }
 
     private fun addUserMessage(
@@ -1017,17 +1018,6 @@ class AgentViewModel @JvmOverloads constructor(
         history.add(AgentChatTurn(ROLE_USER, text, attachments = attachments, messageId = id))
         _messages.value = _messages.value.map { it.copy(canLoadMore = false) } +
             AgentMessage(true, text, attachments = attachments, id = id)
-        scheduleConversationSave()
-    }
-
-    private fun addAgentMessage(
-        text: String,
-        books: List<SearchBook> = emptyList(),
-        canLoadMore: Boolean = false
-    ) {
-        val id = UUID.randomUUID().toString()
-        history.add(AgentChatTurn(ROLE_ASSISTANT, text, messageId = id))
-        _messages.value = _messages.value + AgentMessage(false, text, books, canLoadMore = canLoadMore, id = id)
         scheduleConversationSave()
     }
 
@@ -1167,9 +1157,11 @@ class AgentViewModel @JvmOverloads constructor(
         _messages.value = if (liveReply != null) base + liveReply!! else base
     }
 
-    private fun beginLiveReply() {
-        liveReply = AgentMessage(false, "", streaming = true, id = UUID.randomUUID().toString())
+    private fun beginLiveReply(): String {
+        val id = UUID.randomUUID().toString()
+        liveReply = AgentMessage(false, "", streaming = true, id = id)
         emitLive()
+        return id
     }
 
     private fun appendLiveText(delta: String) {
@@ -1219,7 +1211,6 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private suspend fun searchDirect(key: String, searchKey: String = key) {
-        _waiting.value = true
         val stepId = startStep(
             getString(R.string.agent_step_searching),
             getString(R.string.agent_step_detail_search, searchKey)
@@ -1254,7 +1245,6 @@ class AgentViewModel @JvmOverloads constructor(
             }
         } catch (e: Exception) {
             if (cancelRequested) {
-                cancelRequested = false
                 failStep(stepId, NoStackTraceException(getString(R.string.agent_interrupted)))
                 finishAgentReply(getString(R.string.agent_interrupted))
             } else {
@@ -1262,179 +1252,118 @@ class AgentViewModel @JvmOverloads constructor(
                 context.toastOnUi(e.localizedMessage ?: e.message ?: "搜索失败")
                 finishAgentReply(e.localizedMessage ?: "搜索失败")
             }
-        } finally {
-            _waiting.value = false
         }
     }
 
-    /**
-     * 主对话最多执行 3 轮；书源任务委派到独立上下文，不占用主对话的工具轮次。
-     */
-    private suspend fun agentLoop(supplier: io.legado.app.data.entities.AiSource, key: String) {
-        _waiting.value = true
+    private suspend fun runLocalReply() {
+        lastBooks = emptyList()
+        lastRepositorySources = emptyList()
+        lastGeneratedImages = emptyList()
+        hasBooks = false
+        val replyId = beginLiveReply()
         try {
-            currentSupplier = supplier
-            var finalText = ""
-            lastBooks = emptyList()
-            lastRepositorySources = emptyList()
-            lastGeneratedImages = emptyList()
-            hasBooks = false
-            var finished = false
-            beginLiveReply()
-            var round = 0
-            val summaryAttempts = mutableSetOf<Int>()
-            while (!finished && round < DEFAULT_MAX_ROUNDS) {
-                val requestStepId = startStep(
-                    if (round == 0) {
-                        getString(R.string.agent_step_requesting)
-                    } else {
-                        getString(R.string.agent_step_generating)
-                    },
-                    "model=${supplier.model}"
-                )
-                val requestTurns = prepareChatContext(supplier, summaryAttempts)
-                val request = withContext(Dispatchers.IO) { buildChatRequest(supplier, requestTurns) }
-                val message = withContext(Dispatchers.IO) {
-                    chatCompletionStream(supplier, request) { delta ->
-                        appendLiveText(delta)
-                    }
-                }
-                val content = message.get("content")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val reasoningContent = message.get("reasoning_content")?.takeIf { !it.isJsonNull }?.asString
-                if (content.isNotBlank()) {
-                    finalText = content
-                }
-                val toolCalls = message.get("tool_calls")?.takeIf { it.isJsonArray }
-                if (toolCalls == null || toolCalls.asJsonArray.size() == 0) {
-                    finishStep(
-                        requestStepId,
-                        summary = getString(R.string.agent_step_reply_done)
-                    )
-                    finalizeLive(
-                        finalText,
-                        if (hasBooks) lastBooks else emptyList(),
-                        hasBooks && canLoadMoreSearch,
-                        reasoningContent = reasoningContent
-                    )
-                    finished = true
-                    break
-                }
-                finishStep(
-                    requestStepId,
-                    summary = getString(
-                        R.string.agent_step_request_tool,
-                        toolCalls.asJsonArray.size()
-                    )
-                )
-                history.add(
-                    AgentChatTurn(
-                        ROLE_ASSISTANT,
-                        content,
-                        toolCalls = message.get("tool_calls"),
-                        reasoningContent = reasoningContent,
-                        messageId = liveReply?.id
-                    )
-                )
-                for (call: JsonElement in toolCalls.asJsonArray) {
-                    val callObject = call.asJsonObject
-                    val toolCallId =
-                        callObject.get("id")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                    val function = callObject.get("function")
-                        ?.takeIf { it.isJsonObject }
-                        ?.asJsonObject
-                        ?: throw invalidResponseException(null)
-                    val name = function.get("name")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                    val arguments =
-                        function.get("arguments")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                    val result = executeTool(name, arguments)
-                    if (name == "create_book_source" || name == "edit_book_source" ||
-                        name == AgentTools.CREATE_PERSONA
-                    ) {
-                        finalText = result.text
-                    }
-                    history.add(
-                        AgentChatTurn(
-                            ROLE_TOOL,
-                            result.text,
-                            toolCallId,
-                            readingContext = result.readingContext,
-                            messageId = liveReply?.id
-                        )
-                    )
-                }
-                round++
-            }
-            if (!finished) {
-                finalizeLive(
-                    finalText.ifBlank { getString(R.string.agent_waiting) },
-                    if (hasBooks) lastBooks else emptyList(),
-                    hasBooks && canLoadMoreSearch
-                )
-            }
-        } catch (e: Exception) {
-            if (cancelRequested) {
-                cancelRequested = false
-                AppLog.put("Agent 对话已中断")
-                if (liveReply != null) {
-                    val reply = liveReply!!
-                    liveReply = reply.copy(
-                        steps = reply.steps.map {
-                            if (it.state == AgentStepState.RUNNING) {
-                                it.copy(
-                                    state = AgentStepState.FAILED,
-                                    summary = getString(R.string.agent_interrupted),
-                                    durationMs = stepStartTimes.remove(it.id)
-                                        ?.takeIf { d -> d > 0 }
-                                        ?.let { d -> System.currentTimeMillis() - d }
-                                )
-                            } else {
-                                it
-                            }
-                        }
-                    )
-                }
-                val partial = liveReply?.text.orEmpty()
-                finalizeLive(
-                    partial.ifBlank { getString(R.string.agent_interrupted) },
-                    if (hasBooks) lastBooks else emptyList(),
-                    hasBooks && canLoadMoreSearch
-                )
+            generateLocalReply(replyId)
+        } catch (e: CancellationException) {
+            val interrupted = getString(R.string.agent_interrupted)
+            AppLog.put("Agent 对话已中断")
+            failRunningReplySteps(interrupted)
+            finalizeLive(
+                liveReply?.text.orEmpty().ifBlank { interrupted },
+                if (hasBooks) lastBooks else emptyList(),
+                hasBooks && canLoadMoreSearch
+            )
+            throw e
+        } finally {
+            currentSupplier = null
+        }
+    }
+
+    private suspend fun generateLocalReply(replyId: String) {
+        try {
+            val suppliers = withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled }
+            val supplier = restoreSupplier(suppliers)
+            if (supplier == null || supplier.model.isBlank()) {
+                finalizeLive(getString(R.string.ai_not_configured))
                 return
             }
+
+            currentSupplier = supplier
+            val summaryAttempts = mutableSetOf<Int>()
+            val result = AgentToolLoop.run(
+                maxRounds = DEFAULT_MAX_ROUNDS,
+                request = { round -> requestLocalRound(supplier, replyId, round, summaryAttempts) },
+                execute = { name, arguments -> executeTool(name, arguments) },
+                record = { history.addAll(it) },
+                invalidResponse = { invalidResponseException() }
+            )
+            val text = if (result.reachedRoundLimit) {
+                result.text.ifBlank { getString(R.string.agent_round_limit) }
+            } else {
+                result.text
+            }
+            finalizeLive(
+                text,
+                if (hasBooks) lastBooks else emptyList(),
+                hasBooks && canLoadMoreSearch,
+                reasoningContent = result.reasoningContent
+            )
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             AppLog.put("Agent 对话出错", e)
+            val supplier = currentSupplier
             val message = e.localizedMessage ?: e.message ?: "请求失败"
-            val finalMessage = if (isModelError(message)) {
+            val detail = if (supplier != null && isModelError(message)) {
                 message + diagnoseModelError(supplier)
             } else {
                 message
             }
-            if (liveReply != null) {
-                val reply = liveReply!!
-                liveReply = reply.copy(
-                    steps = reply.steps.map {
-                        if (it.state == AgentStepState.RUNNING) {
-                            it.copy(
-                                state = AgentStepState.FAILED,
-                                summary = finalMessage,
-                                durationMs = stepStartTimes.remove(it.id)
-                                    ?.takeIf { d -> d > 0 }
-                                    ?.let { d -> System.currentTimeMillis() - d }
-                            )
-                        } else {
-                            it
-                        }
-                    }
-                )
-                finalizeLive("${supplier.name}: $finalMessage")
-            } else {
-                finishAgentReply("${supplier.name}: $finalMessage")
-            }
-        } finally {
-            liveReply = null
-            stepStartTimes.clear()
-            currentSupplier = null
-            _waiting.value = false
+            currentCoroutineContext().ensureActive()
+            failRunningReplySteps(detail)
+            finalizeLive(supplier?.let { "${it.name}: $detail" } ?: detail)
         }
+    }
+
+    private suspend fun requestLocalRound(
+        supplier: AiSource,
+        replyId: String,
+        round: Int,
+        summaryAttempts: MutableSet<Int>
+    ): AgentChatTurn {
+        val stepId = startStep(
+            getString(if (round == 0) R.string.agent_step_requesting else R.string.agent_step_generating),
+            "model=${supplier.model}"
+        )
+        val requestTurns = prepareChatContext(supplier, summaryAttempts)
+        val request = withContext(Dispatchers.IO) { buildChatRequest(supplier, requestTurns) }
+        val message = chatCompletionStream(supplier, request) { delta ->
+            if (liveReply?.id == replyId) appendLiveText(delta)
+        }
+        val calls = message.get("tool_calls")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.takeIf { it.size() > 0 }
+        finishStep(
+            stepId,
+            summary = if (calls == null) getString(R.string.agent_step_reply_done)
+                else getString(R.string.agent_step_request_tool, calls.size())
+        )
+        return AgentChatTurn(
+            ROLE_ASSISTANT,
+            message.get("content")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
+            toolCalls = calls,
+            reasoningContent = message.get("reasoning_content")?.takeUnless { it.isJsonNull }?.asString,
+            messageId = replyId
+        )
+    }
+
+    private fun failRunningReplySteps(message: String) {
+        val reply = liveReply ?: return
+        liveReply = reply.copy(steps = reply.steps.map { step ->
+            if (step.state != AgentStepState.RUNNING) return@map step
+            step.copy(
+                state = AgentStepState.FAILED,
+                summary = message,
+                durationMs = stepStartTimes.remove(step.id)?.let { System.currentTimeMillis() - it }
+            )
+        })
     }
 
     override suspend fun webSearch(query: String, count: Int, freshness: String): String {
@@ -2102,8 +2031,6 @@ class AgentViewModel @JvmOverloads constructor(
             throw e
         }
     }
-
-    private data class ExecutedAgentTool(val text: String, val readingContext: ChapterContext? = null)
 
     private fun disabledPersonaTools() = AgentToolPreferences.disabled(context, _currentPersonaId.value)
 
@@ -2774,81 +2701,27 @@ class AgentViewModel @JvmOverloads constructor(
         return root
     }
 
-    private suspend fun chatCompletion(
-        supplier: io.legado.app.data.entities.AiSource,
-        body: JsonObject
-    ): JsonObject {
-        supplier.getModelThinking().applyTo(body, supplier.baseUrl, supplier.model)
-        val client = okHttpClient.newBuilder()
-            .callTimeout(180, TimeUnit.SECONDS)
-            .readTimeout(180, TimeUnit.SECONDS)
-            .build()
-        val headers = HashMap(supplier.getHeaderMap())
-        if (supplier.apiKey.isNotBlank() && !headers.containsKey("Authorization")) {
-            headers["Authorization"] = if (supplier.apiKey.startsWith("Bearer ")) {
-                supplier.apiKey
-            } else {
-                "Bearer ${supplier.apiKey}"
+    private suspend fun chatCompletion(supplier: AiSource, body: JsonObject): JsonObject =
+        readChatResponse(supplier, body) { response ->
+            val json = response.body.text().takeIf { it.isNotBlank() }?.let {
+                runCatching { JsonParser.parseString(it) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+            } ?: throw invalidResponseException(response.code)
+            if (json.get("error")?.isJsonNull == false) {
+                throw AiApiException("HTTP ${response.code}")
             }
-        }
-        val startedAt = System.nanoTime()
-        var httpCode: Int? = null
-        try {
-        val response = client.newCallStrResponse {
-            addHeaders(headers)
-            url(supplier.baseUrl.trimEnd('/') + "/chat/completions")
-            post(body.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
-        }
-        httpCode = response.code()
-        logChatMetadata(supplier.model, body, startedAt, httpCode)
-        val bodyText = response.body
-        val json = bodyText?.takeIf { it.isNotBlank() }?.let {
-            runCatching { JsonParser.parseString(it) }
-                .getOrNull()
-                ?.takeIf { it.isJsonObject }
-                ?.asJsonObject
-        }
-        if (json == null) {
-            throw invalidResponseException(response.code())
-        }
-        json.get("error")?.takeIf { !it.isJsonNull }?.let {
-            throw AiApiException("HTTP ${response.code()}")
-        }
-        if (!response.isSuccessful()) {
-            throw AiApiException(parseApiError(response.code()))
-        }
-        val choices = json.get("choices")
-            ?.takeIf { it.isJsonArray }
-            ?.asJsonArray
-        if (choices == null || choices.size() == 0) {
-            throw invalidResponseException(response.code())
-        }
-        val choice = choices[0].takeIf { it.isJsonObject }?.asJsonObject
-            ?: throw invalidResponseException(response.code())
-        choice.get("message")?.takeIf { it.isJsonObject }?.asJsonObject?.let {
-            return it
-        }
-        val text = choice.get("text")?.takeIf { !it.isJsonNull }?.asString
-        if (!text.isNullOrBlank()) {
-            return JsonObject().apply {
-                addProperty("content", text)
+            if (!response.isSuccessful) {
+                throw AiApiException(parseApiError(response.code))
             }
+            val choice = json.get("choices")?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()
+                ?.takeIf { it.isJsonObject }?.asJsonObject ?: throw invalidResponseException(response.code)
+            choice.get("message")?.takeIf { it.isJsonObject }?.asJsonObject
+                ?: choice.get("text")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+                    ?.let { JsonObject().apply { addProperty("content", it) } }
+                ?: throw invalidResponseException(response.code)
         }
-        throw invalidResponseException(response.code())
-        } catch (e: Exception) {
-            if (httpCode == null) {
-                logChatMetadata(supplier.model, body, startedAt, null)
-            }
-            throw e
-        }
-    }
 
-    /**
-     * 流式调用 /chat/completions：读取 SSE 分块，将 content 增量通过 onDelta 回调实时输出，
-     * 同时按 index 累积合并分片的 tool_calls，返回聚合后的完整消息
-     */
     private suspend fun chatCompletionStream(
-        supplier: io.legado.app.data.entities.AiSource,
+        supplier: AiSource,
         body: JsonObject,
         onDelta: (String) -> Unit
     ): JsonObject {
@@ -2875,15 +2748,67 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    /**
-     * 流式调用 /chat/completions：读取 SSE 分块，将 content 增量通过 onDelta 回调实时输出，
-     * 同时按 index 累积合并分片的 tool_calls，返回聚合后的完整消息
-     */
     private suspend fun doChatCompletionStream(
-        supplier: io.legado.app.data.entities.AiSource,
+        supplier: AiSource,
         body: JsonObject,
         onDelta: (String) -> Unit
-    ): JsonObject {
+    ): JsonObject = coroutineScope {
+        val deltas = Channel<String>(Channel.BUFFERED)
+        // Deliver deltas in the caller's context, serialized with reply and step updates.
+        val delivery = launch {
+            for (delta in deltas) onDelta(delta)
+        }
+        try {
+            readChatResponse(supplier, body) { response ->
+                readChatStream(response) { deltas.trySendBlocking(it).isSuccess }
+            }
+        } finally {
+            deltas.close()
+            try {
+                delivery.join()
+            } finally {
+                deltas.cancel()
+            }
+        }
+    }
+
+    private fun readChatStream(response: Response, onDelta: (String) -> Boolean): JsonObject {
+        if (!response.isSuccessful) throw AiApiException(parseApiError(response.code))
+        val contentBuilder = StringBuilder()
+        val reasoningBuilder = StringBuilder()
+        val toolCallAccumulator = StreamingToolCallAccumulator()
+        val source = response.body.source()
+        while (true) {
+            val line = source.readUtf8Line()?.trim() ?: break
+            if (!line.startsWith("data:")) continue
+            val data = line.removePrefix("data:").trim()
+            if (data.isEmpty()) continue
+            if (data == "[DONE]") break
+            val chunk = runCatching { JsonParser.parseString(data) }
+                .getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            val delta = chunk.get("choices")?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()
+                ?.takeIf { it.isJsonObject }?.asJsonObject
+                ?.get("delta")?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            val content = delta.get("content")?.takeUnless { it.isJsonNull }?.asString
+            if (!content.isNullOrEmpty()) {
+                if (!onDelta(content)) break
+                contentBuilder.append(content)
+            }
+            delta.get("reasoning_content")?.takeUnless { it.isJsonNull }?.asString?.let(reasoningBuilder::append)
+            delta.get("tool_calls")?.takeIf { it.isJsonArray }?.asJsonArray?.let(toolCallAccumulator::append)
+        }
+        return JsonObject().apply {
+            addProperty("content", contentBuilder.toString())
+            if (reasoningBuilder.isNotEmpty()) addProperty("reasoning_content", reasoningBuilder.toString())
+            if (toolCallAccumulator.isNotEmpty()) add("tool_calls", toolCallAccumulator.toJsonArray())
+        }
+    }
+
+    private suspend fun <T> readChatResponse(
+        supplier: AiSource,
+        body: JsonObject,
+        readResponse: (Response) -> T
+    ): T {
         supplier.getModelThinking().applyTo(body, supplier.baseUrl, supplier.model)
         val client = okHttpClient.newBuilder()
             .callTimeout(180, TimeUnit.SECONDS)
@@ -2897,92 +2822,19 @@ class AgentViewModel @JvmOverloads constructor(
                 "Bearer ${supplier.apiKey}"
             }
         }
-        val request = body.toString()
-            .toRequestBody("application/json; charset=UTF-8".toMediaType())
-        val httpRequest = Request.Builder()
-            .apply {
+        val startedAt = System.nanoTime()
+        val httpCode = AtomicReference<Int?>()
+        try {
+            return AiHttp.read(client, {
                 addHeaders(headers)
                 url(supplier.baseUrl.trimEnd('/') + "/chat/completions")
-                post(request)
-            }
-            .build()
-        val call = client.newCall(httpRequest)
-        val startedAt = System.nanoTime()
-        var httpCode: Int? = null
-        currentCall = call
-        try {
-            val response = call.execute()
-            httpCode = response.code
-            if (!response.isSuccessful) {
-                val bodyText = response.body?.string()
-                throw AiApiException(parseApiError(response.code))
-            }
-            val contentBuilder = StringBuilder()
-            val reasoningBuilder = StringBuilder()
-            val toolCallAccumulator = StreamingToolCallAccumulator()
-            try {
-                response.body?.let { respBody ->
-                    val source = respBody.source()
-                    while (!source.exhausted()) {
-                        val line = source.readUtf8Line() ?: break
-                        val trimmed = line.trim()
-                        if (!trimmed.startsWith("data:")) continue
-                        val data = trimmed.removePrefix("data:").trim()
-                        if (data.isEmpty()) continue
-                        if (data == "[DONE]") break
-                        val chunk = runCatching { JsonParser.parseString(data) }
-                            .getOrNull()
-                            ?.takeIf { it.isJsonObject }
-                            ?.asJsonObject
-                            ?: continue
-                        val choices = chunk.get("choices")
-                            ?.takeIf { it.isJsonArray }
-                            ?.asJsonArray
-                            ?: continue
-                        if (choices.size() == 0) continue
-                        val choice = choices[0]
-                            ?.takeIf { it.isJsonObject }
-                            ?.asJsonObject
-                            ?: continue
-                        val delta = choice.get("delta")
-                            ?.takeIf { it.isJsonObject }
-                            ?.asJsonObject
-                            ?: continue
-                        val content = delta.get("content")
-                            ?.takeIf { !it.isJsonNull }
-                            ?.asString
-                        if (!content.isNullOrBlank()) {
-                            contentBuilder.append(content)
-                            onDelta(content)
-                        }
-                        delta.get("reasoning_content")?.takeIf { !it.isJsonNull }?.asString?.let {
-                            reasoningBuilder.append(it)
-                        }
-                        val toolCalls = delta.get("tool_calls")
-                            ?.takeIf { it.isJsonArray }
-                            ?.asJsonArray
-                        if (toolCalls != null) {
-                            toolCallAccumulator.append(toolCalls)
-                        }
-                    }
-                }
-            } finally {
-                response.close()
-            }
-            return JsonObject().apply {
-                addProperty("content", contentBuilder.toString())
-                if (reasoningBuilder.isNotEmpty()) {
-                    addProperty("reasoning_content", reasoningBuilder.toString())
-                }
-                if (toolCallAccumulator.isNotEmpty()) {
-                    add("tool_calls", toolCallAccumulator.toJsonArray())
-                }
+                post(body.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
+            }) { response ->
+                httpCode.set(response.code)
+                readResponse(response)
             }
         } finally {
-            if (currentCall === call) {
-                currentCall = null
-            }
-            logChatMetadata(supplier.model, body, startedAt, httpCode)
+            logChatMetadata(supplier.model, body, startedAt, httpCode.get())
         }
     }
 

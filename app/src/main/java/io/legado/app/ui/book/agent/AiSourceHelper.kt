@@ -2,8 +2,8 @@ package io.legado.app.ui.book.agent
 
 import io.legado.app.data.entities.AiSource
 import io.legado.app.help.http.addHeaders
-import io.legado.app.help.http.newCallStrResponse
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.help.http.text
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import java.util.concurrent.TimeUnit
@@ -26,11 +26,10 @@ object AiSourceHelper {
                 "Bearer ${aiSource.apiKey}"
             }
         }
-        val response = client.newCallStrResponse {
+        val body = AiHttp.read(client, {
             addHeaders(headers)
             url(aiSource.baseUrl.trimEnd('/') + "/models")
-        }
-        val body = response.body ?: throw Exception("响应内容为空")
+        }) { it.body.text() }
         val json = GSON.fromJsonObject<Map<String, Any>>(body).getOrThrow()
         @Suppress("UNCHECKED_CAST")
         val data = json["data"] as? List<Map<String, Any>> ?: emptyList()

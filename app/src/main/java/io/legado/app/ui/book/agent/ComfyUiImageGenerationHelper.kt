@@ -196,7 +196,7 @@ internal object ComfyUiImageGenerationHelper {
         endpoint: HttpUrl,
         headers: Map<String, String>,
         body: JsonObject? = null
-    ): String = AiImageHttp.read(client, {
+    ): String = AiHttp.read(client, {
         url(endpoint)
         addHeaders(headers)
         if (body != null) post(body.toString().toRequestBody(JSON_MEDIA_TYPE))

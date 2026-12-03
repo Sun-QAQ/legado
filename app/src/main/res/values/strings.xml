@@ -706,6 +706,7 @@
     <string name="ai_source_current">Current</string>
     <string name="agent_searching">Searching books…</string>
     <string name="agent_waiting">Waiting for reply…</string>
+    <string name="agent_round_limit">The tool round limit was reached before a reply was generated.</string>
     <string name="agent_interrupt">Stop</string>
     <string name="agent_interrupted">Interrupted</string>
     <string name="agent_ai_author">AI Author</string>

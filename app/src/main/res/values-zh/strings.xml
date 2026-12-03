@@ -699,6 +699,7 @@
     <string name="ai_source_current">当前使用</string>
     <string name="agent_searching">正在搜索书籍…</string>
     <string name="agent_waiting">正在等待回复…</string>
+    <string name="agent_round_limit">已达到工具调用轮次上限，未生成回复。</string>
     <string name="agent_interrupt">中断</string>
     <string name="agent_interrupted">已中断</string>
     <string name="agent_ai_author">AI创作</string>
