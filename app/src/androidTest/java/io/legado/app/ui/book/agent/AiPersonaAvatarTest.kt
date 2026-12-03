@@ -380,7 +380,8 @@ class AiPersonaAvatarTest {
         assertTrue(abs(bar.centerX() - avatar.centerX()) <= 1)
         assertTrue(abs(bar.centerX() - name.centerX()) <= 1)
         assertEquals(back.top, avatar.top)
-        assertTrue(avatar.bottom <= name.top)
+        assertTrue(name.top < avatar.bottom && avatar.bottom < name.centerY())
+        assertTrue(chat.findViewById<View>(R.id.agent_title_avatar).z > chat.findViewById<View>(R.id.tv_agent_persona).z)
         assertTrue(back.right <= name.left && name.right <= options.left)
     }
 

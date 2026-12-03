@@ -39,12 +39,14 @@
             android:id="@+id/agent_title_avatar"
             android:layout_width="76dp"
             android:layout_height="76dp"
-            android:textSize="30sp" />
+            android:textSize="30sp"
+            android:translationZ="1dp" />
 
         <TextView
             android:id="@+id/tv_agent_persona"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="-4dp"
             android:background="@drawable/bg_agent_persona_name"
             android:backgroundTint="@color/background_card"
             android:ellipsize="end"
