@@ -27,15 +27,17 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <androidx.recyclerview.widget.RecyclerView
+    <io.legado.app.ui.book.agent.AgentMessageList
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
+        android:fadingEdgeLength="28dp"
         android:paddingStart="12dp"
         android:paddingTop="8dp"
         android:paddingEnd="12dp"
         android:paddingBottom="8dp"
+        android:requiresFadingEdge="vertical"
         android:scrollbars="none"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintTop_toBottomOf="@id/title_bar"

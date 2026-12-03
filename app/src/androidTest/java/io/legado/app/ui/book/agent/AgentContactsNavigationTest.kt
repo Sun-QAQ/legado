@@ -2,6 +2,7 @@ package io.legado.app.ui.book.agent
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
@@ -12,6 +13,7 @@ import androidx.core.view.children
 import androidx.core.view.drawToBitmap
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -44,6 +46,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
@@ -221,6 +224,102 @@ class AgentContactsNavigationTest {
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(first.id).tag}")
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(second.id).tag}")
                 .commit()
+        }
+    }
+
+    @Test
+    fun messagesFadeAtTheTopWhileTheChatHeaderStaysFixed() {
+        val persona = AiPersona(name = "消息渐隐测试", prompt = "合成测试人格")
+        val key = AgentContactKey(persona.id)
+        val messages = List(20) { index ->
+            val text = "第 ${index + 1} 条消息\n\n" + "滑动聊天记录时，消息在列表顶部逐渐淡出。\n\n".repeat(4)
+            AgentMessage(index % 2 == 0, text.trimEnd())
+        }
+        val history = conversation(persona, "渐隐测试", persona.id).copy(
+            messagesJson = AgentConversationCodec.encodeMessages(messages)
+        )
+        lateinit var activity: MainActivity
+        lateinit var list: RecyclerView
+        lateinit var header: View
+        val initialBounds = Rect()
+        try {
+            appDb.aiPersonaDao.insert(persona)
+            appDb.aiConversationDao.insert(history)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity {
+                    activity = it
+                    it.openAgentChat(AgentContact(key, persona.name))
+                }
+                await {
+                    val view = agentView(activity, key)
+                    val recycler = view?.findViewById<RecyclerView>(R.id.recycler_view)
+                    recycler?.adapter?.itemCount == messages.size &&
+                        recycler.canScrollVertically(-1) && !recycler.canScrollVertically(1) &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isVisible
+                }
+                scenario.onActivity {
+                    val chat = checkNotNull(agentView(it, key))
+                    list = chat.findViewById(R.id.recycler_view)
+                    header = chat.findViewById(R.id.title_bar)
+                    assertTrue(header.getGlobalVisibleRect(initialBounds))
+                    list.smoothScrollBy(0, -list.height / 2)
+                }
+                await { list.scrollState == RecyclerView.SCROLL_STATE_IDLE && list.canScrollVertically(1) }
+                scenario.onActivity {
+                    val bounds = Rect()
+                    assertTrue(header.getGlobalVisibleRect(bounds))
+                    assertEquals(initialBounds, bounds)
+                    assertEquals(1f, header.alpha, 0f)
+                    assertEquals(header.bottom, list.top)
+                    assertTopMessageFade(list)
+                }
+                instrumentation.waitForIdleSync()
+                val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                try {
+                    val directory = instrumentation.targetContext.getExternalFilesDir(null)
+                    File(directory, "agent_chat_message_fade.png").outputStream().use {
+                        screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                } finally {
+                    screenshot.recycle()
+                }
+            }
+        } finally {
+            appDb.aiConversationDao.delete(history.id)
+            appDb.aiPersonaDao.delete(persona.id)
+            instrumentation.targetContext.defaultSharedPreferences.edit()
+                .remove("${PreferKey.aiContactConversationId}.${key.tag}").apply()
+        }
+    }
+
+    private fun assertTopMessageFade(list: RecyclerView) {
+        val manager = list.layoutManager as LinearLayoutManager
+        val item = checkNotNull(manager.findViewByPosition(manager.findFirstCompletelyVisibleItemPosition()))
+        val bubble = item.findViewById<View>(R.id.tv_message)
+        val bubbleBounds = Rect(0, 0, bubble.width, bubble.height)
+        list.offsetDescendantRectToMyCoords(bubble, bubbleBounds)
+        list.scrollBy(0, bubbleBounds.top + bubbleBounds.height() / 2)
+
+        val x = bubbleBounds.centerX()
+        val fadeLength = list.verticalFadingEdgeLength
+        val faded = list.drawToBitmap()
+        list.isVerticalFadingEdgeEnabled = false
+        try {
+            val normal = list.drawToBitmap()
+            try {
+                val firstPixel = Color.alpha(faded.getPixel(x, 1))
+                val middlePixel = Color.alpha(faded.getPixel(x, fadeLength / 2))
+                assertTrue(firstPixel < middlePixel)
+                assertTrue(middlePixel < Color.alpha(normal.getPixel(x, fadeLength / 2)))
+                assertEquals(normal.getPixel(x, fadeLength), faded.getPixel(x, fadeLength))
+                val bottom = list.height - fadeLength / 2
+                assertEquals(normal.getPixel(x, bottom), faded.getPixel(x, bottom))
+            } finally {
+                normal.recycle()
+            }
+        } finally {
+            list.isVerticalFadingEdgeEnabled = true
+            faded.recycle()
         }
     }
 
