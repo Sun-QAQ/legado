@@ -802,6 +802,7 @@ class AgentViewModel @JvmOverloads constructor(
                             when (event.type) {
                                 "message.delta" -> event.data.string("delta")?.let(::appendLiveText)
                                 "tool.started" -> event.data.string("tool")?.let { tool ->
+                                    awaitLiveText()
                                     toolSteps.getOrPut(tool) { ArrayDeque() }.addLast(startStep(tool))
                                 }
                                 "tool.completed", "tool.failed" -> event.data.string("tool")?.let { tool ->
@@ -1159,15 +1160,24 @@ class AgentViewModel @JvmOverloads constructor(
 
     private fun beginLiveReply(): String {
         val id = UUID.randomUUID().toString()
-        liveReply = AgentMessage(false, "", streaming = true, id = id)
+        liveReply = AgentMessage(streaming = true, id = id, awaitingText = true)
         emitLive()
         return id
     }
 
+    private fun awaitLiveText() {
+        val reply = liveReply ?: return
+        if (reply.awaitingText) return
+        liveReply = reply.copy(awaitingText = true)
+        emitLive()
+    }
+
     private fun appendLiveText(delta: String) {
         val reply = liveReply ?: return
-        liveReply = reply.copy(text = reply.text + delta)
-        _streamingText.value = liveReply!!.text
+        val updated = reply.copy(text = reply.text + delta, awaitingText = reply.awaitingText && delta.isBlank())
+        liveReply = updated
+        _streamingText.value = updated.text
+        if (reply.awaitingText != updated.awaitingText) emitLive()
     }
 
     private fun finalizeLive(
@@ -1184,6 +1194,7 @@ class AgentViewModel @JvmOverloads constructor(
                 books = books,
                 canLoadMore = canLoadMore,
                 streaming = false,
+                awaitingText = false,
                 repositorySources = lastRepositorySources,
                 generatedImages = lastGeneratedImages
             )
@@ -1340,6 +1351,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
         val calls = message.get("tool_calls")?.takeIf { it.isJsonArray }?.asJsonArray
             ?.takeIf { it.size() > 0 }
+        if (calls != null) awaitLiveText()
         finishStep(
             stepId,
             summary = if (calls == null) getString(R.string.agent_step_reply_done)

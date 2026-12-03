@@ -50,6 +50,14 @@ class AgentMessageDiffTest {
     }
 
     @Test
+    fun `进入工具等待时局部刷新同一条回复`() {
+        val reply = AgentMessage(text = "正在查询", id = "reply", streaming = true)
+        val waiting = reply.copy(awaitingText = true)
+        assertEquals(listOf("change:0:1:TEXT"), events(listOf(reply), listOf(waiting)))
+        assertEquals(listOf("change:0:1:TEXT"), events(listOf(waiting), listOf(reply)))
+    }
+
+    @Test
     fun `内容相同不刷新并且结果结构变化需要完整绑定`() {
         val reply = AgentMessage(text = "回复", streaming = true)
         assertEquals(emptyList<String>(), events(listOf(reply), listOf(reply)))

@@ -140,6 +140,7 @@ class AgentAdapter(
 
     override fun onViewRecycled(holder: ItemViewHolder) {
         if (holder.binding is ItemAgentReplyBinding) {
+            holder.binding.replyIndicator.visibility = View.GONE
             renderJobs.remove(holder.binding.tvMessage)?.cancel()
             pendingTexts.remove(holder.binding.tvMessage)
             holder.binding.tvMessage.text = ""
@@ -267,6 +268,7 @@ class AgentAdapter(
     }
 
     private fun bindReplyText(binding: ItemAgentReplyBinding, item: AgentMessage) {
+        binding.replyIndicator.visibility = if (item.streaming && item.awaitingText) View.VISIBLE else View.GONE
         val textView = binding.tvMessage
         textView.visibility = if (item.text.isBlank()) View.GONE else View.VISIBLE
         if (item.text.isBlank()) {

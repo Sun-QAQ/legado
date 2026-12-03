@@ -54,16 +54,19 @@ class AgentTurnLifecycleTest {
                 agent.send("停止前无正文")
             }
             assertTrue(server.firstRequest.await(5, TimeUnit.SECONDS))
+            assertTrue(agent.messages.value.last().awaitingText)
             val stoppedId = agent.messages.value.last().id
             conversationIds.add(checkNotNull(agent.currentConversationId.value))
             withContext(Dispatchers.Main) { agent.cancel() }
             withTimeout(5000) { agent.waiting.first { !it } }
             assertEquals(stoppedId, agent.messages.value.last().id)
             assertEquals(context.getString(R.string.agent_interrupted), agent.messages.value.last().text)
+            assertFalse(agent.messages.value.last().awaitingText)
             server.releaseFirst.countDown()
 
             withContext(Dispatchers.Main) { agent.send("停止前有正文") }
             withTimeout(5000) { agent.streamingText.first { it == "partial reply" } }
+            withTimeout(5000) { agent.messages.first { !it.last().awaitingText } }
             val streamingId = agent.messages.value.last().id
             val previousConversation = checkNotNull(agent.currentConversationId.value)
             withContext(Dispatchers.Main) { withTimeout(5000) { agent.newConversation().join() } }
@@ -72,9 +75,14 @@ class AgentTurnLifecycleTest {
             withContext(Dispatchers.Main) { agent.send("新会话") }
             conversationIds.add(checkNotNull(agent.currentConversationId.value))
             server.releaseSecond.countDown()
+            assertTrue(server.followupRequest.await(5, TimeUnit.SECONDS))
+            assertEquals("checking", agent.messages.value.last().text)
+            assertTrue(agent.messages.value.last().awaitingText)
+            server.releaseFollowup.countDown()
             withTimeout(5000) { agent.waiting.first { !it } }
             assertEquals(listOf("新会话", "new reply"), agent.messages.value.map { it.text })
             assertFalse(agent.messages.value.any { it.streaming })
+            assertFalse(agent.messages.value.last().awaitingText)
 
             val stored = checkNotNull(appDb.aiConversationDao.get(previousConversation))
             val previousMessages = AgentConversationCodec.decodeMessages(stored.messagesJson)
@@ -87,6 +95,7 @@ class AgentTurnLifecycleTest {
         } finally {
             server.releaseFirst.countDown()
             server.releaseSecond.countDown()
+            server.releaseFollowup.countDown()
             agent.currentConversationId.value?.let(conversationIds::add)
             withContext(Dispatchers.Main) { store.clear() }
             server.stop()
@@ -102,6 +111,8 @@ class AgentTurnLifecycleTest {
         val firstRequest = CountDownLatch(1)
         val releaseFirst = CountDownLatch(1)
         val releaseSecond = CountDownLatch(1)
+        val followupRequest = CountDownLatch(1)
+        val releaseFollowup = CountDownLatch(1)
 
         // NanoHTTPD's gzip stream buffers short chunks until the response ends.
         override fun useGzipWhenAccepted(response: Response) = false
@@ -124,7 +135,12 @@ class AgentTurnLifecycleTest {
                     }
                     newChunkedResponse(Response.Status.OK, "text/event-stream", SequenceInputStream(partial, late))
                 }
-                else -> newFixedLengthResponse(Response.Status.OK, "text/event-stream", delta("new reply") + DONE)
+                3 -> newFixedLengthResponse(Response.Status.OK, "text/event-stream", delta("checking") + TOOL_CALL + DONE)
+                else -> {
+                    followupRequest.countDown()
+                    releaseFollowup.await(15, TimeUnit.SECONDS)
+                    newFixedLengthResponse(Response.Status.OK, "text/event-stream", delta("new reply") + DONE)
+                }
             }
         }
 
@@ -132,6 +148,7 @@ class AgentTurnLifecycleTest {
 
         private companion object {
             const val DONE = "data: [DONE]\n\n"
+            const val TOOL_CALL = """data: {"choices":[{"delta":{"tool_calls":[{"id":"fixture","function":{"name":"fixture_tool","arguments":"{}"}}]}}]}""" + "\n\n"
         }
     }
 }

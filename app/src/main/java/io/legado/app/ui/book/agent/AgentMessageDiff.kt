@@ -31,7 +31,7 @@ internal class AgentMessageDiff(
         val new = newItems[newItemPosition]
         return when {
             old.isUser -> null
-            old.copy(text = new.text, streaming = new.streaming, steps = new.steps) == new ->
+            old.copy(text = new.text, streaming = new.streaming, steps = new.steps, awaitingText = new.awaitingText) == new ->
                 AgentMessagePayload.TEXT
             else -> null
         }

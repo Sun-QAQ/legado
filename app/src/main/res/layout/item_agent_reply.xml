@@ -21,6 +21,15 @@
         android:textSize="15sp"
         tools:text="Agent reply" />
 
+    <io.legado.app.ui.book.agent.AgentReplyIndicator
+        android:id="@+id/reply_indicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_chat_bubble_agent"
+        android:padding="10dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/ll_generated_images"
         android:layout_width="match_parent"

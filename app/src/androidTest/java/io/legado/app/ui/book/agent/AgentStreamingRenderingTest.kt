@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.agent
 
+import android.animation.ValueAnimator
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -27,6 +29,54 @@ class AgentStreamingRenderingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun waitingDotsPulseBeforeTextAndReappearWhileAToolRuns() {
+        lateinit var list: RecyclerView
+        lateinit var adapter: AgentAdapter
+        val waiting = AgentMessage(streaming = true, id = "reply", awaitingText = true)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                list = RecyclerView(activity).apply {
+                    layoutManager = LinearLayoutManager(activity)
+                    itemAnimator = null
+                }
+                adapter = createAdapter(activity)
+                list.adapter = adapter
+                activity.setContentView(list)
+                adapter.setItems(listOf(waiting))
+            }
+            try {
+                awaitMain { lastBinding(list)?.replyIndicator?.isShown == true }
+                var initialAlpha = emptyList<Float>()
+                instrumentation.runOnMainSync {
+                    val indicator = lastBinding(list)!!.replyIndicator
+                    assertEquals(listOf("。", "。", "。"), visibleTexts(indicator))
+                    initialAlpha = indicator.children.map { it.alpha }.toList()
+                }
+                if (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()) {
+                    awaitMain { lastBinding(list)!!.replyIndicator.children.map { it.alpha }.toList() != initialAlpha }
+                }
+                val partial = waiting.copy(text = "先查询书籍", awaitingText = false)
+                instrumentation.runOnMainSync { adapter.setItems(listOf(partial)) }
+                awaitMain {
+                    lastBinding(list)?.let { it.tvMessage.text.toString() == partial.text && !it.replyIndicator.isShown } == true
+                }
+                instrumentation.runOnMainSync { adapter.setItems(listOf(partial.copy(awaitingText = true))) }
+                awaitMain {
+                    lastBinding(list)?.let { it.tvMessage.text.toString() == partial.text && it.replyIndicator.isShown } == true
+                }
+                instrumentation.runOnMainSync {
+                    adapter.setItems(listOf(partial.copy(text = "查询完成", streaming = false)))
+                }
+                awaitMain {
+                    lastBinding(list)?.let { it.tvMessage.text.toString() == "查询完成" && !it.replyIndicator.isShown } == true
+                }
+            } finally {
+                instrumentation.runOnMainSync { list.adapter = null }
+            }
+        }
+    }
+
+    @Test
     fun stepsStayHiddenWhileStreamingAndWhenDisplayingCompletedReplies() {
         lateinit var list: RecyclerView
         lateinit var adapter: AgentAdapter
@@ -39,12 +89,7 @@ class AgentStreamingRenderingTest {
                     layoutManager = LinearLayoutManager(activity)
                     itemAnimator = null
                 }
-                adapter = AgentAdapter(activity, object : AgentAdapter.CallBack {
-                    override fun openBook(book: SearchBook) = Unit
-                    override fun onLoadMore() = Unit
-                    override fun importBookSource(source: SourceRepositoryItem) = Unit
-                    override fun openGeneratedImage(path: String) = Unit
-                })
+                adapter = createAdapter(activity)
                 list.adapter = adapter
                 activity.setContentView(list)
                 adapter.setItems(listOf(question, AgentMessage(steps = listOf(step), placeholder = true)))
@@ -93,12 +138,7 @@ class AgentStreamingRenderingTest {
                     layoutManager = LinearLayoutManager(activity).apply { stackFromEnd = true }
                     itemAnimator = null
                 }
-                adapter = AgentAdapter(activity, object : AgentAdapter.CallBack {
-                    override fun openBook(book: SearchBook) = Unit
-                    override fun onLoadMore() = Unit
-                    override fun importBookSource(source: SourceRepositoryItem) = Unit
-                    override fun openGeneratedImage(path: String) = Unit
-                })
+                adapter = createAdapter(activity)
                 list.adapter = adapter
                 activity.setContentView(list)
                 scrolling = AgentAutoScroll(list)
@@ -156,6 +196,13 @@ class AgentStreamingRenderingTest {
             }
         }
     }
+
+    private fun createAdapter(activity: MainActivity) = AgentAdapter(activity, object : AgentAdapter.CallBack {
+        override fun openBook(book: SearchBook) = Unit
+        override fun onLoadMore() = Unit
+        override fun importBookSource(source: SourceRepositoryItem) = Unit
+        override fun openGeneratedImage(path: String) = Unit
+    })
 
     private fun lastBinding(list: RecyclerView): ItemAgentReplyBinding? {
         val holder = list.findViewHolderForAdapterPosition((list.adapter?.itemCount ?: 0) - 1)
