@@ -108,7 +108,7 @@ class AgentStreamingRenderingTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 list = RecyclerView(activity).apply {
-                    layoutManager = LinearLayoutManager(activity)
+                    layoutManager = LinearLayoutManager(activity).apply { stackFromEnd = true }
                     itemAnimator = null
                 }
                 adapter = AgentAdapter(activity, object : AgentAdapter.CallBack {

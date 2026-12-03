@@ -16,7 +16,7 @@ class AgentMessageList @JvmOverloads constructor(
     internal fun setHeaderHeight(height: Int) {
         if (reservedHeaderHeight == height) return
         reservedHeaderHeight = height
-        // 首条消息从标题下方开始，滚动时消息可以进入顶部内边距。
+        // 给标题区预留顶部间距，滚动时消息可以进入这段区域。
         updatePadding(top = height + messageGap)
         updateFadeLength()
     }

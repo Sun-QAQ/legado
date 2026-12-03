@@ -72,7 +72,9 @@ class AgentContactsNavigationTest {
         val supplier = AiSource(id = now, name = "演示模型", model = "demo-chat")
         val older = conversation(first, "甲的较早会话", now)
         val newest = conversation(first, "甲的最近会话", now + 1)
-        val other = conversation(second, "乙的独立会话", now + 2)
+        val other = conversation(second, "乙的独立会话", now + 2).let {
+            it.copy(messagesJson = AgentConversationCodec.encodeMessages(listOf(AgentMessage(true, it.title))))
+        }
         val configurationTitles = listOf(
             R.string.ai_source_manage, R.string.ai_image_source_manage, R.string.ai_search_source_manage
         )
@@ -94,7 +96,7 @@ class AgentContactsNavigationTest {
                 await {
                     activity.findViewById<RecyclerView>(R.id.contacts).adapter?.itemCount == 2 &&
                         preview(activity, first.name) == "${newest.title}的回复" &&
-                        preview(activity, second.name) == "${other.title}的回复"
+                        preview(activity, second.name) == other.title
                 }
                 for (title in configurationTitles) {
                     instrumentation.runOnMainSync {
@@ -126,15 +128,8 @@ class AgentContactsNavigationTest {
                     val agent = checkNotNull(chatModel(activity, firstKey))
                     val chat = checkNotNull(agentView(activity, firstKey))
                     val name = chat.findViewById<TextView>(R.id.tv_agent_persona)
-                    val list = chat.findViewById<RecyclerView>(R.id.recycler_view)
-                    val firstItem = checkNotNull(list.findViewHolderForAdapterPosition(0)).itemView
                     assertEquals(first.name, name.text.toString())
-                    assertEquals(list.paddingTop, firstItem.top)
-                    val nameBounds = Rect()
-                    val firstBubbleBounds = Rect()
-                    assertTrue(name.getGlobalVisibleRect(nameBounds))
-                    assertTrue(firstItem.findViewById<View>(R.id.tv_message).getGlobalVisibleRect(firstBubbleBounds))
-                    assertTrue(firstBubbleBounds.top - nameBounds.bottom in 0..12.dpToPx())
+                    assertShortChatAtBottom(chat.findViewById(R.id.recycler_view))
                     assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertTrue(systemPrompt(agent).contains(first.prompt))
                     assertFalse(systemPrompt(agent).contains(second.prompt))
@@ -196,10 +191,19 @@ class AgentContactsNavigationTest {
                 assertEquals(older.id, AgentContactPreferences.currentId(context, firstKey))
                 instrumentation.runOnMainSync { assertTrue(row(activity, second.name)!!.performClick()) }
                 val secondKey = AgentContactKey(second.id)
-                await { chatModel(activity, secondKey)?.currentConversationId?.value == other.id }
+                await {
+                    val list = agentView(activity, secondKey)?.findViewById<RecyclerView>(R.id.recycler_view)
+                    chatModel(activity, secondKey)?.currentConversationId?.value == other.id &&
+                        !activity.findViewById<View>(R.id.view_pager_main).isVisible &&
+                        list?.findViewHolderForAdapterPosition(0)?.itemView
+                            ?.findViewById<TextView>(R.id.tv_message)?.text.toString() == other.title
+                }
                 instrumentation.runOnMainSync {
                     assertEquals(second.name, activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString())
                     assertTrue(activity.findViewById<EditText>(R.id.et_input).text.isEmpty())
+                    val chat = checkNotNull(agentView(activity, secondKey))
+                    assertShortChatAtBottom(chat.findViewById(R.id.recycler_view))
+                    capture(activity, "agent_chat_single_message_preview.png")
                     activity.closeAgentChat()
                 }
                 await { chatIsClosed(activity) && row(activity, first.name) != null }
@@ -241,6 +245,14 @@ class AgentContactsNavigationTest {
                 .remove("${PreferKey.aiContactConversationId}.${AgentContactKey(second.id).tag}")
                 .commit()
         }
+    }
+
+    private fun assertShortChatAtBottom(list: RecyclerView) {
+        val first = checkNotNull(list.findViewHolderForAdapterPosition(0)).itemView
+        val lastPosition = checkNotNull(list.adapter).itemCount - 1
+        val last = checkNotNull(list.findViewHolderForAdapterPosition(lastPosition)).itemView
+        assertTrue(first.top > list.paddingTop)
+        assertEquals(list.height - list.paddingBottom, last.bottom)
     }
 
     @Test
@@ -299,11 +311,15 @@ class AgentContactsNavigationTest {
                     assertTrue(list.top + list.paddingTop >= header.bottom)
                     assertEquals(header.height, list.verticalFadingEdgeLength)
                     val manager = list.layoutManager as LinearLayoutManager
-                    manager.scrollToPositionWithOffset(samplePosition, -list.paddingTop - header.height / 2)
+                    manager.scrollToPositionWithOffset(samplePosition, 0)
                 }
-                await { list.findViewHolderForAdapterPosition(samplePosition)?.itemView?.top?.let { it < 0 } == true }
-                scenario.onActivity {
-                    assertTopMessageFade(list, samplePosition)
+                await {
+                    val item = list.findViewHolderForAdapterPosition(samplePosition)?.itemView ?: return@await false
+                    if (item.top != list.paddingTop) return@await false
+                    val bubble = item.findViewById<View>(R.id.tv_message)
+                    list.scrollBy(0, item.top + bubble.top + list.verticalFadingEdgeLength / 2)
+                    assertTopMessageFade(list, bubble)
+                    true
                 }
                 instrumentation.waitForIdleSync()
                 val screenshot = instrumentation.uiAutomation.takeScreenshot()
@@ -326,9 +342,7 @@ class AgentContactsNavigationTest {
         }
     }
 
-    private fun assertTopMessageFade(list: RecyclerView, position: Int) {
-        val item = checkNotNull(list.findViewHolderForAdapterPosition(position)).itemView
-        val bubble = item.findViewById<View>(R.id.tv_message)
+    private fun assertTopMessageFade(list: RecyclerView, bubble: View) {
         val bubbleBounds = Rect(0, 0, bubble.width, bubble.height)
         list.offsetDescendantRectToMyCoords(bubble, bubbleBounds)
         val x = bubbleBounds.centerX()
