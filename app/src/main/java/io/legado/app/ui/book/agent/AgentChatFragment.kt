@@ -40,6 +40,7 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.FragmentAgentBinding
 import io.legado.app.databinding.ItemAgentAttachmentBinding
 import io.legado.app.databinding.ItemAgentThinkingOptionBinding
+import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.ThemePalette
@@ -154,16 +155,22 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     @OptIn(FlowPreview::class)
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         if (savedInstanceState != null) pendingCameraPath = savedInstanceState.getString("agentCameraPath")
-        binding.titleBar.setNavigationOnClickListener {
+        val toolbar = binding.titleBar.toolbar
+        toolbar.findViewById<View>(R.id.agent_back_to_contacts).setOnClickListener {
             (requireActivity() as MainActivity).closeAgentChat()
         }
-        binding.titleBar.toolbar.findViewById<View>(R.id.agent_chat_options).setOnClickListener(::showChatOptions)
-        binding.titleBar.toolbar.findViewById<View>(R.id.agent_persona_header).setOnClickListener {
+        toolbar.findViewById<View>(R.id.agent_chat_options).setOnClickListener(::showChatOptions)
+        toolbar.findViewById<View>(R.id.agent_persona_header).setOnClickListener {
             editContactPersona()
         }
         val palette = ThemePalette(requireContext())
+        val chatBackground = ColorUtils.blendARGB(palette.background, palette.accent, 0.08f)
         binding.root.setBackgroundColor(palette.background)
-        binding.chatSurface.setBackgroundColor(ColorUtils.blendARGB(palette.background, palette.accent, 0.08f))
+        if (!AppConfig.isEInkMode) {
+            binding.titleBar.setBackgroundColor(chatBackground)
+            binding.titleBar.elevation = 0f
+        }
+        binding.chatSurface.setBackgroundColor(chatBackground)
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
         renderContact(contactName)
         viewModel.startContactConversation(contactKey, contactName)
@@ -348,13 +355,8 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             contentDescription = if (editable) getString(R.string.agent_edit_chat_persona, name) else null
         }
         toolbar.findViewById<TextView>(R.id.tv_agent_persona).text = name
-        toolbar.findViewById<TextView>(R.id.tv_agent_contact_type).setText(
-            if (contactKey.hermesId == null) R.string.agent_contact_local else R.string.agent_cloud_hermes
-        )
         toolbar.findViewById<AgentContactAvatar>(R.id.agent_title_avatar)
             .bind(contactKey, name, contactAvatar)
-        binding.agentEmptyAvatar.bind(contactKey, name, contactAvatar)
-        binding.agentEmptyName.text = name
         binding.etInput.hint = getString(R.string.agent_message_contact, name)
     }
 

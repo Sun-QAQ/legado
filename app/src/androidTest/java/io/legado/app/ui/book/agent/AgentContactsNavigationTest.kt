@@ -269,11 +269,8 @@ class AgentContactsNavigationTest {
                         !activity.findViewById<View>(R.id.view_pager_main).isVisible
                 }
                 scenario.onActivity {
-                    val toolbar = checkNotNull(agentView(it, contact.key))
-                        .findViewById<TitleBar>(R.id.title_bar).toolbar
-                    val back = toolbar.children.first {
-                        it.contentDescription == activity.getString(R.string.agent_back_to_contacts)
-                    }
+                    val back = checkNotNull(agentView(it, contact.key))
+                        .findViewById<View>(R.id.agent_back_to_contacts)
                     assertTrue(back.performClick())
                     assertTrue(bottomNavigationIsVisible(activity))
                 }

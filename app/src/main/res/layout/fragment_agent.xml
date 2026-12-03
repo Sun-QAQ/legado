@@ -13,9 +13,7 @@
         android:layout_height="wrap_content"
         app:attachToActivity="false"
         app:contentInsetEnd="0dp"
-        app:contentInsetStartWithNavigation="0dp"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationContentDescription="@string/agent_back_to_contacts"
+        app:contentInsetStart="0dp"
         app:contentLayout="@layout/view_agent_title"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -43,46 +41,21 @@
         app:layout_constraintTop_toBottomOf="@id/title_bar"
         tools:listitem="@layout/item_agent_message" />
 
-    <LinearLayout
+    <TextView
         android:id="@+id/agent_empty"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="36dp"
         android:gravity="center"
-        android:orientation="vertical"
+        android:text="@string/agent_contact_say_hello"
+        android:textColor="@color/secondaryText"
+        android:textSize="14sp"
         android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@id/title_bar"
         app:layout_constraintBottom_toTopOf="@id/ll_input"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintVertical_bias="0.38">
-
-        <io.legado.app.ui.book.agent.AgentContactAvatar
-            android:id="@+id/agent_empty_avatar"
-            android:layout_width="80dp"
-            android:layout_height="80dp"
-            android:textSize="32sp" />
-
-        <TextView
-            android:id="@+id/agent_empty_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center"
-            android:textColor="@color/primaryText"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:text="@string/agent_contact_say_hello"
-            android:textColor="@color/secondaryText"
-            android:textSize="14sp" />
-
-    </LinearLayout>
+        app:layout_constraintVertical_bias="0.38" />
 
     <LinearLayout
         android:id="@+id/ll_input"

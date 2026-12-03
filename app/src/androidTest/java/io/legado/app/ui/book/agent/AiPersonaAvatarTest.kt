@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.util.Base64
@@ -157,12 +158,22 @@ class AiPersonaAvatarTest {
                     activity.window.decorView.hasWindowFocus() &&
                         !activity.findViewById<View>(R.id.view_pager_main).isShown &&
                         activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).hasPhoto() &&
-                        activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).hasPhoto() &&
+                        activity.findViewById<View>(R.id.agent_empty).isShown &&
                         activity.findViewById<View>(R.id.agent_persona_header).isClickable
                 }
                 lateinit var chat: AgentChatFragment
                 scenario.onActivity {
                     chat = it.supportFragmentManager.findFragmentByTag(AgentContactKey(persona.id).tag) as AgentChatFragment
+                    val chatView = chat.requireView()
+                    assertCenteredChatHeader(chatView)
+                    val header = chatView.findViewById<View>(R.id.title_bar).drawToBitmap()
+                    try {
+                        File(context.getExternalFilesDir(null), "agent_chat_header.png").outputStream().use { file ->
+                            header.compress(Bitmap.CompressFormat.PNG, 100, file)
+                        }
+                    } finally {
+                        header.recycle()
+                    }
                 }
                 val newName = "星河 · 头像测试"
                 val newPrompt = "你是更新后的合成测试人格。"
@@ -177,8 +188,7 @@ class AiPersonaAvatarTest {
                 }
                 await("updated name in chat") {
                     !avatarEditor.isAdded && activity.window.decorView.hasWindowFocus() &&
-                        activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString() == newName &&
-                        activity.findViewById<TextView>(R.id.agent_empty_name).text.toString() == newName
+                        activity.findViewById<TextView>(R.id.tv_agent_persona).text.toString() == newName
                 }
 
                 tapChatHeader(activity, R.id.tv_agent_persona)
@@ -192,8 +202,7 @@ class AiPersonaAvatarTest {
                 }
                 await("updated avatar in chat") {
                     !nameEditor.isAdded &&
-                        activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).text.toString() == "星" &&
-                        activity.findViewById<AgentContactAvatar>(R.id.agent_empty_avatar).text.toString() == "星"
+                        activity.findViewById<AgentContactAvatar>(R.id.agent_title_avatar).text.toString() == "星"
                 }
                 val updated = requireNotNull(appDb.aiPersonaDao.get(persona.id))
                 assertEquals(newName, updated.name)
@@ -355,6 +364,24 @@ class AiPersonaAvatarTest {
     private fun save(editor: AiPersonaEditDialog) {
         val toolbar = editor.requireView().findViewById<Toolbar>(R.id.tool_bar)
         assertTrue(toolbar.menu.performIdentifierAction(R.id.menu_save, 0))
+    }
+
+    private fun assertCenteredChatHeader(chat: View) {
+        fun bounds(viewId: Int) = Rect().also {
+            val view = chat.findViewById<View>(viewId)
+            assertTrue(view.resources.getResourceEntryName(viewId), view.getGlobalVisibleRect(it))
+        }
+
+        val bar = bounds(R.id.title_bar)
+        val avatar = bounds(R.id.agent_title_avatar)
+        val name = bounds(R.id.tv_agent_persona)
+        val back = bounds(R.id.agent_back_to_contacts)
+        val options = bounds(R.id.agent_chat_options)
+        assertTrue(abs(bar.centerX() - avatar.centerX()) <= 1)
+        assertTrue(abs(bar.centerX() - name.centerX()) <= 1)
+        assertEquals(back.top, avatar.top)
+        assertTrue(avatar.bottom <= name.top)
+        assertTrue(back.right <= name.left && name.right <= options.left)
     }
 
     private fun tapChatHeader(activity: MainActivity, viewId: Int) {
