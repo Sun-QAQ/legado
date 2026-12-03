@@ -17,16 +17,6 @@
         app:contentLayout="@layout/view_agent_title"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <View
-        android:id="@+id/chat_surface"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:importantForAccessibility="no"
-        app:layout_constraintTop_toBottomOf="@id/title_bar"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
     <io.legado.app.ui.book.agent.AgentMessageList
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"

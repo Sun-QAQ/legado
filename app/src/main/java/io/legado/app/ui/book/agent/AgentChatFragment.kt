@@ -40,7 +40,6 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.FragmentAgentBinding
 import io.legado.app.databinding.ItemAgentAttachmentBinding
 import io.legado.app.databinding.ItemAgentThinkingOptionBinding
-import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.ThemePalette
@@ -165,12 +164,9 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         }
         val palette = ThemePalette(requireContext())
         val chatBackground = ColorUtils.blendARGB(palette.background, palette.accent, 0.08f)
-        binding.root.setBackgroundColor(palette.background)
-        if (!AppConfig.isEInkMode) {
-            binding.titleBar.setBackgroundColor(chatBackground)
-            binding.titleBar.elevation = 0f
-        }
-        binding.chatSurface.setBackgroundColor(chatBackground)
+        binding.root.setBackgroundColor(chatBackground)
+        binding.titleBar.background = null
+        binding.titleBar.elevation = 0f
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
         renderContact(contactName)
         viewModel.startContactConversation(contactKey, contactName)

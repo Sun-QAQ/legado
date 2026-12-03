@@ -43,6 +43,7 @@ import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -228,7 +229,7 @@ class AgentContactsNavigationTest {
     }
 
     @Test
-    fun messagesFadeAtTheTopWhileTheChatHeaderStaysFixed() {
+    fun messagesFadeBelowTheFixedTransparentChatHeader() {
         val persona = AiPersona(name = "消息渐隐测试", prompt = "合成测试人格")
         val key = AgentContactKey(persona.id)
         val messages = List(20) { index ->
@@ -270,6 +271,8 @@ class AgentContactsNavigationTest {
                     assertTrue(header.getGlobalVisibleRect(bounds))
                     assertEquals(initialBounds, bounds)
                     assertEquals(1f, header.alpha, 0f)
+                    assertNull(header.background)
+                    assertEquals(0f, header.elevation, 0f)
                     assertEquals(header.bottom, list.top)
                     assertTopMessageFade(list)
                 }
