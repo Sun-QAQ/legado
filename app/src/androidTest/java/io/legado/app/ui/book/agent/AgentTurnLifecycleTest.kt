@@ -103,6 +103,9 @@ class AgentTurnLifecycleTest {
         val releaseFirst = CountDownLatch(1)
         val releaseSecond = CountDownLatch(1)
 
+        // NanoHTTPD's gzip stream buffers short chunks until the response ends.
+        override fun useGzipWhenAccepted(response: Response) = false
+
         override fun serve(session: IHTTPSession): Response {
             session.parseBody(mutableMapOf())
             return when (requests.incrementAndGet()) {
