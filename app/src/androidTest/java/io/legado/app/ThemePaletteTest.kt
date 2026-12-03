@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.res.use
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +19,7 @@ import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.utils.getCompatColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -89,6 +91,14 @@ class ThemePaletteTest {
                         val imageBackground = row.findViewById<View>(R.id.image_view).background as GradientDrawable
                         assertEquals(palette.background, imageBackground.color!!.defaultColor)
                         assertEquals(palette.text, row.findViewById<TextView>(R.id.tv_title).currentTextColor)
+                        val reply = activity.layoutInflater.inflate(R.layout.item_agent_reply, null)
+                            .findViewById<TextView>(R.id.tv_message)
+                        val bubble = (reply.background as GradientDrawable).color!!.defaultColor
+                        assertEquals(palette.agentMessageBackground, bubble)
+                        assertEquals(Color.red(bubble), Color.green(bubble))
+                        assertEquals(Color.red(bubble), Color.blue(bubble))
+                        assertNotEquals(palette.background, bubble)
+                        assertTrue(ColorUtils.calculateContrast(reply.currentTextColor, bubble) >= 4.5)
                         assertEquals(palette.primary, activity.getCompatColor(R.color.primary))
                         assertEquals(palette.bottom, activity.getCompatColor(R.color.navigation_bar_bag))
                         val selector = ThemeDrawables.get(activity, R.drawable.bg_explore_action)!!

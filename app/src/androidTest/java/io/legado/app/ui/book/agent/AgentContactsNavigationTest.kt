@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -44,6 +45,7 @@ import io.legado.app.data.entities.AiConversation
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.theme.ThemePalette
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
@@ -386,6 +388,7 @@ class AgentContactsNavigationTest {
                 }
                 scenario.onActivity {
                     val chat = checkNotNull(agentView(it, key))
+                    assertEquals(ThemePalette(it).background, (chat.background as ColorDrawable).color)
                     list = chat.findViewById(R.id.recycler_view)
                     header = chat.findViewById(R.id.agent_chat_header)
                     assertTrue(header.getGlobalVisibleRect(initialBounds))

@@ -172,8 +172,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         }
         binding.root.doOnAttach { it.requestApplyInsets() }
         val palette = ThemePalette(requireContext())
-        val chatBackground = ColorUtils.blendARGB(palette.background, palette.accent, 0.08f)
-        binding.root.setBackgroundColor(chatBackground)
+        binding.root.setBackgroundColor(palette.background)
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
         renderContact(contactName)
         viewModel.startContactConversation(contactKey, contactName)

@@ -19,6 +19,16 @@ class ThemePalette(context: Context) {
     val accentContainer = ColorUtils.blendARGB(background, accent, 0.15f)
     val accentContainerPressed = ColorUtils.blendARGB(background, accent, 0.26f)
 
+    // 灰色气泡随背景明暗调整，并为正文保留足够的对比度。
+    val agentMessageBackground: Int
+        get() {
+            val lab = DoubleArray(3)
+            ColorUtils.colorToLAB(background, lab)
+            val lightness = if (light) (lab[0] - 5.0).coerceIn(72.0, 94.0)
+            else (lab[0] + 8.0).coerceAtMost(44.0)
+            return ColorUtils.LABToColor(lightness, 0.0, 0.0)
+        }
+
     fun color(id: Int): Int? = when (id) {
         R.color.primary -> primary
         R.color.primaryDark -> io.legado.app.utils.ColorUtils.darkenColor(primary)

@@ -16,13 +16,14 @@ object ThemeDrawables {
         palette.color(id)?.let { return ColorDrawable(it) }
         val fill = when (id) {
             R.drawable.bg_bottom_sheet, R.drawable.bg_card_rounded,
-            R.drawable.bg_btn_shelf, R.drawable.bg_chat_bubble_agent,
+            R.drawable.bg_btn_shelf,
             R.drawable.bg_dialog_login, R.drawable.bg_find_book_group,
             R.drawable.bg_input_bar, R.drawable.bg_menu_card, R.drawable.bg_popup_menu,
             R.drawable.bg_search_pill, R.drawable.bg_source_card,
             R.drawable.bg_stat_card, R.drawable.shape_card_view,
             R.drawable.shape_fillet_btn, R.drawable.shape_fillet_btn_press,
             R.drawable.shape_explore_action -> palette.surface
+            R.drawable.bg_chat_bubble_agent -> palette.agentMessageBackground
             R.drawable.bg_mic_primary, R.drawable.bg_mic_green, R.drawable.bg_mic_orange,
             R.drawable.bg_mic_blue, R.drawable.bg_mic_pink,
             R.drawable.bg_explore_empty_visual, R.drawable.bg_source_avatar,
