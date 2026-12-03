@@ -16,6 +16,9 @@ import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.model.BookCover
+import io.legado.app.ui.book.agent.AnimatedPersonaAvatar
+import io.legado.app.ui.book.agent.GifAvatarStorage
+import io.legado.app.ui.book.agent.PersonaAvatarFiles
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.LogUtils
@@ -80,6 +83,7 @@ object Backup {
             "servers.json",
             "aiSources.json",
             "aiPersonas.json",
+            PersonaAvatarFiles.BACKUP_DIRECTORY,
             "aiPresets.json",
             "aiImageSources.json",
             "aiSearchSources.json",
@@ -158,7 +162,19 @@ object Backup {
         writeListToJson(appDb.dictRuleDao.all, "dictRule.json", backupPath)
         writeEncryptedListToJson(appDb.serverDao.all, "servers.json", aes)
         writeEncryptedListToJson(appDb.aiSourceDao.all, "aiSources.json", aes)
-        writeEncryptedListToJson(appDb.aiPersonaDao.allForBackup(), "aiPersonas.json", aes)
+        val personas = appDb.aiPersonaDao.allForBackup()
+        val avatarBackup = File(backupPath, PersonaAvatarFiles.BACKUP_DIRECTORY)
+        for (persona in personas) {
+            currentCoroutineContext().ensureActive()
+            val avatar = AnimatedPersonaAvatar.parse(persona.avatar) ?: continue
+            if (avatar.storage != GifAvatarStorage.FILE) continue
+            val source = PersonaAvatarFiles.file(appCtx, avatar)?.takeIf { it.isFile } ?: continue
+            check(avatarBackup.isDirectory || avatarBackup.mkdirs())
+            source.inputStream().use { input ->
+                File(avatarBackup, source.name).outputStream().use { output -> aes.encrypt(input, output, false) }
+            }
+        }
+        writeEncryptedListToJson(personas, "aiPersonas.json", aes)
         writeEncryptedListToJson(appDb.aiPresetDao.all, "aiPresets.json", aes)
         writeEncryptedListToJson(appDb.aiImageSourceDao.all, "aiImageSources.json", aes)
         writeEncryptedListToJson(appDb.aiSearchSourceDao.all, "aiSearchSources.json", aes)

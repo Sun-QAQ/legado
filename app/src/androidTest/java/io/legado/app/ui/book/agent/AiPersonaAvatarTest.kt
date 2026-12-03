@@ -38,6 +38,7 @@ import io.legado.app.constant.AppConst
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiPersona
+import io.legado.app.help.storage.BackupAES
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
 import org.junit.Assert.assertEquals
@@ -46,6 +47,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
 
@@ -217,14 +219,15 @@ class AiPersonaAvatarTest {
     }
 
     @Test
-    fun savesTheCroppedGifAndPlaysItsFramesInTheChatTitle() {
+    fun savesLargeCroppedGifAndPlaysItsFramesInTheChatTitle() {
         val context = instrumentation.targetContext
         val prefs = context.defaultSharedPreferences
         val showAi = prefs.getBoolean(PreferKey.showAi, true)
         val persona = AiPersona(name = "头像动图测试", prompt = "合成人格")
-        val exampleGif = Base64.decode(GIF_FIXTURE, Base64.DEFAULT)
+        val exampleGif = addLargeGifComment(Base64.decode(GIF_FIXTURE, Base64.DEFAULT))
         val file = File.createTempFile("persona-avatar-", ".gif", context.cacheDir)
         val selection = PersonaAvatarCrop(0.75f, 0.5f, 2f)
+        var saved: String? = null
         try {
             file.writeBytes(exampleGif)
             prefs.edit().putBoolean(PreferKey.showAi, true).apply()
@@ -248,10 +251,13 @@ class AiPersonaAvatarTest {
                 instrumentation.runOnMainSync { save(editor) }
                 await("GIF saved") { !editor.isAdded }
             }
-            val saved = requireNotNull(appDb.aiPersonaDao.get(persona.id)?.avatar)
+            saved = requireNotNull(appDb.aiPersonaDao.get(persona.id)?.avatar)
             val gif = requireNotNull(AnimatedPersonaAvatar.parse(saved))
             assertEquals(selection, gif.crop)
-            assertArrayEquals(exampleGif, Base64.decode(gif.data, Base64.DEFAULT))
+            assertEquals(GifAvatarStorage.FILE, gif.storage)
+            val storedFile = requireNotNull(PersonaAvatarFiles.file(context, gif))
+            assertArrayEquals(exampleGif, storedFile.readBytes())
+            assertAvatarBackupRoundTrip(saved, storedFile)
             assertTrue(file.delete())
 
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -278,7 +284,73 @@ class AiPersonaAvatarTest {
         } finally {
             file.delete()
             appDb.aiPersonaDao.delete(persona.id)
+            PersonaAvatarFiles.delete(context, saved, GifAvatarStorage.FILE)
             prefs.edit().putBoolean(PreferKey.showAi, showAi).apply()
+        }
+    }
+
+    @Test
+    fun previewsGifWithASideLargerThan1024Pixels() {
+        val context = instrumentation.targetContext
+        val persona = AiPersona(name = "大尺寸 GIF 测试", prompt = "合成人格")
+        val file = File.createTempFile("persona-avatar-wide-", ".gif", context.cacheDir)
+        try {
+            val gif = Base64.decode(GIF_FIXTURE, Base64.DEFAULT).apply {
+                // 将 GIF 逻辑画布宽度设为 1100，保留两帧原有的图像区域。
+                this[6] = 0x4c
+                this[7] = 0x04
+            }
+            file.writeBytes(gif)
+            appDb.aiPersonaDao.insert(persona)
+            ActivityScenario.launch(AiPersonaManageActivity::class.java).use { scenario ->
+                val cropDialog = pickPhoto(openEditor(scenario, persona), file)
+                await("wide GIF preview") {
+                    val view = cropDialog.requireDialog().findViewById<PersonaAvatarCropView>(R.id.avatar_crop_image)
+                    (view.drawable as? GifDrawable)?.isRunning == true
+                }
+            }
+        } finally {
+            file.delete()
+            appDb.aiPersonaDao.delete(persona.id)
+        }
+    }
+
+    private fun addLargeGifComment(gif: ByteArray): ByteArray = ByteArrayOutputStream().apply {
+        write(gif, 0, gif.size - 1)
+        write(0x21)
+        write(0xfe)
+        val block = ByteArray(255) { 'a'.code.toByte() }
+        repeat(9000) {
+            write(block.size)
+            write(block)
+        }
+        write(0)
+        write(0x3b)
+    }.toByteArray()
+
+    private fun assertAvatarBackupRoundTrip(avatar: String, source: File) {
+        val context = instrumentation.targetContext
+        val encrypted = File.createTempFile("persona-avatar-backup-", ".tmp", context.cacheDir)
+        val backup = File(encrypted.parentFile, encrypted.nameWithoutExtension).apply { mkdirs() }
+        var restored: String? = null
+        try {
+            val aes = BackupAES()
+            source.inputStream().use { input ->
+                File(backup, source.name).outputStream().use { output -> aes.encrypt(input, output, false) }
+            }
+            restored = PersonaAvatarFiles.restore(context, avatar, backup) { cipher, target ->
+                cipher.inputStream().use { input ->
+                    target.outputStream().use { output -> aes.decrypt(input, output, false) }
+                }
+            }
+            val gif = requireNotNull(AnimatedPersonaAvatar.parse(restored))
+            assertEquals(AnimatedPersonaAvatar.parse(avatar)?.crop, gif.crop)
+            assertArrayEquals(source.readBytes(), requireNotNull(PersonaAvatarFiles.file(context, gif)).readBytes())
+        } finally {
+            PersonaAvatarFiles.delete(context, restored, GifAvatarStorage.FILE)
+            File(backup, source.name).delete()
+            backup.delete()
+            encrypted.delete()
         }
     }
 

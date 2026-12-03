@@ -43,6 +43,8 @@ import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ThemeConfig
 import io.legado.app.model.BookCover
 import io.legado.app.model.localBook.LocalBook
+import io.legado.app.ui.book.agent.GifAvatarStorage
+import io.legado.app.ui.book.agent.PersonaAvatarFiles
 import io.legado.app.utils.ACache
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
@@ -202,9 +204,25 @@ restoreEncryptedList<Server>(path, "servers.json", aes, "服务器配置") {
 restoreEncryptedList<AiSource>(path, "aiSources.json", aes, "AI供应商配置") {
     appDb.aiSourceDao.insert(*it.toTypedArray())
 }
-restoreEncryptedList<AiPersona>(path, "aiPersonas.json", aes, "AI人设配置") {
-    appDb.aiPersonaDao.insert(*it.toTypedArray())
-}
+        restoreEncryptedList<AiPersona>(path, "aiPersonas.json", aes, "AI人设配置") { personas ->
+            val dao = appDb.aiPersonaDao
+            val avatarBackup = File(path, PersonaAvatarFiles.BACKUP_DIRECTORY)
+            for (persona in personas) {
+                val stored = dao.get(persona.id)?.avatar
+                val avatar = PersonaAvatarFiles.restore(appCtx, persona.avatar, avatarBackup) { source, target ->
+                    source.inputStream().use { input ->
+                        target.outputStream().use { output -> aes.decrypt(input, output, false) }
+                    }
+                }
+                try {
+                    dao.insert(persona.copy(avatar = avatar))
+                } catch (e: Exception) {
+                    if (avatar != persona.avatar) PersonaAvatarFiles.delete(appCtx, avatar, GifAvatarStorage.FILE)
+                    throw e
+                }
+                if (stored != avatar) PersonaAvatarFiles.delete(appCtx, stored, GifAvatarStorage.FILE)
+            }
+        }
 restoreEncryptedList<JsonObject>(path, "aiPresets.json", aes, "AI预设提示词") { entries ->
     val personaIds by lazy { listOf(AiPersona.DEFAULT_ID) + appDb.aiPersonaDao.all.map { it.id } }
     val presets = entries.flatMap { entry ->

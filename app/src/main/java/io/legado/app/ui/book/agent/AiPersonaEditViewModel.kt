@@ -62,7 +62,10 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
                             null
                         }
                     } else inlineDraft
-                    persona to draft
+                    val gif = AnimatedPersonaAvatar.parse(draft)
+                    val available = gif?.storage != GifAvatarStorage.DRAFT ||
+                        PersonaAvatarFiles.file(context, gif)?.isFile == true
+                    persona to draft.takeIf { available }
                 }
                 _state.value = AiPersonaEditorState(
                     persona = persona,
@@ -77,42 +80,57 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
         }
     }
 
-    internal fun selectAvatar(uri: Uri, crop: PersonaAvatarCrop) = edit(R.string.ai_persona_avatar_read_error) {
-        val avatar = runInterruptible(Dispatchers.IO) {
-            val data = readPersonaAvatar(context, uri, crop)
-            // 动态头像草稿可能超过状态 Bundle 的大小限制。
-            val stream = draftFile.startWrite()
-            try {
-                stream.write(data.toByteArray(Charsets.UTF_8))
-                draftFile.finishWrite(stream)
-            } catch (e: Exception) {
-                draftFile.failWrite(stream)
-                throw e
+    internal fun selectAvatar(uri: Uri, crop: PersonaAvatarCrop) = edit(R.string.ai_persona_avatar_read_error) { current ->
+        var imported: String? = null
+        try {
+            val avatar = runInterruptible(Dispatchers.IO) {
+                val data = readPersonaAvatar(context, uri, crop).also { imported = it }
+                val stream = draftFile.startWrite()
+                try {
+                    stream.write(data.toByteArray(Charsets.UTF_8))
+                    draftFile.finishWrite(stream)
+                } catch (e: Exception) {
+                    draftFile.failWrite(stream)
+                    throw e
+                }
+                data
             }
-            data
+            stateHandle["avatarInFile"] = true
+            stateHandle.remove<String>("draftAvatar")
+            _state.update { it.copy(avatar = avatar) }
+            PersonaAvatarFiles.delete(context, current.avatar, GifAvatarStorage.DRAFT)
+        } finally {
+            if (imported != _state.value.avatar) PersonaAvatarFiles.delete(context, imported, GifAvatarStorage.DRAFT)
         }
-        stateHandle["avatarInFile"] = true
-        stateHandle.remove<String>("draftAvatar")
-        _state.update { it.copy(avatar = avatar) }
     }
 
     internal fun removeAvatar() {
         if (_state.value.busy) return
         stateHandle["avatarInFile"] = false
         stateHandle["draftAvatar"] = ""
+        PersonaAvatarFiles.delete(context, _state.value.avatar, GifAvatarStorage.DRAFT)
         _state.update { it.copy(avatar = null) }
     }
 
     internal fun save(name: String, prompt: String) = edit(R.string.ai_persona_save_error) { current ->
         val persona = requireNotNull(current.persona)
         withContext(Dispatchers.IO) {
-            if (isDefault && current.avatar == null) appDb.aiPersonaDao.delete(persona.id)
-            else appDb.aiPersonaDao.insert(persona.copy(
-                name = if (isDefault) persona.name else name,
-                prompt = if (isDefault) persona.prompt else prompt,
-                lastUpdateTime = System.currentTimeMillis(),
-                avatar = current.avatar
-            ))
+            val dao = appDb.aiPersonaDao
+            val stored = dao.get(persona.id)?.avatar
+            val avatar = if (current.avatar == persona.avatar) stored else PersonaAvatarFiles.saveDraft(context, current.avatar)
+            try {
+                if (isDefault && avatar == null) dao.delete(persona.id)
+                else dao.insert(persona.copy(
+                    name = if (isDefault) persona.name else name,
+                    prompt = if (isDefault) persona.prompt else prompt,
+                    lastUpdateTime = System.currentTimeMillis(),
+                    avatar = avatar
+                ))
+            } catch (e: Exception) {
+                if (avatar != stored) PersonaAvatarFiles.delete(context, avatar, GifAvatarStorage.FILE)
+                throw e
+            }
+            if (avatar != stored) PersonaAvatarFiles.delete(context, stored, GifAvatarStorage.FILE)
         }
         _state.update { it.copy(saved = true) }
     }
@@ -126,8 +144,6 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
                 action(current)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: PersonaAvatarGifTooLarge) {
-                context.toastOnUi(R.string.ai_persona_gif_too_large)
             } catch (e: Exception) {
                 AppLog.put(context.getString(error), e)
                 context.toastOnUi(error)
@@ -138,6 +154,7 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
     }
 
     override fun onCleared() {
+        PersonaAvatarFiles.delete(context, _state.value.avatar, GifAvatarStorage.DRAFT)
         if (draftFileDelegate.isInitialized()) draftFile.delete()
         super.onCleared()
     }

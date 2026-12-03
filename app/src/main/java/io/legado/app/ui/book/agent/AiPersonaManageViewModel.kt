@@ -12,7 +12,10 @@ class AiPersonaManageViewModel(application: Application) : BaseViewModel(applica
 
     fun delete(aiPersona: AiPersona) {
         execute {
-            appDb.aiPersonaDao.delete(aiPersona.id)
+            val dao = appDb.aiPersonaDao
+            val avatar = dao.get(aiPersona.id)?.avatar
+            dao.delete(aiPersona.id)
+            PersonaAvatarFiles.delete(context, avatar, GifAvatarStorage.FILE)
         }
     }
 

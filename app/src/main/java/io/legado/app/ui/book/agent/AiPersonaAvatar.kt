@@ -12,70 +12,75 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import com.bumptech.glide.Glide
-import com.bumptech.glide.gifdecoder.GifDecoder
-import com.bumptech.glide.gifdecoder.GifHeaderParser
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.bitmap_recycle.BitmapPool
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 internal const val PERSONA_AVATAR_SIZE = 192
 internal const val PERSONA_AVATAR_PREVIEW_SIZE = 1024
-private const val MAX_GIF_BYTES = 512 * 1024
-private const val GIF_PREFIX = "gif:"
+internal enum class GifAvatarStorage(val prefix: String) {
+    INLINE("gif"), DRAFT("gif-draft"), FILE("gif-file")
+}
 
-internal class PersonaAvatarGifTooLarge : IllegalArgumentException()
-
-internal data class AnimatedPersonaAvatar(val crop: PersonaAvatarCrop, val data: String) {
-    fun encode() = "$GIF_PREFIX${crop.centerX}:${crop.centerY}:${crop.zoom}:$data"
+internal data class AnimatedPersonaAvatar(
+    val crop: PersonaAvatarCrop,
+    val data: String,
+    val storage: GifAvatarStorage = GifAvatarStorage.INLINE
+) {
+    fun encode() = "${storage.prefix}:${crop.centerX}:${crop.centerY}:${crop.zoom}:$data"
 
     companion object {
-        fun parse(avatar: String): AnimatedPersonaAvatar? {
-            if (!avatar.startsWith(GIF_PREFIX)) return null
+        private val fileId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+        fun parse(avatar: String?): AnimatedPersonaAvatar? {
+            if (avatar == null) return null
+            val storage = GifAvatarStorage.entries.firstOrNull { avatar.startsWith("${it.prefix}:") }
+                ?: return null
             val parts = avatar.split(':', limit = 5)
-            if (parts.size != 5 || parts[4].isEmpty() || parts[4].length > (MAX_GIF_BYTES + 2) / 3 * 4) return null
+            if (parts.size != 5 || parts[4].isEmpty()) return null
+            if (storage != GifAvatarStorage.INLINE && !fileId.matches(parts[4])) return null
             val coordinates = FloatArray(3) { parts[it + 1].toFloatOrNull() ?: return null }
             val crop = PersonaAvatarCrop.fromArray(coordinates) ?: return null
-            return AnimatedPersonaAvatar(crop, parts[4])
+            return AnimatedPersonaAvatar(crop, parts[4], storage)
         }
     }
 }
 
-/** GIF 保留原有的帧和时序。读取前限制大小，便于与人格一同存储。 */
-internal fun readPersonaAvatarGif(context: Context, uri: Uri): ByteArray? {
-    val input = checkNotNull(context.contentResolver.openInputStream(uri)).buffered()
-    return input.use {
-        it.mark(6)
-        val signature = CharArray(6) { _ -> it.read().toChar() }.concatToString()
+/** 复制原始动图，保留全部帧和时序。 */
+internal fun copyPersonaAvatarGif(context: Context, uri: Uri, destination: () -> File): File? {
+    return checkNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
+        input.mark(6)
+        val signature = CharArray(6) { input.read().toChar() }.concatToString()
         if (signature != "GIF87a" && signature != "GIF89a") return null
-        it.reset()
-        val output = ByteArrayOutputStream()
-        val chunk = ByteArray(8192)
-        while (true) {
-            val count = it.read(chunk)
-            if (count < 0) break
-            if (output.size() + count > MAX_GIF_BYTES) throw PersonaAvatarGifTooLarge()
-            output.write(chunk, 0, count)
+        input.reset()
+        val file = destination()
+        try {
+            file.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+            }
+            file
+        } catch (e: Exception) {
+            file.delete()
+            throw e
         }
-        val bytes = output.toByteArray()
-        val header = GifHeaderParser().setData(bytes).parseHeader()
-        check(header.status == GifDecoder.STATUS_OK && header.numFrames > 0)
-        if (header.width !in 1..PERSONA_AVATAR_PREVIEW_SIZE || header.height !in 1..PERSONA_AVATAR_PREVIEW_SIZE) {
-            throw PersonaAvatarGifTooLarge()
-        }
-        bytes
     }
 }
 
 @Suppress("DEPRECATION")
 internal fun readPersonaAvatar(context: Context, uri: Uri, crop: PersonaAvatarCrop): String {
-    readPersonaAvatarGif(context, uri)?.let { bytes ->
-        return AnimatedPersonaAvatar(crop, Base64.encodeToString(bytes, Base64.NO_WRAP)).encode()
-    }
+    PersonaAvatarFiles.importDraft(context, uri, crop)?.let { return it }
     val images = Glide.with(context.applicationContext)
     val target = images.asBitmap().load(uri)
         .diskCacheStrategy(DiskCacheStrategy.NONE)

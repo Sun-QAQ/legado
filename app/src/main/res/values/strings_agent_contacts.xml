@@ -7,7 +7,6 @@
     <string name="ai_persona_adjust_avatar">Adjust avatar</string>
     <string name="ai_persona_avatar_crop_hint">Drag to reposition. Pinch or use the slider to zoom.</string>
     <string name="ai_persona_avatar_zoom">Avatar zoom</string>
-    <string name="ai_persona_gif_too_large">Choose a GIF up to 512 KB and 1024 pixels per side.</string>
     <string name="ai_persona_remove_avatar">Remove avatar</string>
     <string name="ai_persona_avatar_read_error">Couldn’t open the selected image</string>
     <string name="ai_persona_load_error">Couldn’t load the persona</string>

@@ -85,7 +85,8 @@ class AgentContactAvatar @JvmOverloads constructor(
                         .override(PERSONA_AVATAR_SIZE)
                         .circleCrop()
                 } else {
-                    images.load("data:image/gif;base64,${animated.data}")
+                    val model = PersonaAvatarFiles.file(context, animated) ?: "data:image/gif;base64,${animated.data}"
+                    images.load(model)
                         .override((PERSONA_AVATAR_SIZE * animated.crop.zoom).roundToInt())
                         .downsample(DownsampleStrategy.FIT_CENTER)
                         .transform(PersonaAvatarTransformation(animated.crop, circular = true))

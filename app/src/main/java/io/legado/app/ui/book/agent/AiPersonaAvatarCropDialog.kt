@@ -25,11 +25,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import java.io.File
 import kotlin.math.roundToInt
 
 class AiPersonaAvatarCropDialog : DialogFragment() {
     private var binding: DialogAiPersonaAvatarCropBinding? = null
     private var loadJob: Job? = null
+    private var previewGif: File? = null
     private val uri get() = Uri.parse(requireNotNull(requireArguments().getString(URI_KEY)))
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -78,10 +80,15 @@ class AiPersonaAvatarCropDialog : DialogFragment() {
         val appContext = requireContext().applicationContext
         val source = uri
         loadJob = lifecycleScope.launch {
+            var temporary: File? = null
             try {
                 val model: Any = runInterruptible(Dispatchers.IO) {
-                    readPersonaAvatarGif(appContext, source) ?: source
+                    copyPersonaAvatarGif(appContext, source) {
+                        File.createTempFile("persona-avatar-preview-", ".gif", appContext.cacheDir)
+                            .also { temporary = it }
+                    } ?: source
                 }
+                previewGif = temporary
                 Glide.with(this@AiPersonaAvatarCropDialog).load(model)
                     .diskCacheStrategy(DiskCacheStrategy.NONE)
                     .skipMemoryCache(true)
@@ -106,10 +113,10 @@ class AiPersonaAvatarCropDialog : DialogFragment() {
                     }).into(views.avatarCropImage)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: PersonaAvatarGifTooLarge) {
-                views.avatarCropMessage.setText(R.string.ai_persona_gif_too_large)
             } catch (_: Exception) {
                 views.avatarCropMessage.setText(R.string.ai_persona_avatar_read_error)
+            } finally {
+                if (temporary != previewGif) temporary?.delete()
             }
         }
     }
@@ -135,6 +142,8 @@ class AiPersonaAvatarCropDialog : DialogFragment() {
         loadJob?.cancel()
         loadJob = null
         binding?.avatarCropImage?.let { Glide.with(requireContext().applicationContext).clear(it) }
+        previewGif?.delete()
+        previewGif = null
         binding = null
         super.onDestroyView()
     }
