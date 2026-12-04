@@ -225,6 +225,10 @@ android:icon="@mipmap/ic_launcher"
             android:launchMode="singleTop"
             android:screenOrientation="behind" />
         <activity
+            android:name=".ui.book.agent.AiTtsManageActivity"
+            android:launchMode="singleTop"
+            android:screenOrientation="behind" />
+        <activity
             android:name=".ui.book.agent.AiSearchSourceManageActivity"
             android:launchMode="singleTop"
             android:screenOrientation="behind" />

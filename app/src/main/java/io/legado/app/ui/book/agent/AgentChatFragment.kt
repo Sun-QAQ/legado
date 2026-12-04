@@ -715,7 +715,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 }
                 if (!viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 if (source == null) {
-                    showDialogFragment<AiTtsConfigDialog>()
+                    startActivity<AiTtsManageActivity>()
                 } else {
                     viewModel.setVoiceRepliesEnabled(true)
                     toastOnUi(R.string.ai_voice_enabled)

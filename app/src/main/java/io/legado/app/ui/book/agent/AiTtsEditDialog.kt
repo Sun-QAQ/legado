@@ -5,118 +5,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.PopupMenu
-import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiTtsSource
-import io.legado.app.databinding.DialogAiTtsConfigBinding
 import io.legado.app.databinding.DialogAiTtsEditBinding
-import io.legado.app.databinding.ItemAiTtsSourceBinding
-import io.legado.app.lib.dialogs.selector
 import io.legado.app.utils.applyRoundedWindowBackground
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.Request
-
-class AiTtsConfigDialog : DialogFragment() {
-
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val builder = AlertDialog.Builder(requireContext())
-        val binding = DialogAiTtsConfigBinding.inflate(LayoutInflater.from(builder.context))
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                appDb.aiTtsSourceDao.observeAll().collect { sources -> render(binding, sources) }
-            }
-        }
-        return builder.setTitle(R.string.ai_tts_config)
-            .setView(binding.root)
-            .setNegativeButton(R.string.close, null)
-            .setPositiveButton(R.string.add, null)
-            .create()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val dialog = requireDialog() as AlertDialog
-        dialog.applyRoundedWindowBackground()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            requireContext().selector(R.string.ai_tts_add, listOf(
-                getString(R.string.ai_tts_fish), getString(R.string.ai_tts_custom)
-            )) { _, index ->
-                edit(if (index == 0) AiTtsSource.TYPE_FISH else AiTtsSource.TYPE_CUSTOM)
-            }
-        }
-    }
-
-    private fun render(binding: DialogAiTtsConfigBinding, sources: List<AiTtsSource>) {
-        val preferredId = AiTtsPreferences.selectedId(requireContext())
-        val selectedId = sources.firstOrNull { it.id == preferredId }?.id ?: sources.firstOrNull()?.id
-        binding.empty.isVisible = sources.isEmpty()
-        binding.sources.removeAllViews()
-        val inflater = LayoutInflater.from(binding.root.context)
-        sources.forEach { source ->
-            val row = ItemAiTtsSourceBinding.inflate(inflater, binding.sources, false)
-            val type = getString(if (source.isFish) R.string.ai_tts_fish else R.string.ai_tts_custom)
-            row.selectSource.text = if (source.name == type) type
-                else getString(R.string.ai_tts_source_label, source.name, type)
-            row.selectSource.isChecked = source.id == selectedId
-            row.selectSource.setOnClickListener {
-                AiTtsPreferences.select(requireContext(), source)
-                render(binding, sources)
-            }
-            row.sourceOptions.contentDescription = getString(R.string.ai_tts_source_options, source.name)
-            row.sourceOptions.setOnClickListener { showOptions(it, source) }
-            binding.sources.addView(row.root)
-        }
-    }
-
-    private fun showOptions(anchor: View, source: AiTtsSource) {
-        PopupMenu(requireContext(), anchor).apply {
-            menu.add(R.string.edit).setOnMenuItemClickListener {
-                edit(source.type, source.id)
-                true
-            }
-            menu.add(R.string.delete).setOnMenuItemClickListener {
-                confirmDelete(source)
-                true
-            }
-            show()
-        }
-    }
-
-    private fun edit(type: String, id: String? = null) {
-        AiTtsEditDialog().apply { arguments = bundleOf("type" to type, "id" to id) }
-            .show(childFragmentManager, "ai-tts-edit")
-    }
-
-    private fun confirmDelete(source: AiTtsSource) {
-        AlertDialog.Builder(requireContext())
-            .setMessage(getString(R.string.ai_tts_delete_prompt, source.name))
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                val context = requireContext().applicationContext
-                lifecycleScope.launch {
-                    try {
-                        appDb.aiTtsSourceDao.delete(source)
-                        if (AiTtsPreferences.selectedId(context) == source.id) {
-                            AiTtsPreferences.active(context)?.let { AiTtsPreferences.select(context, it) }
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        context.toastOnUi(R.string.ai_tts_delete_error)
-                    }
-                }
-            }.show()
-    }
-}
 
 class AiTtsEditDialog : DialogFragment() {
 

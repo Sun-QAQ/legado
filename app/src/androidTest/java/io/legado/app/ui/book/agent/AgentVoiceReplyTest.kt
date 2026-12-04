@@ -6,6 +6,7 @@ import android.graphics.drawable.InsetDrawable
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
@@ -13,11 +14,14 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -68,17 +72,13 @@ class AgentVoiceReplyTest {
                     assertTrue(requireNotNull(contacts.supportToolbar).showOverflowMenu())
                 }
                 onView(withText(context.getString(R.string.ai_tts_config))).inRoot(isPlatformPopup()).perform(click())
-                lateinit var config: AiTtsConfigDialog
-                scenario.onActivity {
-                    val contacts = it.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
-                    config = contacts.childFragmentManager.fragments.filterIsInstance<AiTtsConfigDialog>().single()
-                    assertRoundedWindow(config.requireDialog())
-                }
-                onView(withText(context.getString(R.string.add))).perform(click())
+                onView(withId(R.id.menu_add_ai_tts_source)).check(matches(isDisplayed())).perform(click())
                 onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
                 onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
-                scenario.onActivity {
-                    val form = config.childFragmentManager.fragments.filterIsInstance<AiTtsEditDialog>().single()
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    val settings = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<AiTtsManageActivity>().single()
+                    val form = settings.supportFragmentManager.fragments.filterIsInstance<AiTtsEditDialog>().single()
                     assertRoundedWindow(form.requireDialog())
                 }
                 onView(withId(R.id.tts_name)).perform(replaceText(profileName), closeSoftKeyboard())
@@ -93,8 +93,15 @@ class AgentVoiceReplyTest {
                 assertTrue(source.isFish)
                 assertEquals("custom-fish-model", source.model)
                 val label = context.getString(R.string.ai_tts_source_label, profileName, context.getString(R.string.ai_tts_fish))
-                onView(withText(label)).perform(click())
+                onView(withText(label)).perform(click()).check(matches(isChecked()))
                 assertEquals(source, AiTtsPreferences.active(context))
+                onView(withContentDescription(context.getString(R.string.ai_tts_source_options, profileName)))
+                    .perform(click())
+                onView(withText(context.getString(R.string.edit))).inRoot(isPlatformPopup()).perform(click())
+                onView(withId(R.id.tts_model)).check(matches(withText("custom-fish-model")))
+                onView(withText(context.getString(R.string.cancel))).perform(click())
+                pressBack()
+                onView(withId(R.id.contact_search)).check(matches(isDisplayed()))
             }
         } finally {
             appDb.aiTtsSourceDao.all().filter { it.name == profileName }.forEach { appDb.aiTtsSourceDao.delete(it) }
