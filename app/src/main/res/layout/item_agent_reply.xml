@@ -10,19 +10,20 @@
     android:paddingBottom="4dp">
 
     <LinearLayout
-        android:id="@+id/voice_row"
+        android:id="@+id/voice_bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
+        android:background="@drawable/bg_chat_bubble_agent"
+        android:clipToOutline="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone">
 
         <LinearLayout
-            android:id="@+id/voice_bubble"
+            android:id="@+id/voice_playback"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_chat_bubble_agent"
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center_vertical"
             android:minHeight="48dp"
@@ -53,7 +54,6 @@
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="4dp"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="@string/agent_voice_transcript_symbol"

@@ -190,7 +190,7 @@ class AgentAdapter(
         holder.itemView.findViewById<View>(R.id.tv_message).setOnLongClickListener { showMessageActions(holder, it) }
         if (holder.binding is ItemAgentReplyBinding) {
             val binding = holder.binding
-            listOf(binding.voiceBubble, binding.llBookResult,
+            listOf(binding.voicePlayback, binding.llBookResult,
                 binding.tvResultTitle, binding.llSourceRepositoryResult, binding.tvSourceRepositoryTitle,
                 binding.llGeneratedImages).forEach { view ->
                 view.setOnLongClickListener { showMessageActions(holder, it) }
@@ -297,7 +297,7 @@ class AgentAdapter(
     private fun bindVoice(holder: ItemViewHolder, binding: ItemAgentReplyBinding, item: AgentMessage) {
         val voice = item.voice
         val id = item.id
-        binding.voiceRow.isVisible = voice != null && !item.streaming
+        binding.voiceBubble.isVisible = voice != null && !item.streaming
         if (voice == null || id == null || item.streaming) return
         val playable = voice.parts > 0
         val playing = playable && playingVoiceId == id
@@ -319,13 +319,13 @@ class AgentAdapter(
         binding.voiceBubble.backgroundTintList = ColorStateList.valueOf(palette.accentContainerPressed)
         binding.voiceDuration.setTextColor(palette.text)
         binding.voiceDuration.text = label
-        binding.voiceBubble.contentDescription = if (playable) {
+        binding.voicePlayback.contentDescription = if (playable) {
             context.getString(if (playing) R.string.agent_voice_pause else R.string.agent_voice_play, label)
         } else label
-        binding.voiceBubble.setOnClickListener(if (playable) View.OnClickListener {
+        binding.voicePlayback.setOnClickListener(if (playable) View.OnClickListener {
             callBack.onVoiceClick(item)
         } else null)
-        binding.voiceBubble.isClickable = playable
+        binding.voicePlayback.isClickable = playable
         binding.voiceTranscript.isVisible = voice.transcript.isNotBlank()
         binding.voiceTranscript.setTextColor(palette.text)
         binding.voiceTranscript.isSelected = expanded

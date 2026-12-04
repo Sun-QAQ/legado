@@ -3,6 +3,7 @@ package io.legado.app.ui.book.agent
 import android.app.Dialog
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.view.ViewGroup
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -162,7 +163,7 @@ class AgentVoiceReplyTest {
                 assertEquals("模拟语音回复。", server.spoken.poll(10, TimeUnit.SECONDS))
                 try {
                     onView(withId(R.id.reply_indicator)).check(matches(isDisplayed()))
-                    onView(withId(R.id.voice_row)).check(matches(withEffectiveVisibility(GONE)))
+                    onView(withId(R.id.voice_bubble)).check(matches(withEffectiveVisibility(GONE)))
                 } finally {
                     server.finishSynthesis.countDown()
                 }
@@ -180,16 +181,24 @@ class AgentVoiceReplyTest {
                 assertFalse(server.chatRequests.poll(3, TimeUnit.SECONDS).toString().contains("[whisper]"))
                 onView(withId(R.id.reply_indicator)).check(matches(withEffectiveVisibility(GONE)))
 
+                val length = context.getString(R.string.agent_voice_seconds, 4)
+                val play = onView(withContentDescription(context.getString(R.string.agent_voice_play, length)))
+                val pause = onView(withContentDescription(context.getString(R.string.agent_voice_pause, length)))
+                onView(withId(R.id.voice_transcript)).check { view, error ->
+                    if (error != null) throw error
+                    val button = requireNotNull(view)
+                    val bubble = button.parent as ViewGroup
+                    assertEquals(R.id.voice_bubble, bubble.id)
+                    assertEquals(button, bubble.getChildAt(bubble.childCount - 1))
+                }
                 val transcript = onView(withText(containsString("模拟语音回复。")))
                 transcript.check(doesNotExist())
                 onView(withContentDescription(R.string.agent_voice_show_transcript)).perform(click())
                 transcript.check(matches(isDisplayed()))
+                play.check(matches(isDisplayed()))
                 onView(withContentDescription(R.string.agent_voice_hide_transcript)).perform(click())
                 transcript.check(doesNotExist())
 
-                val length = context.getString(R.string.agent_voice_seconds, 4)
-                val play = onView(withContentDescription(context.getString(R.string.agent_voice_play, length)))
-                val pause = onView(withContentDescription(context.getString(R.string.agent_voice_pause, length)))
                 play.perform(click())
                 pause.perform(click())
                 play.perform(click())
