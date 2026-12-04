@@ -36,6 +36,31 @@ class OpenCodeGoTest {
     }
 
     @Test
+    fun `预设填入请求头并在每段对话中解析会话占位符`() {
+        val savedHeaders = OpenCodeGo.updatePresetHeaders("", selected = true)
+        val source = AiSource(baseUrl = OpenCodeGo.BASE_URL, headers = savedHeaders)
+        val defaults = source.getHeaderMap()
+        assertTrue(defaults.getValue("User-Agent").startsWith("Legado/"))
+        assertEquals("{{conversationId}}", defaults["x-opencode-session"])
+        assertEquals(defaults["User-Agent"], AiSourceHelper.requestHeaders(source, "first")["User-Agent"])
+        assertEquals("first", AiSourceHelper.requestHeaders(source, "first")["x-opencode-session"])
+        assertEquals("second", AiSourceHelper.requestHeaders(source, "second")["x-opencode-session"])
+        assertNull(AiSourceHelper.requestHeaders(source)["x-opencode-session"])
+    }
+
+    @Test
+    fun `切换预设仅移除自动填入的请求头`() {
+        val initial = """{"user-agent":"CustomClient/1.0","X-Client":"reader"}"""
+        val selected = OpenCodeGo.updatePresetHeaders(initial, selected = true)
+        val source = AiSource(baseUrl = OpenCodeGo.BASE_URL, headers = selected)
+        val effective = AiSourceHelper.requestHeaders(source, "conversation-a")
+        assertEquals("CustomClient/1.0", effective["user-agent"])
+        assertNull(effective["User-Agent"])
+        val cleared = OpenCodeGo.updatePresetHeaders(selected, selected = false)
+        assertEquals(AiSource(headers = initial).getHeaderMap(), source.copy(headers = cleared).getHeaderMap())
+    }
+
+    @Test
     fun `Go 模型目录支持普通 OpenAI 条目并排除非聊天模型`() {
         val body = """{"data":[
             {"id":"${OpenCodeGo.DEFAULT_MODEL}","type":"chat"},

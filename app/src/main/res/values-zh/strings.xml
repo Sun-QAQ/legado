@@ -658,6 +658,7 @@
     <string name="ai_source_model">默认模型</string>
     <string name="ai_source_headers">自定义请求头</string>
     <string name="ai_source_headers_hint">JSON格式，例如 {\"Authorization\":\"...\"}</string>
+    <string name="ai_source_opencode_go_headers_help">发送请求时自动填入当前会话的 ID。</string>
     <string name="fetch_models">获取模型列表</string>
     <string name="fetch_models_success">获取模型列表成功，共%d个模型</string>
     <string name="fetch_models_fail">获取模型列表失败：%s</string>

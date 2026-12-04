@@ -75,6 +75,7 @@ class AiSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_source_edit, 
             val index = detectPreset(aiSource)
             binding.tvSupplier.setText(presets[index].displayName)
             setBaseUrlEditable(!isEdit && index == presets.lastIndex)
+            if (presets[index].baseUrl == OpenCodeGo.BASE_URL) updateOpenCodeGoHeaders(true)
         }
     }
 
@@ -93,11 +94,25 @@ class AiSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_source_edit, 
 
     private fun applyPreset(index: Int) {
         val preset = presets[index]
+        val wasOpenCodeGo = OpenCodeGo.matches(binding.tvBaseUrl.text.toString())
+        val isOpenCodeGo = preset.baseUrl == OpenCodeGo.BASE_URL
         binding.tvSupplier.setText(preset.displayName)
         binding.tvName.setText(preset.name)
         binding.tvBaseUrl.setText(preset.baseUrl)
         binding.tvModel.setText(preset.model)
         setBaseUrlEditable(!isEdit && index == presets.lastIndex)
+        if (isOpenCodeGo || wasOpenCodeGo) updateOpenCodeGoHeaders(isOpenCodeGo)
+    }
+
+    private fun updateOpenCodeGoHeaders(selected: Boolean) {
+        val current = binding.tvHeaders.text?.toString().orEmpty()
+        val updated = OpenCodeGo.updatePresetHeaders(current, selected)
+        if (updated != current) binding.tvHeaders.setText(updated)
+        binding.layoutHeaders.helperText = if (selected) {
+            getString(R.string.ai_source_opencode_go_headers_help)
+        } else {
+            null
+        }
     }
 
     private fun setBaseUrlEditable(editable: Boolean) {
