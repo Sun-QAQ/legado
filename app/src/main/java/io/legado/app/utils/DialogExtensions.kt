@@ -1,6 +1,8 @@
 package io.legado.app.utils
 
 import android.app.Dialog
+import android.graphics.Rect
+import android.graphics.drawable.InsetDrawable
 import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
@@ -37,6 +39,16 @@ fun AlertDialog.applyTint(): AlertDialog {
 
 fun AlertDialog.requestInputMethod() {
     window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+}
+
+internal fun Dialog.applyRoundedWindowBackground() {
+    window?.apply {
+        val padding = Rect()
+        decorView.background?.getPadding(padding)
+        setBackgroundDrawable(
+            InsetDrawable(context.filletBackground, padding.left, padding.top, padding.right, padding.bottom)
+        )
+    }
 }
 
 fun DialogFragment.setLayout(widthMix: Float, heightMix: Float) {

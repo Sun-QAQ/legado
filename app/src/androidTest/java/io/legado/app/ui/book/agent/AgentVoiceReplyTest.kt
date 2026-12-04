@@ -1,5 +1,7 @@
 package io.legado.app.ui.book.agent
 
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -27,6 +29,7 @@ import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
+import io.legado.app.utils.dpToPx
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -64,6 +67,12 @@ class AgentVoiceReplyTest {
                     assertTrue(requireNotNull(contacts.supportToolbar).showOverflowMenu())
                 }
                 onView(withText(context.getString(R.string.ai_tts_config))).inRoot(isPlatformPopup()).perform(click())
+                scenario.onActivity {
+                    val contacts = it.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
+                    val config = contacts.childFragmentManager.fragments.filterIsInstance<AiTtsConfigDialog>().single()
+                    val background = requireNotNull(config.requireDialog().window).decorView.background as InsetDrawable
+                    assertEquals(24f.dpToPx(), (background.drawable as GradientDrawable).cornerRadius, 0f)
+                }
                 onView(withText(context.getString(R.string.add))).perform(click())
                 onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
                 onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())

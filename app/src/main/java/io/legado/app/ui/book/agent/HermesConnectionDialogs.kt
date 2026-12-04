@@ -3,8 +3,6 @@ package io.legado.app.ui.book.agent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Rect
-import android.graphics.drawable.InsetDrawable
 import android.text.InputFilter
 import android.view.View
 import android.view.ViewGroup
@@ -17,7 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.databinding.DialogHermesConnectionBinding
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.theme.filletBackground
+import io.legado.app.utils.applyRoundedWindowBackground
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -184,11 +182,5 @@ private fun Fragment.showHermesConnectionEditor(
 
 private fun AlertDialog.showRoundedHermesDialog() {
     show()
-    window?.apply {
-        val padding = Rect()
-        decorView.background?.getPadding(padding)
-        setBackgroundDrawable(
-            InsetDrawable(context.filletBackground, padding.left, padding.top, padding.right, padding.bottom)
-        )
-    }
+    applyRoundedWindowBackground()
 }

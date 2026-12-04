@@ -19,6 +19,7 @@ import io.legado.app.databinding.DialogAiTtsConfigBinding
 import io.legado.app.databinding.DialogAiTtsEditBinding
 import io.legado.app.databinding.ItemAiTtsSourceBinding
 import io.legado.app.lib.dialogs.selector
+import io.legado.app.utils.applyRoundedWindowBackground
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -43,7 +44,9 @@ class AiTtsConfigDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        (requireDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val dialog = requireDialog() as AlertDialog
+        dialog.applyRoundedWindowBackground()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             requireContext().selector(R.string.ai_tts_add, listOf(
                 getString(R.string.ai_tts_fish), getString(R.string.ai_tts_custom)
             )) { _, index ->
