@@ -706,6 +706,10 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 AiToolManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
             )
             R.id.menu_voice_reply -> toggleVoiceReplies()
+            R.id.menu_voice_config -> showDialogFragment<AgentTtsConfigDialog> {
+                putLong("personaId", contactKey.personaId)
+                putString("hermesId", contactKey.hermesId)
+            }
             R.id.menu_clear_chat -> {
                 alert(R.string.agent_clear_chat) {
                     setMessage(R.string.agent_clear_chat_confirm)
@@ -727,7 +731,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             viewLifecycleOwner.lifecycleScope.launch {
                 if (!viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 val source = try {
-                    AiTtsPreferences.active(requireContext())
+                    AiTtsPreferences.active(requireContext(), contactKey)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

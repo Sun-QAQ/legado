@@ -1,15 +1,11 @@
 package io.legado.app.ui.book.agent
 
-import android.content.Context
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
-import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.data.entities.AiTtsSource.Companion.TEXT_PLACEHOLDER
-import io.legado.app.utils.getPrefString
-import io.legado.app.utils.putPrefString
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,16 +14,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-
-internal object AiTtsPreferences {
-    private const val KEY = "aiTtsSourceId"
-
-    fun selectedId(context: Context) = context.getPrefString(KEY).orEmpty()
-
-    fun select(context: Context, source: AiTtsSource) = context.putPrefString(KEY, source.id)
-
-    suspend fun active(context: Context) = appDb.aiTtsSourceDao.active(selectedId(context))
-}
 
 internal class AiTtsHttpError(val status: Int) : IOException("TTS HTTP $status")
 

@@ -15,6 +15,7 @@ import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
@@ -39,6 +40,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiTtsSource
+import io.legado.app.data.entities.AiTtsVoice
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.dpToPx
@@ -93,6 +95,9 @@ class AgentVoiceReplyTest {
                 onView(withId(R.id.tts_key)).perform(replaceText("mock-key"), closeSoftKeyboard())
                 onView(withId(R.id.tts_model)).check(matches(withText(AiTtsSource.FISH_DEFAULT_MODEL)))
                     .perform(click(), replaceText("custom-fish-model"), closeSoftKeyboard())
+                addFishVoice("旁白测试", "reference-narrator")
+                addFishVoice("角色测试", "reference-character")
+                onView(withText("旁白测试")).perform(scrollTo(), click())
                 onView(withText(context.getString(R.string.action_save))).perform(click())
                 withTimeout(5000) {
                     while (appDb.aiTtsSourceDao.all().none { it.name == profileName }) delay(25)
@@ -100,6 +105,8 @@ class AgentVoiceReplyTest {
                 val source = appDb.aiTtsSourceDao.all().single { it.name == profileName }
                 assertTrue(source.isFish)
                 assertEquals("custom-fish-model", source.model)
+                assertEquals(listOf("旁白测试", "角色测试"), source.fishVoices().map { it.name })
+                assertEquals("reference-narrator", source.referenceId)
                 val label = context.getString(R.string.ai_tts_source_label, profileName, context.getString(R.string.ai_tts_fish))
                 onView(withText(label)).perform(click()).check(matches(isChecked()))
                 assertEquals(source, AiTtsPreferences.active(context))
@@ -122,6 +129,78 @@ class AgentVoiceReplyTest {
         assertEquals(24f.dpToPx(), (background.drawable as GradientDrawable).cornerRadius, 0f)
     }
 
+    private fun addFishVoice(name: String, referenceId: String) {
+        onView(withId(R.id.tts_add_voice)).perform(scrollTo(), click())
+        onView(withId(R.id.tts_voice_name)).perform(replaceText(name), closeSoftKeyboard())
+        onView(withId(R.id.tts_voice_reference)).perform(replaceText(referenceId), closeSoftKeyboard())
+        onView(withText(context.getString(R.string.action_save))).perform(click())
+    }
+
+    @Test
+    fun assistantsCanSaveDifferentTtsProvidersAndVoices() = runBlocking<Unit> {
+        val preferences = context.defaultSharedPreferences
+        val original = preferences.getString("aiTtsSourceId", null)
+        val showAi = preferences.getBoolean(PreferKey.showAi, true)
+        val defaultProvider = AiTtsSource(name = "Default TTS test", type = AiTtsSource.TYPE_CUSTOM)
+        val firstVoice = AiTtsVoice("test-a", "测试音色甲", "reference-a")
+        val secondVoice = AiTtsVoice("test-b", "测试音色乙", "reference-b")
+        val fish = AiTtsSource(name = "Named Fish test", referenceId = firstVoice.referenceId,
+            voices = listOf(firstVoice, secondVoice))
+        val now = System.currentTimeMillis()
+        val first = AiPersona(id = now, name = "助手语音测试甲", prompt = "Synthetic test")
+        val second = AiPersona(id = now + 1, name = "助手语音测试乙", prompt = "Synthetic test")
+        val firstKey = AgentContactKey(first.id)
+        val secondKey = AgentContactKey(second.id)
+
+        suspend fun configure(persona: AiPersona, provider: AiTtsSource, voice: AiTtsVoice?) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val key = AgentContactKey(persona.id)
+                lateinit var agent: AgentViewModel
+                scenario.onActivity {
+                    it.openAgentChat(AgentContact(key, persona.name))
+                    val chat = requireNotNull(it.supportFragmentManager.findFragmentByTag(key.tag))
+                    agent = ViewModelProvider(chat)[AgentViewModel::class.java]
+                }
+                withTimeout(5000) {
+                    while (!agent.contactReady.value) delay(25)
+                }
+                onView(withId(R.id.agent_chat_options)).perform(click())
+                onView(withText(context.getString(R.string.ai_voice_config))).perform(click())
+                onView(withId(R.id.contact_tts_source)).perform(click())
+                onView(withText(provider.name)).perform(click())
+                if (voice != null) {
+                    onView(withId(R.id.contact_tts_voice)).perform(click())
+                    onView(withText(voice.name)).perform(click())
+                } else {
+                    onView(withId(R.id.contact_tts_voice_field)).check(matches(withEffectiveVisibility(GONE)))
+                }
+                onView(withText(context.getString(R.string.action_save))).perform(click())
+            }
+        }
+        try {
+            preferences.edit().putBoolean(PreferKey.showAi, true).apply()
+            appDb.aiTtsSourceDao.save(defaultProvider)
+            appDb.aiTtsSourceDao.save(fish)
+            appDb.aiPersonaDao.insert(first, second)
+            AiTtsPreferences.select(context, defaultProvider)
+            configure(first, fish, secondVoice)
+            configure(second, defaultProvider, null)
+            assertEquals(fish.id, AiTtsPreferences.active(context, firstKey)?.id)
+            assertEquals(secondVoice.referenceId, AiTtsPreferences.active(context, firstKey)?.referenceId)
+            assertEquals(defaultProvider.id, AiTtsPreferences.active(context, secondKey)?.id)
+            configure(second, fish, firstVoice)
+            assertEquals(firstVoice.referenceId, AiTtsPreferences.active(context, secondKey)?.referenceId)
+            assertEquals(secondVoice.referenceId, AiTtsPreferences.active(context, firstKey)?.referenceId)
+            assertEquals(defaultProvider.id, AiTtsPreferences.active(context)?.id)
+        } finally {
+            AiTtsPreferences.saveContact(context, firstKey, null)
+            AiTtsPreferences.saveContact(context, secondKey, null)
+            listOf(first, second).forEach { appDb.aiPersonaDao.delete(it.id) }
+            listOf(defaultProvider, fish).forEach { appDb.aiTtsSourceDao.delete(it) }
+            preferences.edit().putString("aiTtsSourceId", original).putBoolean(PreferKey.showAi, showAi).apply()
+        }
+    }
+
     @Test
     fun chatStoresAPlayableVoiceBubbleAndOnlyShowsTranscriptOnRequest() = runBlocking {
         val prefs = context.defaultSharedPreferences
@@ -141,7 +220,9 @@ class AgentVoiceReplyTest {
             appDb.aiSourceDao.insert(supplier)
             appDb.aiPersonaDao.insert(persona)
             appDb.aiTtsSourceDao.save(source)
-            AiTtsPreferences.select(context, source)
+            appDb.aiTtsSourceDao.save(fish)
+            AiTtsPreferences.select(context, fish)
+            AiTtsPreferences.saveContact(context, key, AiTtsContactChoice(source.id))
             AgentModelPreferences.select(context, persona.id, supplier.id, supplier.model)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var agent: AgentViewModel
@@ -253,8 +334,7 @@ class AgentVoiceReplyTest {
                 assertTrue(agent.messages.value.last().text.startsWith("**模拟语音回复。**"))
                 assertTrue(server.spoken.isEmpty())
 
-                appDb.aiTtsSourceDao.save(fish)
-                AiTtsPreferences.select(context, fish)
+                AiTtsPreferences.saveContact(context, key, AiTtsContactChoice(fish.id))
                 scenario.onActivity {
                     agent.setVoiceRepliesEnabled(true)
                     agent.send("Fish prompt test")
@@ -274,6 +354,7 @@ class AgentVoiceReplyTest {
             }
         } finally {
             server.stop()
+            AiTtsPreferences.saveContact(context, key, null)
             appDb.aiTtsSourceDao.delete(source)
             appDb.aiTtsSourceDao.delete(fish)
             appDb.aiConversationDao.allSummaries().filter { it.personaId == persona.id }

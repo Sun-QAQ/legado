@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.DatabaseMigrations
 import io.legado.app.data.entities.AiTtsSource
+import io.legado.app.data.entities.AiTtsVoice
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,6 +19,39 @@ import org.junit.runner.RunWith
 class AiTtsMigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
+
+    @Test
+    fun migrationPreservesTheOldVoiceAndAllowsAddingNamedVoices() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "ai-tts-voices-migration-test"
+        context.deleteDatabase(name)
+        try {
+            helper.createDatabase(name, 92).use {
+                it.execSQL("""
+                    INSERT INTO aiTtsSources (id, name, type, apiKey, model, referenceId, url, headers, body)
+                    VALUES ('legacy', 'Old Fish', 'fish', 'mock', 's3-pro', 'old-voice', '', '', '')
+                """.trimIndent())
+            }
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .addMigrations(*DatabaseMigrations.migrations).build()
+            try {
+                val source = requireNotNull(db.aiTtsSourceDao.get("legacy"))
+                assertNull(source.voices)
+                val old = source.fishVoices().single()
+                assertEquals("old-voice", old.referenceId)
+                assertEquals(old.referenceId, source.referenceId)
+                val updated = source.copy(voices = listOf(
+                    old.copy(name = "Original voice"), AiTtsVoice("new", "Narrator", "new-voice")
+                ))
+                db.aiTtsSourceDao.save(updated)
+                assertEquals(updated, db.aiTtsSourceDao.get("legacy"))
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun migrationKeepsExistingSuppliersAndCreatesEmptyTtsTable() = runBlocking {

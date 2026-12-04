@@ -111,7 +111,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     private suspend fun readVoiceSource(): AiTtsSource? {
         return try {
-            AiTtsPreferences.active(context)
+            AiTtsPreferences.active(context, contactKey)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -67,17 +67,27 @@
                     android:inputType="textNoSuggestions" />
             </io.legado.app.ui.widget.text.TextInputLayout>
 
-            <io.legado.app.ui.widget.text.TextInputLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/ai_tts_reference">
+                android:layout_marginTop="12dp"
+                android:text="@string/ai_tts_default_voice"
+                android:textColor="@color/secondaryText" />
 
-                <io.legado.app.lib.theme.view.ThemeEditText
-                    android:id="@+id/tts_reference"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions" />
-            </io.legado.app.ui.widget.text.TextInputLayout>
+            <LinearLayout
+                android:id="@+id/tts_voice_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/tts_add_voice"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/ai_tts_add_voice"
+                android:textColor="@color/primaryText" />
         </LinearLayout>
 
         <LinearLayout

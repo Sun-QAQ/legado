@@ -2,6 +2,7 @@ package io.legado.app.ui.book.agent
 
 import com.google.gson.JsonParser
 import io.legado.app.data.entities.AiTtsSource
+import io.legado.app.data.entities.AiTtsVoice
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -40,6 +41,24 @@ class AiTtsClientTest {
         assertThrows(IllegalArgumentException::class.java) {
             request(source.copy(model = " "), "Hello")
         }
+    }
+
+    @Test
+    fun namedVoicesResolveToProviderIdsWithoutChangingTheProviderDefault() {
+        val first = AiTtsVoice("first", "旁白", "reference-a")
+        val second = AiTtsVoice("second", "人物", "reference-b")
+        val provider = AiTtsSource(apiKey = "synthetic-key", referenceId = first.referenceId,
+            voices = listOf(first, second))
+        val selected = body(request(AiTtsPreferences.applyVoice(provider, second.id), "Hello"))
+        assertEquals("reference-b", selected["reference_id"].asString)
+        val renamed = provider.copy(voices = listOf(first, second.copy(name = "新名称", referenceId = "reference-c")))
+        assertEquals("reference-c", AiTtsPreferences.applyVoice(renamed, second.id).referenceId)
+        assertEquals("reference-a", AiTtsPreferences.applyVoice(provider, "deleted").referenceId)
+        assertEquals("reference-a", AiTtsPreferences.applyVoice(provider, null).referenceId)
+        assertFalse(body(request(AiTtsPreferences.applyVoice(provider, ""), "Hello")).has("reference_id"))
+        assertEquals(first.referenceId, provider.referenceId)
+        val custom = AiTtsSource(type = AiTtsSource.TYPE_CUSTOM)
+        assertEquals(custom, AiTtsPreferences.applyVoice(custom, second.id))
     }
 
     @Test

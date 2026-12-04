@@ -34,6 +34,12 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_voice_config"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/ai_voice_config"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_clear_chat"
         android:icon="@drawable/ic_clear_all"
         android:title="@string/agent_clear_chat"
