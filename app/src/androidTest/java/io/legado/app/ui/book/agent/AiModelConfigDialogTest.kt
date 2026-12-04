@@ -1,7 +1,11 @@
 package io.legado.app.ui.book.agent
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -16,6 +20,8 @@ import fi.iki.elonen.NanoHTTPD
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
+import io.legado.app.lib.theme.ThemePalette
+import io.legado.app.lib.theme.ThemeStore
 import org.hamcrest.Matchers.not
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,6 +31,52 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AiModelConfigDialogTest {
+    @Test
+    fun actionLabelsFollowLightAndDarkDialogBackgrounds() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val originalBackground = ThemePalette(context).background
+        val source = AiSource(name = "Model action color test", model = "test-model", enabled = false)
+        try {
+            appDb.aiSourceDao.insert(source)
+            for (background in listOf(Color.parseColor("#F2F2F2"), Color.parseColor("#18232A"))) {
+                ActivityScenario.launch(AiSourceManageActivity::class.java).use { scenario ->
+                    lateinit var dialog: AiModelConfigDialog
+                    scenario.onActivity { activity ->
+                        ThemeStore.editTheme(activity).backgroundColor(background).apply()
+                        activity.initTheme()
+                        activity.configureModels(source)
+                        activity.supportFragmentManager.executePendingTransactions()
+                        dialog = activity.supportFragmentManager.fragments.filterIsInstance<AiModelConfigDialog>().single()
+                    }
+                    await {
+                        var ready = false
+                        instrumentation.runOnMainSync {
+                            ready = dialog.requireView().findViewById<TextView>(R.id.btn_thinking) != null
+                        }
+                        ready
+                    }
+                    scenario.onActivity {
+                        val panel = dialog.requireView()
+                        val palette = ThemePalette(panel.context)
+                        val visibleBackground = (panel.background as GradientDrawable).color!!.defaultColor
+                        assertEquals(background, visibleBackground)
+                        for (id in listOf(R.id.btn_fetch, R.id.btn_thinking)) {
+                            val color = panel.findViewById<TextView>(id).currentTextColor
+                            assertEquals(palette.text, color)
+                            assertTrue(ColorUtils.calculateContrast(color, visibleBackground) >= 4.5)
+                        }
+                        val fetch = panel.findViewById<TextView>(R.id.btn_fetch)
+                        assertEquals(palette.secondaryText, fetch.textColors.getColorForState(intArrayOf(), fetch.currentTextColor))
+                    }
+                }
+            }
+        } finally {
+            appDb.aiSourceDao.delete(source)
+            ThemeStore.editTheme(context).backgroundColor(originalBackground).apply()
+        }
+    }
+
     @Test
     fun fetchCheckAndConfigureThinkingFromSupplierManagement() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.agent
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +16,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
 import io.legado.app.databinding.DialogAiModelConfigBinding
 import io.legado.app.databinding.ItemAiModelConfigBinding
+import io.legado.app.lib.theme.ThemePalette
 import io.legado.app.utils.applyDialogRoundedBackground
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.setLayout
@@ -45,6 +47,11 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         view.applyDialogRoundedBackground()
+        val palette = ThemePalette(view.context)
+        binding.btnFetch.setTextColor(ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(palette.secondaryText, palette.text)
+        ))
         adapter = ModelAdapter()
         binding.recyclerView.adapter = adapter
         binding.toolBar.inflateMenu(R.menu.save)
