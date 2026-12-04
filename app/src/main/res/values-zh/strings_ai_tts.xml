@@ -27,7 +27,6 @@
     <string name="ai_voice_disabled">已关闭语音对话</string>
     <string name="ai_voice_error">语音播放失败。</string>
     <string name="agent_voice_message">语音消息</string>
-    <string name="agent_voice_pending">正在生成语音…</string>
     <string name="agent_voice_unavailable">语音不可用</string>
     <string name="agent_voice_play">播放语音消息，%1$s</string>
     <string name="agent_voice_pause">暂停语音消息，%1$s</string>

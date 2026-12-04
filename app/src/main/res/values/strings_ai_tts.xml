@@ -27,7 +27,6 @@
     <string name="ai_voice_disabled">Voice replies off</string>
     <string name="ai_voice_error">Could not play the voice message.</string>
     <string name="agent_voice_message">Voice message</string>
-    <string name="agent_voice_pending">Generating voice…</string>
     <string name="agent_voice_unavailable">Voice unavailable</string>
     <string name="agent_voice_play">Play voice message, %1$s</string>
     <string name="agent_voice_pause">Pause voice message, %1$s</string>

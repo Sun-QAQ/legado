@@ -13,9 +13,11 @@ import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -157,6 +160,12 @@ class AgentVoiceReplyTest {
                 }
                 scenario.onActivity { agent.send("first question") }
                 assertEquals("模拟语音回复。", server.spoken.poll(10, TimeUnit.SECONDS))
+                try {
+                    onView(withId(R.id.reply_indicator)).check(matches(isDisplayed()))
+                    onView(withId(R.id.voice_row)).check(matches(withEffectiveVisibility(GONE)))
+                } finally {
+                    server.finishSynthesis.countDown()
+                }
                 withTimeout(5000) {
                     while (agent.waiting.value) delay(25)
                 }
@@ -169,6 +178,7 @@ class AgentVoiceReplyTest {
                 assertEquals(4000L, voice.durationMs)
                 assertEquals(1, voice.parts)
                 assertFalse(server.chatRequests.poll(3, TimeUnit.SECONDS).toString().contains("[whisper]"))
+                onView(withId(R.id.reply_indicator)).check(matches(withEffectiveVisibility(GONE)))
 
                 val transcript = onView(withText(containsString("模拟语音回复。")))
                 transcript.check(doesNotExist())
@@ -255,6 +265,7 @@ class AgentVoiceReplyTest {
     private class VoiceServer : NanoHTTPD("127.0.0.1", 0) {
         val spoken = LinkedBlockingQueue<String>()
         val chatRequests = LinkedBlockingQueue<JsonObject>()
+        val finishSynthesis = CountDownLatch(1)
 
         override fun serve(session: IHTTPSession): Response {
             val files = hashMapOf<String, String>()
@@ -262,6 +273,7 @@ class AgentVoiceReplyTest {
             val body = JsonParser.parseString(files.getValue("postData")).asJsonObject
             if (session.uri == "/tts") {
                 spoken.add(body["input"].asString)
+                check(finishSynthesis.await(10, TimeUnit.SECONDS))
                 val audio = wav()
                 return newFixedLengthResponse(Response.Status.OK, "audio/wav", audio.inputStream(), audio.size.toLong())
             }

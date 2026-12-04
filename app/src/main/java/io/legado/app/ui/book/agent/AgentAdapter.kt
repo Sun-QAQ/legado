@@ -214,6 +214,7 @@ class AgentAdapter(
         if (!item.isUser && payloads.isNotEmpty()) {
             val binding = ItemAgentReplyBinding.bind(holder.itemView)
             if (payloads.all { it == AgentMessagePayload.TEXT }) {
+                if (item.voice != null) bindVoice(holder, binding, item)
                 bindReplyText(binding, item)
                 return
             }
@@ -296,13 +297,12 @@ class AgentAdapter(
     private fun bindVoice(holder: ItemViewHolder, binding: ItemAgentReplyBinding, item: AgentMessage) {
         val voice = item.voice
         val id = item.id
-        binding.voiceRow.isVisible = voice != null
-        if (voice == null || id == null) return
-        val playable = !item.streaming && voice.parts > 0
+        binding.voiceRow.isVisible = voice != null && !item.streaming
+        if (voice == null || id == null || item.streaming) return
+        val playable = voice.parts > 0
         val playing = playable && playingVoiceId == id
         val expanded = id in expandedVoices
         val label = when {
-            item.streaming -> context.getString(R.string.agent_voice_pending)
             !playable -> context.getString(R.string.agent_voice_unavailable)
             else -> {
                 val seconds = (voice.durationMs / 1000 + if (voice.durationMs % 1000 == 0L) 0 else 1).coerceAtLeast(1)
@@ -326,7 +326,7 @@ class AgentAdapter(
             callBack.onVoiceClick(item)
         } else null)
         binding.voiceBubble.isClickable = playable
-        binding.voiceTranscript.isVisible = !item.streaming && voice.transcript.isNotBlank()
+        binding.voiceTranscript.isVisible = voice.transcript.isNotBlank()
         binding.voiceTranscript.setTextColor(palette.text)
         binding.voiceTranscript.isSelected = expanded
         binding.voiceTranscript.contentDescription = context.getString(
@@ -342,7 +342,7 @@ class AgentAdapter(
     }
 
     private fun bindReplyText(binding: ItemAgentReplyBinding, item: AgentMessage) {
-        binding.replyIndicator.isVisible = item.voice == null && item.streaming && item.awaitingText
+        binding.replyIndicator.isVisible = item.streaming && (item.awaitingText || item.voice != null)
         val text = if (item.voice == null) item.text else {
             item.voice.transcript.takeIf { !item.streaming && item.id in expandedVoices }.orEmpty()
         }
