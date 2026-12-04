@@ -37,6 +37,7 @@ class AiSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_source_edit, 
     private val presets by lazy {
         listOf(
             AiSourcePreset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+            AiSourcePreset(OpenCodeGo.NAME, OpenCodeGo.BASE_URL, OpenCodeGo.DEFAULT_MODEL),
             AiSourcePreset("", "", "", getString(R.string.ai_source_custom))
         )
     }
@@ -105,9 +106,12 @@ class AiSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_source_edit, 
 
     private fun detectPreset(source: AiSource): Int {
         val index = presets.indexOfFirst { preset ->
-            preset.baseUrl.isNotBlank() &&
-                (source.baseUrl.trimEnd('/').startsWith(preset.baseUrl.trimEnd('/')) ||
-                    source.name.equals(preset.name, ignoreCase = true))
+            when (preset.baseUrl) {
+                "" -> false
+                OpenCodeGo.BASE_URL -> OpenCodeGo.matches(source.baseUrl)
+                else -> source.baseUrl.trimEnd('/').startsWith(preset.baseUrl.trimEnd('/')) ||
+                    source.name.equals(preset.name, ignoreCase = true)
+            }
         }
         return if (index >= 0) index else presets.lastIndex
     }

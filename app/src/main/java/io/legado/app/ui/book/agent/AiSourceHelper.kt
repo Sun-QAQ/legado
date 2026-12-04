@@ -14,10 +14,22 @@ import java.util.concurrent.TimeUnit
 object AiSourceHelper {
 
     suspend fun fetchModels(aiSource: AiSource): List<String> {
-        val client = okHttpClient.newBuilder()
+        val openCodeGo = OpenCodeGo.matches(aiSource.baseUrl)
+        val client = (if (openCodeGo) OpenCodeGo.httpClient else okHttpClient).newBuilder()
             .callTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
+        val body = AiHttp.read(client, {
+            addHeaders(requestHeaders(aiSource))
+            url(modelListUrl(aiSource.baseUrl))
+        }) {
+            if (openCodeGo) check(it.isSuccessful) { "OpenCode Go HTTP ${it.code}" }
+            it.body.text()
+        }
+        return parseModelList(body, openCodeGo)
+    }
+
+    internal fun requestHeaders(aiSource: AiSource, sessionId: String? = null): Map<String, String> {
         val headers = HashMap(aiSource.getHeaderMap())
         if (aiSource.apiKey.isNotBlank() && !headers.containsKey("Authorization")) {
             headers["Authorization"] = if (aiSource.apiKey.startsWith("Bearer ")) {
@@ -26,16 +38,26 @@ object AiSourceHelper {
                 "Bearer ${aiSource.apiKey}"
             }
         }
-        val body = AiHttp.read(client, {
-            addHeaders(headers)
-            url(aiSource.baseUrl.trimEnd('/') + "/models")
-        }) { it.body.text() }
+        if (OpenCodeGo.matches(aiSource.baseUrl)) OpenCodeGo.addHeaders(headers, sessionId)
+        return headers
+    }
+
+    internal fun modelListUrl(baseUrl: String): String = if (OpenCodeGo.matches(baseUrl)) {
+        OpenCodeGo.MODELS_URL
+    } else {
+        baseUrl.trimEnd('/') + "/models"
+    }
+
+    internal fun parseModelList(body: String, openCodeGo: Boolean): List<String> {
         val json = GSON.fromJsonObject<Map<String, Any>>(body).getOrThrow()
         @Suppress("UNCHECKED_CAST")
         val data = json["data"] as? List<Map<String, Any>> ?: emptyList()
-        return data.mapNotNull { item ->
-            (item["id"] as? String)?.takeIf { it.isNotBlank() }
-        }.distinct().sorted()
+        return data.asSequence()
+            .filter { !openCodeGo || it["type"] == null || it["type"] == "chat" }
+            .mapNotNull { item -> (item["id"] as? String)?.takeIf { it.isNotBlank() } }
+            .distinct()
+            .sorted()
+            .toList()
     }
 
 }

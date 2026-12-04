@@ -158,6 +158,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     private val _currentConversationId = MutableStateFlow<String?>(null)
     val currentConversationId: StateFlow<String?> = _currentConversationId
+    private var openCodeGoSessionId = UUID.randomUUID().toString()
 
     private val _hermes = MutableStateFlow<HermesConversation?>(null)
     internal val hermes: StateFlow<HermesConversation?> = _hermes
@@ -624,6 +625,7 @@ class AgentViewModel @JvmOverloads constructor(
         editingSource = null
         savedSourceResult = null
         _currentConversationId.value = null
+        openCodeGoSessionId = UUID.randomUUID().toString()
         conversationCreatedAt = 0L
         if (rememberEmpty) rememberConversationId(null)
     }
@@ -2822,18 +2824,14 @@ class AgentViewModel @JvmOverloads constructor(
         readResponse: (Response) -> T
     ): T {
         supplier.getModelThinking().applyTo(body, supplier.baseUrl, supplier.model)
-        val client = okHttpClient.newBuilder()
+        val openCodeGo = OpenCodeGo.matches(supplier.baseUrl)
+        val client = (if (openCodeGo) OpenCodeGo.httpClient else okHttpClient).newBuilder()
             .callTimeout(180, TimeUnit.SECONDS)
             .readTimeout(180, TimeUnit.SECONDS)
             .build()
-        val headers = HashMap(supplier.getHeaderMap())
-        if (supplier.apiKey.isNotBlank() && !headers.containsKey("Authorization")) {
-            headers["Authorization"] = if (supplier.apiKey.startsWith("Bearer ")) {
-                supplier.apiKey
-            } else {
-                "Bearer ${supplier.apiKey}"
-            }
-        }
+        val headers = AiSourceHelper.requestHeaders(
+            supplier, _currentConversationId.value ?: openCodeGoSessionId
+        )
         val startedAt = System.nanoTime()
         val httpCode = AtomicReference<Int?>()
         try {
