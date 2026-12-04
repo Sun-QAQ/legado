@@ -49,9 +49,7 @@
     <string name="agent_delete_all_chats_confirm">Excluir todo o histórico?</string>
     <string name="agent_clear_chat_confirm">Excluir a conversa atual?</string>
     <string name="ai_source_select_use">Usar provedor e modelo</string>
-    <string name="ai_source_select_model">Selecionar modelo</string>
     <string name="ai_source_no_models">Configure um modelo ou obtenha a lista primeiro</string>
-    <string name="ai_source_selected">Usando %1$s · %2$s</string>
     <string name="agent_manage_persona">Gerenciar personas</string>
     <string name="agent_persona">Persona</string>
     <string name="agent_persona_default">Assistente de leitura</string>

@@ -49,9 +49,7 @@
     <string name="agent_delete_all_chats_confirm">すべての会話履歴を削除しますか？</string>
     <string name="agent_clear_chat_confirm">現在の会話を削除しますか？</string>
     <string name="ai_source_select_use">プロバイダーとモデルを使用</string>
-    <string name="ai_source_select_model">モデルを選択</string>
     <string name="ai_source_no_models">先にモデルを設定するか一覧を取得してください</string>
-    <string name="ai_source_selected">%1$s · %2$s を使用中</string>
     <string name="agent_manage_persona">ペルソナ管理</string>
     <string name="agent_persona">ペルソナ</string>
     <string name="agent_persona_default">読書アシスタント</string>

@@ -51,9 +51,7 @@
     <string name="agent_delete_all_chats_confirm">Xóa toàn bộ lịch sử trò chuyện?</string>
     <string name="agent_clear_chat_confirm">Xóa cuộc trò chuyện hiện tại?</string>
     <string name="ai_source_select_use">Dùng nhà cung cấp và mô hình</string>
-    <string name="ai_source_select_model">Chọn mô hình</string>
     <string name="ai_source_no_models">Hãy cấu hình mô hình hoặc lấy danh sách trước</string>
-    <string name="ai_source_selected">Đang dùng %1$s · %2$s</string>
     <string name="agent_manage_persona">Quản lý vai trò</string>
     <string name="agent_persona">Vai trò</string>
     <string name="agent_persona_default">Trợ lý đọc sách</string>

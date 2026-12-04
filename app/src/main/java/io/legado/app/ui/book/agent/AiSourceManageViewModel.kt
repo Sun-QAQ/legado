@@ -24,22 +24,6 @@ class AiSourceManageViewModel(application: Application) : BaseViewModel(applicat
         }.map { it.id })
     }
 
-    fun select(source: AiSource, model: String) {
-        if (!source.enabled || model.isBlank()) return
-        selection.select(source.id)
-        execute {
-            appDb.runInTransaction {
-                val current = appDb.aiSourceDao.get(source.id) ?: return@runInTransaction
-                if (!current.enabled) return@runInTransaction
-                if (current.enabledModels != null && model !in current.getConversationModels()) return@runInTransaction
-                appDb.aiSourceDao.update(current.copy(
-                    model = model,
-                    lastUpdateTime = System.currentTimeMillis()
-                ))
-            }
-        }
-    }
-
     fun delete(aiSource: AiSource) {
         execute {
             appDb.aiSourceDao.delete(aiSource)

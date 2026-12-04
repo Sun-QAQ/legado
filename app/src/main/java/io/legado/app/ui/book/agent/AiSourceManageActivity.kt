@@ -12,7 +12,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
 import io.legado.app.databinding.ActivityAiSourceBinding
 import io.legado.app.lib.dialogs.alert
-import io.legado.app.lib.dialogs.selector
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
@@ -64,19 +63,6 @@ class AiSourceManageActivity :
 
     override fun edit(aiSource: AiSource) {
         showDialogFragment(AiSourceEditDialog(aiSource.id))
-    }
-
-    override fun select(aiSource: AiSource) {
-        val models = aiSource.getConversationModels()
-        if (models.isEmpty()) {
-            toastOnUi(if (aiSource.enabledModels == null) R.string.ai_source_no_models else R.string.ai_model_config_none_checked)
-            return
-        }
-        selector(getString(R.string.ai_source_select_model), models) { _, index ->
-            val model = models[index]
-            viewModel.select(aiSource, model)
-            toastOnUi(getString(R.string.ai_source_selected, aiSource.name, model))
-        }
     }
 
     override fun configureModels(aiSource: AiSource) {

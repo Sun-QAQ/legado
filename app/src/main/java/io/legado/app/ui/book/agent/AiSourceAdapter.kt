@@ -67,10 +67,8 @@ class AiSourceAdapter(
         val source = getItem(position) ?: return
         val popupMenu = PopupMenu(context, view)
         popupMenu.inflate(R.menu.ai_source_item)
-        popupMenu.menu.findItem(R.id.menu_select_source_model).isVisible = source.enabled
         popupMenu.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
-                R.id.menu_select_source_model -> callBack.select(source)
                 R.id.menu_model_config -> callBack.configureModels(source)
                 R.id.menu_del -> callBack.delete(source)
             }
@@ -82,7 +80,6 @@ class AiSourceAdapter(
     interface CallBack {
         fun enable(enabled: Boolean, aiSource: AiSource)
         fun edit(aiSource: AiSource)
-        fun select(aiSource: AiSource)
         fun configureModels(aiSource: AiSource)
         fun delete(aiSource: AiSource)
     }

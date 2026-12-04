@@ -13,6 +13,11 @@ import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.R
@@ -44,7 +49,7 @@ class AgentSupplierModelSelectionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun supplierManagementShowsDefaultSupplierAsPlainName() {
+    fun supplierManagementShowsPlainNameAndOmitsGlobalModelSelection() {
         val context = instrumentation.targetContext
         val previousSupplier = context.getPrefLong(PreferKey.aiSupplierId)
         val now = System.currentTimeMillis()
@@ -62,7 +67,11 @@ class AgentSupplierModelSelectionTest {
                     assertEquals(source.name, name.text.toString())
                     assertEquals(activity.primaryTextColor, name.currentTextColor)
                     assertEquals(source.model, row.findViewById<TextView>(R.id.tv_model).text.toString())
+                    assertTrue(row.findViewById<View>(R.id.iv_menu_more).performClick())
                 }
+                onView(withText(R.string.ai_source_select_use)).check(doesNotExist())
+                onView(withText(R.string.ai_model_config)).check(matches(isDisplayed()))
+                onView(withText(R.string.delete)).check(matches(isDisplayed()))
                 assertEquals(source.id, context.getPrefLong(PreferKey.aiSupplierId))
             }
         } finally {
@@ -72,9 +81,8 @@ class AgentSupplierModelSelectionTest {
     }
 
     @Test
-    fun independentThinkingSavesAndStaleModelSelectionPreserveLatestSettings() {
+    fun independentThinkingSavesAndSupplierTogglePreserveLatestSettings() {
         val context = instrumentation.targetContext
-        val previousSupplier = context.getPrefLong(PreferKey.aiSupplierId)
         val source = AiSource(id = System.currentTimeMillis() + 120000, name = "思考配置测试", model = "model-a")
         val edit = AiSourceEditViewModel(context.applicationContext as Application)
         val manage = AiSourceManageViewModel(context.applicationContext as Application)
@@ -95,17 +103,15 @@ class AgentSupplierModelSelectionTest {
             assertNull(failure.get())
             assertEquals(high, appDb.aiSourceDao.get(source.id)!!.getModelThinking("model-a"))
             assertEquals(low, appDb.aiSourceDao.get(source.id)!!.getModelThinking("model-b"))
-            appDb.aiSourceDao.update(appDb.aiSourceDao.get(source.id)!!.copy(lastUpdateTime = 1))
-            // 选择列表中的旧对象仍须保留数据库中刚保存的模型思考配置。
-            instrumentation.runOnMainSync { manage.select(source, "model-b") }
-            awaitMain { appDb.aiSourceDao.get(source.id)!!.lastUpdateTime != 1L }
-            val selected = appDb.aiSourceDao.get(source.id)!!
-            assertEquals("model-b", selected.model)
-            assertEquals(high, selected.getModelThinking("model-a"))
-            assertEquals(low, selected.getModelThinking("model-b"))
+            // 列表中的旧对象执行停用操作时，应保留数据库中刚保存的模型思考配置。
+            instrumentation.runOnMainSync { manage.enable(false, source) }
+            awaitMain { !appDb.aiSourceDao.get(source.id)!!.enabled }
+            val updated = appDb.aiSourceDao.get(source.id)!!
+            assertEquals("model-a", updated.model)
+            assertEquals(high, updated.getModelThinking("model-a"))
+            assertEquals(low, updated.getModelThinking("model-b"))
         } finally {
             appDb.aiSourceDao.delete(source)
-            context.putPrefLong(PreferKey.aiSupplierId, previousSupplier)
         }
     }
 
