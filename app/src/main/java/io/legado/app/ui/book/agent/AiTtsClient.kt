@@ -40,12 +40,11 @@ internal object AiTtsClient {
         .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private const val MAX_AUDIO_BYTES = 16L * 1024 * 1024
-    val fishModels = listOf(AiTtsSource.FISH_DEFAULT_MODEL, "s2.1-pro", "s2-pro")
 
     fun configure(source: AiTtsSource, text: String, builder: Request.Builder) {
         val body: JsonObject
         if (source.isFish) {
-            require(source.apiKey.isNotBlank() && source.model in fishModels)
+            require(source.apiKey.isNotBlank() && source.model.isNotBlank())
             builder.url(AiTtsSource.FISH_URL).header("model", source.model)
             body = JsonObject().apply {
                 addProperty("text", text)

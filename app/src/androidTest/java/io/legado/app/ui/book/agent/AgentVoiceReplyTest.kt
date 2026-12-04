@@ -83,13 +83,15 @@ class AgentVoiceReplyTest {
                 }
                 onView(withId(R.id.tts_name)).perform(replaceText(profileName), closeSoftKeyboard())
                 onView(withId(R.id.tts_key)).perform(replaceText("mock-key"), closeSoftKeyboard())
+                onView(withId(R.id.tts_model)).check(matches(withText(AiTtsSource.FISH_DEFAULT_MODEL)))
+                    .perform(click(), replaceText("custom-fish-model"), closeSoftKeyboard())
                 onView(withText(context.getString(R.string.action_save))).perform(click())
                 withTimeout(5000) {
                     while (appDb.aiTtsSourceDao.all().none { it.name == profileName }) delay(25)
                 }
                 val source = appDb.aiTtsSourceDao.all().single { it.name == profileName }
                 assertTrue(source.isFish)
-                assertEquals("s3-pro", source.model)
+                assertEquals("custom-fish-model", source.model)
                 val label = context.getString(R.string.ai_tts_source_label, profileName, context.getString(R.string.ai_tts_fish))
                 onView(withText(label)).perform(click())
                 assertEquals(source, AiTtsPreferences.active(context))

@@ -17,6 +17,7 @@
     <string name="ai_tts_body_help">Use {{text}} inside a JSON string. The endpoint must accept POST and return audio directly.</string>
     <string name="ai_tts_name_required">Enter a name.</string>
     <string name="ai_tts_key_required">Enter your Fish Audio API key.</string>
+    <string name="ai_tts_model_required">Enter a Fish Audio synthesis model.</string>
     <string name="ai_tts_invalid">Check the URL, API key and JSON fields.</string>
     <string name="ai_tts_save_error">Could not save the TTS configuration.</string>
     <string name="ai_tts_delete_prompt">Delete “%1$s”?</string>

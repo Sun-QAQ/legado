@@ -34,6 +34,15 @@ class AiTtsClientTest {
     }
 
     @Test
+    fun fishAcceptsCustomModelNamesAndRejectsBlankValues() {
+        val source = AiTtsSource(apiKey = "synthetic-key", model = "custom-fish-model")
+        assertEquals(source.model, request(source, "Hello").header("model"))
+        assertThrows(IllegalArgumentException::class.java) {
+            request(source.copy(model = " "), "Hello")
+        }
+    }
+
+    @Test
     fun customTemplateReplacesOnlyStringValuesAndEscapesReplyText() {
         val source = AiTtsSource(type = AiTtsSource.TYPE_CUSTOM, url = "https://tts.example/generate",
             body = """{"speech":{"lines":["Say {{text}}",3]},"{{text}}":true}""",

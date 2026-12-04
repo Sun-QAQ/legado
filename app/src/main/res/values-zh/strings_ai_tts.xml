@@ -17,6 +17,7 @@
     <string name="ai_tts_body_help">在 JSON 字符串中使用 {{text}} 代表朗读文字。接口须接受 POST 请求并直接返回音频。</string>
     <string name="ai_tts_name_required">请输入配置名称。</string>
     <string name="ai_tts_key_required">请输入 Fish Audio API 密钥。</string>
+    <string name="ai_tts_model_required">请输入 Fish Audio 合成模型名称。</string>
     <string name="ai_tts_invalid">请检查接口地址、API 密钥和 JSON 设置。</string>
     <string name="ai_tts_save_error">保存 TTS 配置失败。</string>
     <string name="ai_tts_delete_prompt">删除「%1$s」？</string>

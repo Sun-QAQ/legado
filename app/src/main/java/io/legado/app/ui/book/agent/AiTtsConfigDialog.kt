@@ -132,11 +132,6 @@ class AiTtsEditDialog : DialogFragment() {
         binding.ttsCustomFields.isVisible = !fish
         binding.ttsUrlField.isVisible = !fish
         if (!fish) binding.ttsKeyField.hint = getString(R.string.ai_tts_secret_optional)
-        binding.ttsModel.setOnClickListener {
-            requireContext().selector(R.string.ai_tts_model, AiTtsClient.fishModels) { _, index ->
-                binding.ttsModel.setText(AiTtsClient.fishModels[index])
-            }
-        }
 
         val dialog = builder
             .setTitle(if (id == null) R.string.ai_tts_add else R.string.ai_tts_edit)
@@ -177,6 +172,7 @@ class AiTtsEditDialog : DialogFragment() {
     private fun save(binding: DialogAiTtsEditBinding, id: String?, type: String, button: View) {
         val name = binding.ttsName.text.toString().trim()
         val key = binding.ttsKey.text.toString().trim()
+        val model = binding.ttsModel.text.toString().trim()
         if (name.isBlank()) {
             binding.ttsName.error = getString(R.string.ai_tts_name_required)
             return
@@ -185,12 +181,16 @@ class AiTtsEditDialog : DialogFragment() {
             binding.ttsKey.error = getString(R.string.ai_tts_key_required)
             return
         }
+        if (type == AiTtsSource.TYPE_FISH && model.isBlank()) {
+            binding.ttsModel.error = getString(R.string.ai_tts_model_required)
+            return
+        }
 
         val source = AiTtsSource(
             name = name,
             type = type,
             apiKey = key,
-            model = binding.ttsModel.text.toString(),
+            model = model,
             referenceId = binding.ttsReference.text.toString().trim(),
             url = binding.ttsUrl.text.toString().trim(),
             headers = binding.ttsHeaders.text.toString().trim(),
