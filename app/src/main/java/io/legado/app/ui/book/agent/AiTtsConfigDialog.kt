@@ -146,6 +146,7 @@ class AiTtsEditDialog : DialogFragment() {
             .create()
         initialized = savedInstanceState?.getBoolean("initialized") == true
         dialog.setOnShowListener {
+            dialog.applyRoundedWindowBackground()
             val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             save.setOnClickListener { save(binding, id, type, save) }
             if (!initialized) {

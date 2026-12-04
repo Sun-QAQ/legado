@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.agent
 
+import android.app.Dialog
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import androidx.lifecycle.ViewModelProvider
@@ -67,15 +68,19 @@ class AgentVoiceReplyTest {
                     assertTrue(requireNotNull(contacts.supportToolbar).showOverflowMenu())
                 }
                 onView(withText(context.getString(R.string.ai_tts_config))).inRoot(isPlatformPopup()).perform(click())
+                lateinit var config: AiTtsConfigDialog
                 scenario.onActivity {
                     val contacts = it.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
-                    val config = contacts.childFragmentManager.fragments.filterIsInstance<AiTtsConfigDialog>().single()
-                    val background = requireNotNull(config.requireDialog().window).decorView.background as InsetDrawable
-                    assertEquals(24f.dpToPx(), (background.drawable as GradientDrawable).cornerRadius, 0f)
+                    config = contacts.childFragmentManager.fragments.filterIsInstance<AiTtsConfigDialog>().single()
+                    assertRoundedWindow(config.requireDialog())
                 }
                 onView(withText(context.getString(R.string.add))).perform(click())
                 onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
                 onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
+                scenario.onActivity {
+                    val form = config.childFragmentManager.fragments.filterIsInstance<AiTtsEditDialog>().single()
+                    assertRoundedWindow(form.requireDialog())
+                }
                 onView(withId(R.id.tts_name)).perform(replaceText(profileName), closeSoftKeyboard())
                 onView(withId(R.id.tts_key)).perform(replaceText("mock-key"), closeSoftKeyboard())
                 onView(withText(context.getString(R.string.action_save))).perform(click())
@@ -93,6 +98,11 @@ class AgentVoiceReplyTest {
             appDb.aiTtsSourceDao.all().filter { it.name == profileName }.forEach { appDb.aiTtsSourceDao.delete(it) }
             prefs.edit().putString("aiTtsSourceId", previousTts).putBoolean(PreferKey.showAi, previousShowAi).apply()
         }
+    }
+
+    private fun assertRoundedWindow(dialog: Dialog) {
+        val background = requireNotNull(dialog.window).decorView.background as InsetDrawable
+        assertEquals(24f.dpToPx(), (background.drawable as GradientDrawable).cornerRadius, 0f)
     }
 
     @Test
