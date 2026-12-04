@@ -800,6 +800,11 @@
     <string name="ai_image_response_base64">Base64</string>
     <string name="ai_image_api_type">Image API type</string>
     <string name="ai_image_api_openai">OpenAI compatible</string>
+    <string name="ai_image_civitai_model">Civitai checkpoint AIR</string>
+    <string name="ai_image_civitai_model_invalid">Enter the full AIR identifier of a Civitai checkpoint version</string>
+    <string name="ai_image_civitai_key_required">Enter a Civitai API key with generation access</string>
+    <string name="ai_image_civitai_parameters">Optional generation parameters (JSON)</string>
+    <string name="ai_image_civitai_help">Use an API key with generation access from your Civitai account and the AIR identifier of a checkpoint version, such as urn:air:sdxl:checkpoint:civitai:101055@128078.\nOptional JSON fields include negativePrompt, steps, cfgScale, scheduler, and seed. The official API generates one image per request and may spend Buzz. Stopping the chat stops waiting on this device.</string>
     <string name="ai_image_comfyui_workflow">ComfyUI workflow (API JSON)</string>
     <string name="ai_image_comfyui_invalid">Invalid ComfyUI workflow: %1$s</string>
     <string name="ai_image_comfyui_help">Enter a ComfyUI server URL reachable from this device, for example http://192.168.1.10:8188. An API key is optional.\nPaste a workflow exported in API format. Replace the positive prompt text with {{prompt}}. Optional placeholders: {{width}}, {{height}}, {{seed}} (quotes are optional; they become numbers when sent). Configure models and a SaveImage output in the workflow.\nExample inputs: {\"text\":\"{{prompt}}\"} or {\"width\":\"{{width}}\",\"height\":\"{{height}}\"}. The first final image is displayed. Waiting times out after 10 minutes; stopping the chat does not stop the server task.</string>

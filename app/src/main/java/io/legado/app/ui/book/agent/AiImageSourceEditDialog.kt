@@ -47,7 +47,9 @@ class AiImageSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_image_so
         binding.toolBar.menu.applyTint(requireContext())
         binding.toolBar.setOnMenuItemClickListener(this)
         binding.tvApiType.setOnClickListener {
-            val types = listOf(AiImageSource.TYPE_OPENAI, AiImageSource.TYPE_COMFYUI)
+            val types = listOf(
+                AiImageSource.TYPE_OPENAI, AiImageSource.TYPE_COMFYUI, AiImageSource.TYPE_CIVITAI
+            )
             context?.selector(getString(R.string.ai_image_api_type), types.map(::typeLabel)) { _, index ->
                 apiType = types[index]
                 updateTypeFields()
@@ -79,21 +81,31 @@ class AiImageSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_image_so
         updateTypeFields()
     }
 
-    private fun typeLabel(type: String): String = if (type == AiImageSource.TYPE_COMFYUI) {
-        "ComfyUI"
-    } else {
-        getString(R.string.ai_image_api_openai)
+    private fun typeLabel(type: String): String = when (type) {
+        AiImageSource.TYPE_COMFYUI -> "ComfyUI"
+        AiImageSource.TYPE_CIVITAI -> "Civitai"
+        else -> getString(R.string.ai_image_api_openai)
     }
 
     private fun updateTypeFields() = binding.run {
         val comfyUi = apiType == AiImageSource.TYPE_COMFYUI
+        val civitai = apiType == AiImageSource.TYPE_CIVITAI
         tvApiType.setText(typeLabel(apiType))
+        layoutBaseUrl.isVisible = !civitai
         layoutModel.isVisible = !comfyUi
-        layoutResponseFormat.isVisible = !comfyUi
-        tvWorkflowHelp.isVisible = comfyUi
-        layoutCustomBody.hint = getString(
-            if (comfyUi) R.string.ai_image_comfyui_workflow else R.string.ai_image_custom_body
+        layoutModel.hint = getString(
+            if (civitai) R.string.ai_image_civitai_model else R.string.ai_source_model
         )
+        layoutResponseFormat.isVisible = !comfyUi && !civitai
+        tvWorkflowHelp.isVisible = comfyUi || civitai
+        tvWorkflowHelp.setText(
+            if (civitai) R.string.ai_image_civitai_help else R.string.ai_image_comfyui_help
+        )
+        layoutCustomBody.hint = getString(when (apiType) {
+            AiImageSource.TYPE_COMFYUI -> R.string.ai_image_comfyui_workflow
+            AiImageSource.TYPE_CIVITAI -> R.string.ai_image_civitai_parameters
+            else -> R.string.ai_image_custom_body
+        })
     }
 
     private fun formatLabel(value: String): String = when (value) {
@@ -109,12 +121,22 @@ class AiImageSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_image_so
 
     private fun save() {
         val name = binding.tvName.text?.toString()?.trim().orEmpty()
-        val baseUrl = binding.tvBaseUrl.text?.toString()?.trim().orEmpty()
+        val civitai = apiType == AiImageSource.TYPE_CIVITAI
+        val baseUrl = if (civitai) CivitaiImageGenerationHelper.BASE_URL
+            else binding.tvBaseUrl.text?.toString()?.trim().orEmpty()
+        val apiKey = binding.tvApiKey.text?.toString()?.trim().orEmpty()
         val model = binding.tvModel.text?.toString()?.trim().orEmpty()
         val size = binding.tvImageSize.text?.toString()?.trim().orEmpty()
         if (name.isBlank()) return toastOnUi(R.string.ai_source_name)
         if (baseUrl.isBlank()) return toastOnUi(R.string.input_base_url)
-        if (apiType != AiImageSource.TYPE_COMFYUI && model.isBlank()) return toastOnUi(R.string.ai_source_model)
+        if (civitai) {
+            if (apiKey.isBlank()) return toastOnUi(R.string.ai_image_civitai_key_required)
+            if (!CivitaiImageGenerationHelper.isCheckpointAir(model)) {
+                return toastOnUi(R.string.ai_image_civitai_model_invalid)
+            }
+        } else if (apiType != AiImageSource.TYPE_COMFYUI && model.isBlank()) {
+            return toastOnUi(R.string.ai_source_model)
+        }
         if (!SIZE_PATTERN.matches(size)) return toastOnUi(R.string.ai_image_size_invalid)
         val customBody = binding.tvCustomBody.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
         if (apiType == AiImageSource.TYPE_COMFYUI) {
@@ -127,12 +149,12 @@ class AiImageSourceEditDialog() : BaseDialogFragment(R.layout.dialog_ai_image_so
             return toastOnUi(R.string.ai_image_custom_body_invalid)
         }
         val responseFormat = binding.tvResponseFormat.text?.toString()?.trim()
-            ?.takeIf { it in responseFormats } ?: AiImageSource.RESPONSE_FORMAT_AUTO
+            ?.takeIf { !civitai && it in responseFormats } ?: AiImageSource.RESPONSE_FORMAT_AUTO
         source = source.copy(
             name = name,
             apiType = apiType,
             baseUrl = baseUrl,
-            apiKey = binding.tvApiKey.text?.toString()?.trim().orEmpty(),
+            apiKey = apiKey,
             model = model,
             imageSize = size,
             responseFormat = responseFormat,

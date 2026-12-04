@@ -56,7 +56,11 @@ internal object AiImageGenerationHelper {
         source: AiImageSource,
         prompt: String,
         size: String,
-        httpClient: OkHttpClient = okHttpClient
+        httpClient: OkHttpClient = if (source.apiType == AiImageSource.TYPE_CIVITAI) {
+            civitaiHttpClient
+        } else {
+            okHttpClient
+        }
     ): ByteArray = withContext(Dispatchers.IO) {
         val client = httpClient.newBuilder()
             .callTimeout(180, TimeUnit.SECONDS)
@@ -75,6 +79,12 @@ internal object AiImageGenerationHelper {
                 client, source, prompt, size, headers
             )
             return@withContext downloadImage(client, imageUrl, headers)
+        }
+        if (source.apiType == AiImageSource.TYPE_CIVITAI) {
+            val imageUrl = CivitaiImageGenerationHelper.generateImageUrl(
+                client, source, prompt, size, headers
+            )
+            return@withContext downloadImage(client, imageUrl)
         }
         val endpoint = source.baseUrl.trimEnd('/').let {
             if (it.endsWith("/images/generations")) it else "$it/images/generations"
@@ -126,6 +136,9 @@ internal object AiImageGenerationHelper {
     }
 
     private val JSON_MEDIA_TYPE = "application/json; charset=UTF-8".toMediaType()
+    private val civitaiHttpClient by lazy {
+        OkHttpClient.Builder().followSslRedirects(false).build()
+    }
     private val PROTECTED_REQUEST_FIELDS = setOf("model", "prompt")
     private const val MAX_IMAGE_BYTES = 25 * 1024 * 1024
     private const val MAX_BASE64_CHARS = 36 * 1024 * 1024

@@ -8,7 +8,7 @@ import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import kotlinx.parcelize.Parcelize
 
-/** 支持 OpenAI 兼容接口及 ComfyUI 工作流的图像生成供应商。 */
+/** 支持 OpenAI 兼容接口、ComfyUI 和 Civitai 的图像生成供应商。 */
 @Parcelize
 @Entity(tableName = "aiImageSources")
 data class AiImageSource(
@@ -37,6 +37,7 @@ data class AiImageSource(
     companion object {
         const val TYPE_OPENAI = "openai"
         const val TYPE_COMFYUI = "comfyui"
+        const val TYPE_CIVITAI = "civitai"
         const val RESPONSE_FORMAT_AUTO = "auto"
         const val RESPONSE_FORMAT_URL = "url"
         const val RESPONSE_FORMAT_BASE64 = "b64_json"

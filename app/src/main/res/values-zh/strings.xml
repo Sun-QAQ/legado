@@ -793,6 +793,11 @@
     <string name="ai_image_response_base64">Base64</string>
     <string name="ai_image_api_type">生图接口类型</string>
     <string name="ai_image_api_openai">OpenAI 兼容</string>
+    <string name="ai_image_civitai_model">Civitai 模型 AIR 标识</string>
+    <string name="ai_image_civitai_model_invalid">请输入 Civitai 基础模型版本的完整 AIR 标识</string>
+    <string name="ai_image_civitai_key_required">请输入具有生图权限的 Civitai API Key</string>
+    <string name="ai_image_civitai_parameters">可选生图参数（JSON）</string>
+    <string name="ai_image_civitai_help">填写 Civitai 账号中具有生图权限的 API Key，以及基础模型版本的 AIR 标识，例如 urn:air:sdxl:checkpoint:civitai:101055@128078。\n可选 JSON 参数包括 negativePrompt、steps、cfgScale、scheduler 和 seed。官方接口每次生成一张图，可能消耗 Buzz。停止聊天会结束本机等待。</string>
     <string name="ai_image_comfyui_workflow">ComfyUI 工作流（API 格式 JSON）</string>
     <string name="ai_image_comfyui_invalid">ComfyUI 工作流无效：%1$s</string>
     <string name="ai_image_comfyui_help">填写本设备可访问的 ComfyUI 服务地址，例如 http://192.168.1.10:8188。API Key 可留空。\n粘贴以 API 格式导出的工作流，将正向提示词文本替换为 {{prompt}}。可选占位符：{{width}}、{{height}}、{{seed}}（可带或不带双引号，发送时会转为数字）。模型在工作流中配置，并添加 SaveImage 输出节点。\n输入示例：{\"text\":\"{{prompt}}\"} 或 {\"width\":\"{{width}}\",\"height\":\"{{height}}\"}。显示首张最终图片，最长等待 10 分钟；停止对话不会停止服务端任务。</string>
