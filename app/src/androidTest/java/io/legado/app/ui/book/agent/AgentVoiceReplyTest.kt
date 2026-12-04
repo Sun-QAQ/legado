@@ -3,11 +3,11 @@ package io.legado.app.ui.book.agent
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
@@ -57,8 +57,11 @@ class AgentVoiceReplyTest {
                     it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_ai
                 }
                 onView(withId(R.id.contact_search)).check(matches(isDisplayed()))
-                openActionBarOverflowOrOptionsMenu(context)
-                onView(withText(context.getString(R.string.ai_tts_config))).perform(click())
+                scenario.onActivity {
+                    val contacts = it.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
+                    assertTrue(requireNotNull(contacts.supportToolbar).showOverflowMenu())
+                }
+                onView(withText(context.getString(R.string.ai_tts_config))).inRoot(isPlatformPopup()).perform(click())
                 onView(withText(context.getString(R.string.add))).perform(click())
                 onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
                 onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
