@@ -67,6 +67,18 @@ class AiModelConfigDialogTest {
                             assertTrue(ColorUtils.calculateContrast(color, visibleBackground) >= 4.5)
                         }
                         val fetch = panel.findViewById<TextView>(R.id.btn_fetch)
+                        val checkAll = panel.findViewById<TextView>(R.id.btn_check_all)
+                        val uncheckAll = panel.findViewById<TextView>(R.id.btn_uncheck_all)
+                        for (action in listOf(checkAll, uncheckAll)) {
+                            assertTrue((action.top + action.bottom - fetch.top - fetch.bottom) in -1..1)
+                        }
+                        if (panel.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
+                            assertTrue(fetch.left > checkAll.right)
+                            assertEquals(checkAll.left, uncheckAll.right)
+                        } else {
+                            assertTrue(fetch.right < checkAll.left)
+                            assertEquals(checkAll.right, uncheckAll.left)
+                        }
                         assertEquals(palette.secondaryText, fetch.textColors.getColorForState(intArrayOf(), fetch.currentTextColor))
                     }
                 }
