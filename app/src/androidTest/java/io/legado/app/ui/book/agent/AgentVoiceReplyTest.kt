@@ -1,6 +1,9 @@
 package io.legado.app.ui.book.agent
 
 import android.app.Dialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.view.ViewGroup
@@ -195,6 +198,18 @@ class AgentVoiceReplyTest {
                 transcript.check(doesNotExist())
                 onView(withContentDescription(R.string.agent_voice_show_transcript)).perform(click())
                 transcript.check(matches(isDisplayed()))
+                onView(withId(R.id.voice_transcript)).check { view, error ->
+                    if (error != null) throw error
+                    val button = requireNotNull(view)
+                    val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+                    try {
+                        button.background.draw(Canvas(bitmap))
+                        assertTrue(Color.alpha(bitmap.getPixel(button.width / 2, button.height / 2)) > 0)
+                        assertEquals(0, Color.alpha(bitmap.getPixel(button.width / 6, button.height / 6)))
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
                 play.check(matches(isDisplayed()))
                 onView(withContentDescription(R.string.agent_voice_hide_transcript)).perform(click())
                 transcript.check(doesNotExist())

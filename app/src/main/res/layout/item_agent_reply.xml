@@ -54,6 +54,7 @@
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:background="@drawable/bg_agent_voice_transcript"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="@string/agent_voice_transcript_symbol"
