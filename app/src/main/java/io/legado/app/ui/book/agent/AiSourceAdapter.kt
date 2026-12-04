@@ -10,21 +10,12 @@ import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.AiSource
 import io.legado.app.databinding.ItemAiSourceBinding
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
 
 class AiSourceAdapter(
     context: Context,
     private val callBack: CallBack
 ) : RecyclerAdapter<AiSource, ItemAiSourceBinding>(context) {
-
-    var currentId: Long = 0L
-        set(value) {
-            if (field != value) {
-                field = value
-                notifyDataSetChanged()
-            }
-        }
 
     val diffItemCallback = object : DiffUtil.ItemCallback<AiSource>() {
 
@@ -48,13 +39,8 @@ class AiSourceAdapter(
         item: AiSource,
         payloads: MutableList<Any>
     ) {
-        val prefix = if (item.id == currentId) {
-            "[${context.getString(R.string.ai_source_current)}] "
-        } else {
-            ""
-        }
-        binding.tvName.text = prefix + item.name
-        binding.tvName.setTextColor(if (item.id == currentId) context.accentColor else context.primaryTextColor)
+        binding.tvName.text = item.name
+        binding.tvName.setTextColor(context.primaryTextColor)
         binding.tvModel.text = item.resolveModel().ifBlank {
             context.getString(R.string.ai_source_model)
         }

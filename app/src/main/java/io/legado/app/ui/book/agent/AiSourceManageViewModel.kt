@@ -18,12 +18,11 @@ class AiSourceManageViewModel(application: Application) : BaseViewModel(applicat
         save = { context.putPrefLong(PreferKey.aiSupplierId, it) }
     )
 
-    val currentId: Long get() = selection.currentId
-
-    fun resolveCurrent(sources: List<AiSource>): Long =
+    fun ensureDefaultSupplier(sources: List<AiSource>) {
         selection.resolve(sources.filter {
             it.enabled && (it.enabledModels == null || it.getConversationModels().isNotEmpty())
         }.map { it.id })
+    }
 
     fun select(source: AiSource, model: String) {
         if (!source.enabled || model.isBlank()) return

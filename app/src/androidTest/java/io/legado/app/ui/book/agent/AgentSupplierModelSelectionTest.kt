@@ -21,6 +21,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiModelThinking
+import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefLong
@@ -41,6 +42,34 @@ import kotlin.math.roundToInt
 @RunWith(AndroidJUnit4::class)
 class AgentSupplierModelSelectionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun supplierManagementShowsDefaultSupplierAsPlainName() {
+        val context = instrumentation.targetContext
+        val previousSupplier = context.getPrefLong(PreferKey.aiSupplierId)
+        val now = System.currentTimeMillis()
+        val source = AiSource(name = "Supplier without global badge", model = "test-model", lastUpdateTime = now + 60_000)
+        try {
+            appDb.aiSourceDao.insert(source)
+            context.putPrefLong(PreferKey.aiSupplierId, source.id)
+            ActivityScenario.launch(AiSourceManageActivity::class.java).use { scenario ->
+                lateinit var list: RecyclerView
+                scenario.onActivity { list = it.findViewById(R.id.recycler_view) }
+                awaitMain { list.findViewHolderForAdapterPosition(0) != null }
+                scenario.onActivity { activity ->
+                    val row = list.findViewHolderForAdapterPosition(0)!!.itemView
+                    val name = row.findViewById<TextView>(R.id.tv_name)
+                    assertEquals(source.name, name.text.toString())
+                    assertEquals(activity.primaryTextColor, name.currentTextColor)
+                    assertEquals(source.model, row.findViewById<TextView>(R.id.tv_model).text.toString())
+                }
+                assertEquals(source.id, context.getPrefLong(PreferKey.aiSupplierId))
+            }
+        } finally {
+            appDb.aiSourceDao.delete(source)
+            context.putPrefLong(PreferKey.aiSupplierId, previousSupplier)
+        }
+    }
 
     @Test
     fun independentThinkingSavesAndStaleModelSelectionPreserveLatestSettings() {

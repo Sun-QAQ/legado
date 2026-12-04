@@ -40,7 +40,7 @@ class AiSourceManageActivity :
             appDb.aiSourceDao.observeAll().catch {
                 AppLog.put("AI供应商管理界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(kotlinx.coroutines.Dispatchers.IO).conflate().collect {
-                adapter.currentId = viewModel.resolveCurrent(it)
+                viewModel.ensureDefaultSupplier(it)
                 adapter.setItems(it, adapter.diffItemCallback)
             }
         }
@@ -75,7 +75,6 @@ class AiSourceManageActivity :
         selector(getString(R.string.ai_source_select_model), models) { _, index ->
             val model = models[index]
             viewModel.select(aiSource, model)
-            adapter.currentId = aiSource.id
             toastOnUi(getString(R.string.ai_source_selected, aiSource.name, model))
         }
     }
