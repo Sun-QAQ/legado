@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.DiffUtil
@@ -56,6 +58,8 @@ class AgentAdapter(
 
     private val palette = ThemePalette(context)
     private val items = arrayListOf<AgentMessage>()
+    private val expandedVoices = hashSetOf<String>()
+    private var playingVoiceId: String? = null
     private var renderScope: CoroutineScope? = null
     private val renderJobs = mutableMapOf<TextView, Job>()
     private val pendingTexts = mutableMapOf<TextView, String>()
@@ -103,6 +107,9 @@ class AgentAdapter(
         if (items == visibleItems) return
         // getChangePayload 在 dispatchUpdatesTo 时才调用；不能引用随后会被覆盖的 items。
         val diff = DiffUtil.calculateDiff(AgentMessageDiff(items.toList(), visibleItems), false)
+        if (expandedVoices.isNotEmpty()) {
+            expandedVoices.retainAll(visibleItems.mapNotNull { it.takeIf { message -> message.voice != null }?.id }.toSet())
+        }
         items.clear()
         items.addAll(visibleItems)
         diff.dispatchUpdatesTo(this)
@@ -123,6 +130,16 @@ class AgentAdapter(
         if (!last.streaming || last.text == text) return
         items[items.size - 1] = last.copy(text = text)
         notifyItemChanged(items.size - 1, AgentMessagePayload.TEXT)
+    }
+
+    internal fun setPlayingVoice(id: String?) {
+        val previous = playingVoiceId
+        if (id == previous) return
+        playingVoiceId = id
+        for (messageId in listOfNotNull(previous, id)) {
+            val index = items.indexOfFirst { it.id == messageId }
+            if (index >= 0) notifyItemChanged(index, AgentMessagePayload.VOICE)
+        }
     }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
@@ -173,7 +190,7 @@ class AgentAdapter(
         holder.itemView.findViewById<View>(R.id.tv_message).setOnLongClickListener { showMessageActions(holder, it) }
         if (holder.binding is ItemAgentReplyBinding) {
             val binding = holder.binding
-            listOf(binding.llBookResult,
+            listOf(binding.voiceBubble, binding.llBookResult,
                 binding.tvResultTitle, binding.llSourceRepositoryResult, binding.tvSourceRepositoryTitle,
                 binding.llGeneratedImages).forEach { view ->
                 view.setOnLongClickListener { showMessageActions(holder, it) }
@@ -193,11 +210,19 @@ class AgentAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: ItemViewHolder, position: Int, payloads: MutableList<Any>) {
-        if (!items[position].isUser && payloads.isNotEmpty() && payloads.all { it == AgentMessagePayload.TEXT }) {
-            bindReplyText(ItemAgentReplyBinding.bind(holder.itemView), items[position])
-        } else {
-            onBindViewHolder(holder, position)
+        val item = items[position]
+        if (!item.isUser && payloads.isNotEmpty()) {
+            val binding = ItemAgentReplyBinding.bind(holder.itemView)
+            if (payloads.all { it == AgentMessagePayload.TEXT }) {
+                bindReplyText(binding, item)
+                return
+            }
+            if (payloads.all { it == AgentMessagePayload.VOICE }) {
+                bindVoice(holder, binding, item)
+                return
+            }
         }
+        onBindViewHolder(holder, position)
     }
 
     override fun onBindViewHolder(holder: ItemViewHolder, position: Int) {
@@ -226,6 +251,7 @@ class AgentAdapter(
             }
         } else {
             val viewBinding = ItemAgentReplyBinding.bind(binding)
+            bindVoice(holder, viewBinding, item)
             bindReplyText(viewBinding, item)
             viewBinding.btnLoadMore.visibility =
                 if (item.canLoadMore) View.VISIBLE else View.GONE
@@ -267,17 +293,68 @@ class AgentAdapter(
         }
     }
 
+    private fun bindVoice(holder: ItemViewHolder, binding: ItemAgentReplyBinding, item: AgentMessage) {
+        val voice = item.voice
+        val id = item.id
+        binding.voiceRow.isVisible = voice != null
+        if (voice == null || id == null) return
+        val playable = !item.streaming && voice.parts > 0
+        val playing = playable && playingVoiceId == id
+        val expanded = id in expandedVoices
+        val label = when {
+            item.streaming -> context.getString(R.string.agent_voice_pending)
+            !playable -> context.getString(R.string.agent_voice_unavailable)
+            else -> {
+                val seconds = (voice.durationMs / 1000 + if (voice.durationMs % 1000 == 0L) 0 else 1).coerceAtLeast(1)
+                if (seconds < 60) context.getString(R.string.agent_voice_seconds, seconds)
+                else DateUtils.formatElapsedTime(seconds)
+            }
+        }
+        binding.voiceIcon.setImageResource(when {
+            !playable -> R.drawable.ic_volume_up
+            playing -> R.drawable.ic_pause_24dp
+            else -> R.drawable.ic_play_24dp
+        })
+        binding.voiceIcon.imageTintList = ColorStateList.valueOf(palette.text)
+        binding.voiceBubble.backgroundTintList = ColorStateList.valueOf(palette.accentContainerPressed)
+        binding.voiceDuration.setTextColor(palette.text)
+        binding.voiceDuration.text = label
+        binding.voiceBubble.contentDescription = if (playable) {
+            context.getString(if (playing) R.string.agent_voice_pause else R.string.agent_voice_play, label)
+        } else label
+        binding.voiceBubble.setOnClickListener(if (playable) View.OnClickListener {
+            callBack.onVoiceClick(item)
+        } else null)
+        binding.voiceBubble.isClickable = playable
+        binding.voiceTranscript.isVisible = !item.streaming && voice.transcript.isNotBlank()
+        binding.voiceTranscript.setTextColor(palette.text)
+        binding.voiceTranscript.isSelected = expanded
+        binding.voiceTranscript.contentDescription = context.getString(
+            if (expanded) R.string.agent_voice_hide_transcript else R.string.agent_voice_show_transcript
+        )
+        binding.voiceTranscript.setOnClickListener {
+            val current = items.getOrNull(holder.bindingAdapterPosition) ?: return@setOnClickListener
+            if (current.id != id) return@setOnClickListener
+            if (!expandedVoices.add(id)) expandedVoices.remove(id)
+            bindVoice(holder, binding, current)
+            bindReplyText(binding, current)
+        }
+    }
+
     private fun bindReplyText(binding: ItemAgentReplyBinding, item: AgentMessage) {
-        binding.replyIndicator.visibility = if (item.streaming && item.awaitingText) View.VISIBLE else View.GONE
+        binding.replyIndicator.isVisible = item.voice == null && item.streaming && item.awaitingText
+        val text = if (item.voice == null) item.text else {
+            item.voice.transcript.takeIf { !item.streaming && item.id in expandedVoices }.orEmpty()
+        }
         val textView = binding.tvMessage
-        textView.visibility = if (item.text.isBlank()) View.GONE else View.VISIBLE
-        if (item.text.isBlank()) {
+        textView.isVisible = text.isNotBlank()
+        if (text.isBlank()) {
             renderJobs.remove(textView)?.cancel()
             pendingTexts.remove(textView)
             textView.text = ""
             return
         }
-        pendingTexts[textView] = item.text
+        pendingTexts[textView] = text
         if (renderJobs[textView]?.isActive == true) return
         val scope = renderScope ?: return
         renderJobs[textView] = scope.launch {
@@ -425,6 +502,7 @@ class AgentAdapter(
         fun onLoadMore()
         fun importBookSource(source: SourceRepositoryItem)
         fun openGeneratedImage(path: String)
+        fun onVoiceClick(message: AgentMessage) = Unit
         fun onMessageLongClick(message: AgentMessage, anchor: View) = Unit
     }
 

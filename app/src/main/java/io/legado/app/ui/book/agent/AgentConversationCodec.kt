@@ -34,7 +34,8 @@ internal object AgentConversationCodec {
                 steps = it.steps.orEmpty(),
                 repositorySources = it.repositorySources.orEmpty(),
                 generatedImages = it.generatedImages.orEmpty(),
-                attachments = it.attachments.orEmpty()
+                attachments = it.attachments.orEmpty(),
+                voice = it.voice?.let { voice -> voice.copy(transcript = voice.transcript.orEmpty()) }
             )
         }
     }.getOrDefault(emptyList())
@@ -48,6 +49,7 @@ internal object AgentConversationCodec {
     fun preview(messages: List<AgentMessage>): AiConversationPreview? =
         messages.asReversed().firstNotNullOfOrNull { message ->
             if (message.placeholder || message.streaming) return@firstNotNullOfOrNull null
+            if (message.voice != null) return@firstNotNullOfOrNull AiConversationPreview(Kind.VOICE)
             val text = previewWhitespace.replace(message.text.orEmpty(), " ").trim()
             val kind = when {
                 text.isNotEmpty() -> Kind.TEXT

@@ -217,7 +217,9 @@ class AiChatController(private val hermesConnectionId: String? = null) {
             "hermesStopping" to agent.hermesStopping.value,
             "hermesNotice" to agent.hermesNotice.value,
             "messages" to agent.messages.value.mapIndexed { index, message ->
-                AiChatPayload.message(message, agent.streamingText.value, "legacy:$index")
+                AiChatPayload.message(
+                    message, agent.streamingText.value, "legacy:$index", appCtx.getString(R.string.agent_voice_message)
+                )
             }
         ), revision)
     }

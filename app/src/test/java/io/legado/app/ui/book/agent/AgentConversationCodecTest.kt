@@ -75,4 +75,15 @@ class AgentConversationCodecTest {
         assertEquals(AiConversationPreview(Kind.IMAGE), AgentConversationCodec.preview(oldMessages + image))
         assertEquals(AiConversationPreview(Kind.ATTACHMENT), AgentConversationCodec.preview(oldMessages + document))
     }
+
+    @Test
+    fun voiceRestoresAsOneMessageAndPreviewDoesNotRevealTranscript() {
+        val voice = AgentMessage(id = "voice",
+            voice = AgentVoiceMessage(transcript = "仅展开时显示", durationMs = 4120, parts = 2))
+        val restored = AgentConversationCodec.decodeMessages(AgentConversationCodec.encodeMessages(listOf(voice)))
+        assertEquals(listOf(voice), restored)
+        assertEquals("", restored.single().text)
+        assertEquals(AiConversationPreview(Kind.VOICE), AgentConversationCodec.preview(restored))
+        assertNull(AgentConversationCodec.decodeMessages("""[{"text":"旧消息"}]""").single().voice)
+    }
 }

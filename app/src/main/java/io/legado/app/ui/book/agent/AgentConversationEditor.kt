@@ -26,7 +26,8 @@ internal object AgentConversationEditor {
             for (reply in identified.drop(index + 1).takeWhile { !it.isUser }) {
                 val final = (replyStart until end).lastOrNull {
                     val turn = linked[it]
-                    turn.role == "assistant" && turn.toolCalls == null && turn.content == reply.text &&
+                    turn.role == "assistant" && turn.toolCalls == null &&
+                        turn.content == (reply.voice?.transcript ?: reply.text) &&
                         (turn.messageId == null || turn.messageId == reply.id)
                 } ?: continue
                 for (i in replyStart..final) {
@@ -47,6 +48,7 @@ internal object AgentConversationEditor {
         val index = messages.indexOfFirst { it.id == id && !it.streaming && !it.placeholder }
         if (index < 0) return null
         val message = messages[index]
+        if (message.voice != null) return null
         if (text.isBlank() && !canBeEmpty(message)) return null
         val updated = message.copy(text = text)
         val linked = turns.toMutableList()

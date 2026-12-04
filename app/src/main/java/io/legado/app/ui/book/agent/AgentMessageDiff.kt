@@ -2,7 +2,7 @@ package io.legado.app.ui.book.agent
 
 import androidx.recyclerview.widget.DiffUtil
 
-internal enum class AgentMessagePayload { TEXT }
+internal enum class AgentMessagePayload { TEXT, VOICE }
 
 /** 用稳定 ID 跟踪编辑、删除和流式更新，兼容没有 ID 的旧调用。 */
 internal class AgentMessageDiff(

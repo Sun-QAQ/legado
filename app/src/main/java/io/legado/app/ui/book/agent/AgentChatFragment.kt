@@ -60,7 +60,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.sample
@@ -98,6 +97,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         })
     }
     private var autoScroll: AgentAutoScroll? = null
+    private var voicePlayback: AgentVoicePlayback? = null
     private var pendingCameraPath: String? = null
     private val selectPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { viewModel.addDraftAttachment(it) }
@@ -118,7 +118,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) launchCamera() else toastOnUi(R.string.agent_attachment_camera_denied)
     }
-    private val adapter by lazy { AgentAdapter(requireContext(), object : AgentAdapter.CallBack {
+    private val adapter: AgentAdapter by lazy { AgentAdapter(requireContext(), object : AgentAdapter.CallBack {
         override fun openBook(book: SearchBook) {
             openBookInfo(book)
         }
@@ -131,6 +131,25 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         override fun openGeneratedImage(path: String) {
             showDialogFragment(PhotoDialog(path))
         }
+        override fun onVoiceClick(message: AgentMessage) {
+            val messageId = message.id ?: return
+            val conversationId = viewModel.currentConversationId.value ?: return
+            val voice = message.voice ?: return
+            val playback = voicePlayback ?: AgentVoicePlayback(
+                requireContext().applicationContext,
+                adapter::setPlayingVoice,
+                { toastOnUi(R.string.ai_voice_error) }
+            ).also { voicePlayback = it }
+            val clips = if (playback.messageId == messageId) emptyList() else {
+                AgentVoiceStorage.clips(requireContext(), conversationId, messageId, voice.parts)
+            }
+            try {
+                playback.toggle(messageId, clips)
+            } catch (_: RuntimeException) {
+                playback.release()
+                toastOnUi(R.string.ai_voice_error)
+            }
+        }
         override fun onMessageLongClick(message: AgentMessage, anchor: View) {
             val id = message.id ?: return
             if (!viewModel.canModifyMessages()) {
@@ -138,7 +157,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 return
             }
             PopupMenu(requireContext(), anchor).apply {
-                menu.add(0, R.id.menu_edit, 0, R.string.agent_message_edit)
+                if (message.voice == null) menu.add(0, R.id.menu_edit, 0, R.string.agent_message_edit)
                 menu.add(0, R.id.menu_del, 1, R.string.delete)
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
@@ -233,30 +252,11 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                viewModel.setVoicePlaybackAvailable(true)
-                try {
-                    viewModel.voiceReply.collectLatest { reply ->
-                        if (reply != null) {
-                            try {
-                                AgentSpeechPlayer.play(requireContext(), reply)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: AiTtsHttpError) {
-                                toastOnUi(getString(R.string.ai_voice_http_error, e.status))
-                            } catch (_: Exception) {
-                                toastOnUi(R.string.ai_voice_error)
-                            }
-                        }
+                viewModel.messages.collect { messages ->
+                    voicePlayback?.messageId?.let { id ->
+                        if (messages.none { it.id == id && it.voice != null }) voicePlayback?.release()
                     }
-                } finally {
-                    viewModel.setVoicePlaybackAvailable(false)
-                }
-            }
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                viewModel.messages.collect {
-                    adapter.setItems(it)
+                    adapter.setItems(messages)
                     updateEmptyState()
                     autoScroll?.requestScroll()
                 }
@@ -628,7 +628,14 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         outState.putString("agentCameraPath", pendingCameraPath)
     }
 
+    override fun onPause() {
+        voicePlayback?.release()
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        voicePlayback?.release()
+        voicePlayback = null
         currentThinkingSource = null
         modelListBackCallback = null
         binding.modelList.adapter = null

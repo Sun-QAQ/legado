@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.agent
 
+import androidx.annotation.Keep
 import io.legado.app.data.entities.SearchBook
 
 /**
@@ -17,5 +18,13 @@ data class AgentMessage(
     val generatedImages: List<AgentGeneratedImage> = emptyList(),
     val attachments: List<AgentAttachment> = emptyList(),
     val id: String? = null,
-    @Transient val awaitingText: Boolean = false
+    @Transient val awaitingText: Boolean = false,
+    val voice: AgentVoiceMessage? = null
+)
+
+@Keep
+data class AgentVoiceMessage(
+    val transcript: String,
+    val durationMs: Long = 0L,
+    val parts: Int = 0
 )

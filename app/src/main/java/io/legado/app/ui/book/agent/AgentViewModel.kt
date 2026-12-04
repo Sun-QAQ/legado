@@ -99,12 +99,6 @@ class AgentViewModel @JvmOverloads constructor(
     private val _waiting = MutableStateFlow(false)
     val waiting: StateFlow<Boolean> = _waiting
 
-    private data class VoiceTurn(val version: Long, val source: AiTtsSource)
-
-    private val _voiceReply = MutableStateFlow<AgentVoiceReply?>(null)
-    internal val voiceReply: StateFlow<AgentVoiceReply?> = _voiceReply
-    private var voiceVersion = 0L
-    private var voicePlaybackAvailable = false
     private var fishStream: AgentSpeechText.FishStream? = null
 
     private val voicePreferenceKey get() = contactKey?.tag?.let { "aiVoiceReply.$it" }
@@ -113,24 +107,11 @@ class AgentViewModel @JvmOverloads constructor(
     internal fun setVoiceRepliesEnabled(enabled: Boolean) {
         val key = voicePreferenceKey ?: return
         context.putPrefBoolean(key, enabled)
-        discardVoiceReply()
     }
 
-    internal fun setVoicePlaybackAvailable(available: Boolean) {
-        voicePlaybackAvailable = available
-        if (!available) _voiceReply.value = null
-    }
-
-    private fun discardVoiceReply() {
-        voiceVersion++
-        _voiceReply.value = null
-    }
-
-    private suspend fun readVoiceTurn(): VoiceTurn? {
-        if (!voiceRepliesEnabled) return null
-        val version = voiceVersion
+    private suspend fun readVoiceSource(): AiTtsSource? {
         return try {
-            AiTtsPreferences.active(context)?.let { VoiceTurn(version, it) }
+            AiTtsPreferences.active(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -139,9 +120,17 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun speak(voice: VoiceTurn?, text: String) {
-        if (voice != null && voice.version == voiceVersion && voicePlaybackAvailable && text.isNotBlank()) {
-            _voiceReply.value = AgentVoiceReply(voice.source, text)
+    private suspend fun synthesizeVoice(source: AiTtsSource?, speech: String, transcript: String): AgentVoiceMessage? {
+        val reply = liveReply ?: return null
+        val id = reply.id ?: return null
+        if (reply.voice == null || speech.isBlank()) return null
+        if (source == null) return AgentVoiceMessage(transcript)
+        return try {
+            AgentVoiceStorage.synthesize(context, ensureConversationId(), id, source, speech, transcript)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            AgentVoiceMessage(transcript)
         }
     }
 
@@ -238,12 +227,15 @@ class AgentViewModel @JvmOverloads constructor(
     private val conversationPersistence = AgentConversationPersistence(
         viewModelScope,
         save = { appDb.aiConversationDao.saveSnapshot(it) },
-        delete = { id ->
-            appDb.aiConversationDao.delete(id)
-            AgentImageStorage.deleteConversation(context, id)
-        }
+        delete = ::deleteStoredConversation
     )
     private val persistenceMutex get() = conversationPersistence.mutex
+
+    private fun deleteStoredConversation(id: String) {
+        appDb.aiConversationDao.delete(id)
+        AgentImageStorage.deleteConversation(context, id)
+        AgentVoiceStorage.deleteConversation(context, id)
+    }
     private var conversationSelection = 0L
     private var conversationHistoryEnabled = false
     private var conversationHistoryStarted = false
@@ -539,8 +531,7 @@ class AgentViewModel @JvmOverloads constructor(
             }
             val latest = withContext(Dispatchers.IO) {
                 persistenceMutex.withLock {
-                    appDb.aiConversationDao.delete(id)
-                    AgentImageStorage.deleteConversation(context, id)
+                    deleteStoredConversation(id)
                     if (deletingCurrent) {
                         latestConversation()?.let {
                             conversationPersistence.decode(it, getString(R.string.agent_interrupted))
@@ -598,6 +589,7 @@ class AgentViewModel @JvmOverloads constructor(
                 persistenceMutex.withLock {
                     appDb.aiConversationDao.deleteAll()
                     AgentImageStorage.deleteAll(context)
+                    AgentVoiceStorage.deleteAll(context)
                 }
             }
             resetConversationState()
@@ -618,10 +610,7 @@ class AgentViewModel @JvmOverloads constructor(
             stopActiveRequest()
             withContext(Dispatchers.IO) {
                 persistenceMutex.withLock {
-                    affectedIds.forEach { id ->
-                        appDb.aiConversationDao.delete(id)
-                        AgentImageStorage.deleteConversation(context, id)
-                    }
+                    affectedIds.forEach(::deleteStoredConversation)
                 }
             }
             resetConversationState(emptyContactHermes())
@@ -638,8 +627,7 @@ class AgentViewModel @JvmOverloads constructor(
                 conversationPersistence.invalidate(id)
                 withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
-                        appDb.aiConversationDao.delete(id)
-                        AgentImageStorage.deleteConversation(context, id)
+                        deleteStoredConversation(id)
                     }
                 }
             }
@@ -652,7 +640,6 @@ class AgentViewModel @JvmOverloads constructor(
         ?.copy(sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null)
 
     private fun resetConversationState(hermes: HermesConversation? = null, rememberEmpty: Boolean = true) {
-        discardVoiceReply()
         _hermes.value = hermes
         _hermesNotice.value = null
         _hermesStopping.value = false
@@ -713,11 +700,11 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun scheduleConversationSave() {
-        if (!conversationHistoryEnabled || isHermes) return
+    private fun scheduleConversationSave(): Job? {
+        if (!conversationHistoryEnabled || isHermes) return null
         val snapshot = currentConversationSnapshot()
-        val id = snapshot?.metadata?.id ?: _currentConversationId.value ?: return
-        conversationPersistence.schedule(id, snapshot)
+        val id = snapshot?.metadata?.id ?: _currentConversationId.value ?: return null
+        return conversationPersistence.schedule(id, snapshot)
     }
 
     private suspend fun persistConversationNow(includeHermes: Boolean = false) {
@@ -786,7 +773,6 @@ class AgentViewModel @JvmOverloads constructor(
     fun send(text: String, attachments: List<AgentAttachment> = emptyList()) {
         val key = text.trim()
         if (key.isEmpty() || _waiting.value || _changingConversation.value) return
-        discardVoiceReply()
         if (isHermes) {
             check(attachments.isEmpty()) { getString(R.string.agent_hermes_text_only) }
             check(_hermes.value?.pending == null) { getString(R.string.agent_hermes_resume) }
@@ -816,7 +802,8 @@ class AgentViewModel @JvmOverloads constructor(
         requestTracker.track(viewModelScope.launch {
             var turn = conversation.pending
             try {
-                val voice = readVoiceTurn()
+                val voiceEnabled = voiceRepliesEnabled
+                val voice = if (voiceEnabled) readVoiceSource() else null
                 val connection = withContext(Dispatchers.IO) {
                     if (hasSnapshot && appDb.aiConversationDao.hermesState(id) != GSON.toJson(conversation)) {
                         throw IOException(getString(R.string.agent_hermes_reopen))
@@ -830,7 +817,7 @@ class AgentViewModel @JvmOverloads constructor(
                     if (_currentConversationId.value == null) assignConversationId(id)
                     val newTurn = HermesPendingTurn(
                         UUID.randomUUID().toString(), connection.credentialId, System.currentTimeMillis(),
-                        fishVoice = true.takeIf { voice?.source?.isFish == true }
+                        fishVoice = true.takeIf { voice?.isFish == true }
                     )
                     addUserMessage(input, id = newTurn.messageId)
                     updateHermesPending(newTurn)
@@ -843,7 +830,7 @@ class AgentViewModel @JvmOverloads constructor(
                 }
                 val pending = checkNotNull(turn)
                 val fishVoice = pending.fishVoice == true
-                beginLiveReply(fishVoice)
+                beginLiveReply(voiceEnabled, fishVoice)
                 when (conversation.protocol) {
                     HermesProtocol.RUNS -> {
                         if (pending.remoteId == null && (pending.credentialId != connection.credentialId ||
@@ -928,29 +915,40 @@ class AgentViewModel @JvmOverloads constructor(
         withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
     }
 
-    private suspend fun completeHermesTurn(result: HermesResult, voice: VoiceTurn? = null, fishVoice: Boolean = false) {
+    private suspend fun completeHermesTurn(result: HermesResult, voiceSource: AiTtsSource? = null, fishVoice: Boolean = false) {
         val conversation = checkNotNull(_hermes.value)
         val fallback = when (result.status) {
             "cancelled", "interrupted" -> getString(R.string.agent_interrupted)
             "completed" -> getString(R.string.agent_hermes_empty)
             else -> getString(R.string.agent_hermes_failed)
         }
+        val previousResponseId = result.responseId?.takeIf {
+            result.status == "completed" || result.status == "incomplete"
+        } ?: conversation.previousResponseId
+        val makeVoice = result.status == "completed" && !_hermesStopping.value &&
+            liveReply?.voice != null && result.text.isNotBlank()
+        hermesRunId = null
+        _hermes.value = conversation.copy(previousResponseId = previousResponseId, pending = null)
         val reply = liveReply
         if (reply != null) {
             liveReply = reply.copy(steps = reply.steps.map {
                 if (it.state == AgentStepState.RUNNING) it.copy(state = AgentStepState.FAILED, summary = fallback) else it
             })
-            val text = if (fishVoice) AgentSpeechText.display(result.text) else result.text
-            finalizeLive(text.ifBlank { reply.text.takeIf { result.status == "cancelled" }?.ifBlank { fallback } ?: fallback })
-            if (result.status == "completed" && !_hermesStopping.value) {
-                speak(voice, if (voice?.source?.isFish == true) result.text else text)
+            val transcript = if (fishVoice) AgentSpeechText.display(result.text) else result.text
+            val text = transcript.ifBlank { reply.text.takeIf { result.status == "cancelled" }?.ifBlank { fallback } ?: fallback }
+            var voice = if (makeVoice) AgentVoiceMessage(transcript) else null
+            try {
+                if (makeVoice) {
+                    val speech = if (voiceSource?.isFish == true && fishVoice) result.text else transcript
+                    voice = synthesizeVoice(voiceSource, speech, transcript) ?: voice
+                }
+            } finally {
+                finalizeLive(text, voice = voice)
+                withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
             }
+        } else {
+            withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
         }
-        val previousResponseId = result.responseId?.takeIf {
-            result.status == "completed" || result.status == "incomplete"
-        } ?: conversation.previousResponseId
-        _hermes.value = conversation.copy(previousResponseId = previousResponseId, pending = null)
-        withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
         _hermesNotice.value = if (result.status == "completed") null else fallback
     }
 
@@ -974,8 +972,11 @@ class AgentViewModel @JvmOverloads constructor(
      * 中断当前正在进行的请求或搜索
      */
     fun cancel() {
-        discardVoiceReply()
         if (isHermes) {
+            if (_hermes.value?.pending == null && liveReply?.voice != null) {
+                requestTracker.cancel()
+                return
+            }
             when (_hermes.value?.protocol) {
                 HermesProtocol.RUNS -> {
                     if (!_waiting.value || _hermesStopping.value) return
@@ -1106,18 +1107,32 @@ class AgentViewModel @JvmOverloads constructor(
             return false
         }
         val result = AgentConversationEditor.delete(_messages.value, history, id) ?: return false
-        applyMessageChange(result)
+        val conversationId = _currentConversationId.value
+        val hadVoice = _messages.value.any { it.id == id && it.voice != null }
+        val saved = applyMessageChange(result)
+        if (hadVoice && conversationId != null && saved != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                saved.join()
+                persistenceMutex.withLock {
+                    val stored = appDb.aiConversationDao.readMessages(conversationId)
+                    if (AgentConversationCodec.decodeMessages(stored).none { it.id == id }) {
+                        AgentVoiceStorage.deleteMessage(context, conversationId, id)
+                    }
+                }
+            }
+        }
         return true
     }
 
-    private fun applyMessageChange(result: AgentConversationEditor.Conversation) {
+    private fun applyMessageChange(result: AgentConversationEditor.Conversation): Job? {
         history.clear()
         history.addAll(result.turns)
         canLoadMoreSearch = false
         _messages.value = result.messages.map { if (it.canLoadMore) it.copy(canLoadMore = false) else it }
         // 空会话也必须删除已有快照，防止重开聊天后被删消息重新出现。
-        scheduleConversationSave()
+        val saved = scheduleConversationSave()
         if (_messages.value.isEmpty()) resetConversationState()
+        return saved
     }
 
     private fun startStep(title: String, detail: String? = null): String {
@@ -1223,10 +1238,13 @@ class AgentViewModel @JvmOverloads constructor(
         _messages.value = if (liveReply != null) base + liveReply!! else base
     }
 
-    private fun beginLiveReply(fishVoice: Boolean = false): String {
+    private fun beginLiveReply(voice: Boolean, fishVoice: Boolean): String {
         val id = UUID.randomUUID().toString()
         fishStream = if (fishVoice) AgentSpeechText.FishStream() else null
-        liveReply = AgentMessage(streaming = true, id = id, awaitingText = true)
+        liveReply = AgentMessage(
+            streaming = true, id = id, awaitingText = true,
+            voice = if (voice) AgentVoiceMessage("") else null
+        )
         emitLive()
         return id
     }
@@ -1244,7 +1262,7 @@ class AgentViewModel @JvmOverloads constructor(
         if (text.isEmpty()) return
         val updated = reply.copy(text = reply.text + text, awaitingText = reply.awaitingText && text.isBlank())
         liveReply = updated
-        _streamingText.value = updated.text
+        if (updated.voice == null) _streamingText.value = updated.text
         if (reply.awaitingText != updated.awaitingText) emitLive()
     }
 
@@ -1252,19 +1270,21 @@ class AgentViewModel @JvmOverloads constructor(
         text: String,
         books: List<SearchBook> = emptyList(),
         canLoadMore: Boolean = false,
-        reasoningContent: String? = null
+        reasoningContent: String? = null,
+        voice: AgentVoiceMessage? = null
     ) {
         val reply = liveReply ?: return
         history.add(AgentChatTurn(ROLE_ASSISTANT, text, reasoningContent = reasoningContent, messageId = reply.id))
         _messages.value = _messages.value.filterNot { it.streaming } +
             reply.copy(
-                text = text,
+                text = if (voice == null) text else "",
                 books = books,
                 canLoadMore = canLoadMore,
                 streaming = false,
                 awaitingText = false,
                 repositorySources = lastRepositorySources,
-                generatedImages = lastGeneratedImages
+                generatedImages = lastGeneratedImages,
+                voice = voice
             )
         _streamingText.value = null
         liveReply = null
@@ -1340,17 +1360,21 @@ class AgentViewModel @JvmOverloads constructor(
         lastRepositorySources = emptyList()
         lastGeneratedImages = emptyList()
         hasBooks = false
-        val replyId = beginLiveReply()
+        val voiceEnabled = voiceRepliesEnabled
+        val voiceSource = if (voiceEnabled) readVoiceSource() else null
+        val replyId = beginLiveReply(voiceEnabled, voiceSource?.isFish == true)
         try {
-            generateLocalReply(replyId)
+            generateLocalReply(replyId, voiceSource)
         } catch (e: CancellationException) {
             val interrupted = getString(R.string.agent_interrupted)
             AppLog.put("Agent 对话已中断")
             failRunningReplySteps(interrupted)
+            val text = liveReply?.text.orEmpty().ifBlank { interrupted }
             finalizeLive(
-                liveReply?.text.orEmpty().ifBlank { interrupted },
+                text,
                 if (hasBooks) lastBooks else emptyList(),
-                hasBooks && canLoadMoreSearch
+                hasBooks && canLoadMoreSearch,
+                voice = if (voiceEnabled) AgentVoiceMessage(text) else null
             )
             throw e
         } finally {
@@ -1358,7 +1382,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun generateLocalReply(replyId: String) {
+    private suspend fun generateLocalReply(replyId: String, voiceSource: AiTtsSource?) {
         try {
             val suppliers = withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled }
             val supplier = restoreSupplier(suppliers)
@@ -1368,9 +1392,7 @@ class AgentViewModel @JvmOverloads constructor(
             }
 
             currentSupplier = supplier
-            val voice = readVoiceTurn()
-            val fishVoice = voice?.source?.isFish == true
-            if (fishVoice) fishStream = AgentSpeechText.FishStream()
+            val fishVoice = voiceSource?.isFish == true
             val summaryAttempts = mutableSetOf<Int>()
             val result = AgentToolLoop.run(
                 maxRounds = DEFAULT_MAX_ROUNDS,
@@ -1384,15 +1406,14 @@ class AgentViewModel @JvmOverloads constructor(
                 invalidResponse = { invalidResponseException() }
             )
             val text = if (fishVoice) AgentSpeechText.display(result.text) else result.text
+            val voice = if (result.reachedRoundLimit) null else synthesizeVoice(voiceSource, result.text, text)
             finalizeLive(
                 if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text,
                 if (hasBooks) lastBooks else emptyList(),
                 hasBooks && canLoadMoreSearch,
-                reasoningContent = result.reasoningContent
+                reasoningContent = result.reasoningContent,
+                voice = voice
             )
-            if (!result.reachedRoundLimit) {
-                speak(voice, result.text)
-            }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             AppLog.put("Agent 对话出错", e)

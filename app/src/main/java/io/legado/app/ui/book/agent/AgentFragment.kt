@@ -206,6 +206,7 @@ private class AgentContactAdapter(
         root.isLongClickable = contact.canPin
         val preview = when (contact.preview?.kind) {
             AiConversationPreview.Kind.TEXT -> contact.preview.text.orEmpty()
+            AiConversationPreview.Kind.VOICE -> context.getString(R.string.agent_voice_message)
             AiConversationPreview.Kind.IMAGE -> context.getString(R.string.agent_contact_preview_image)
             AiConversationPreview.Kind.ATTACHMENT -> context.getString(R.string.agent_contact_preview_attachment)
             AiConversationPreview.Kind.BOOKS -> context.getString(R.string.agent_contact_preview_books)

@@ -6,8 +6,10 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
@@ -25,14 +27,14 @@ import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.hamcrest.Matchers.containsString
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
@@ -85,7 +87,7 @@ class AgentVoiceReplyTest {
     }
 
     @Test
-    fun customProviderPlaysFinalReplyFromChatAndCanBeTurnedOff() = runBlocking {
+    fun chatStoresAPlayableVoiceBubbleAndOnlyShowsTranscriptOnRequest() = runBlocking {
         val prefs = context.defaultSharedPreferences
         val previousTts = prefs.getString("aiTtsSourceId", null)
         val previousShowAi = prefs.getBoolean(PreferKey.showAi, true)
@@ -96,7 +98,8 @@ class AgentVoiceReplyTest {
         val key = AgentContactKey(persona.id)
         val supplier = AiSource(name = "TTS model test", baseUrl = origin, model = "mock-tts-chat")
         val source = AiTtsSource(name = "TTS API test", type = AiTtsSource.TYPE_CUSTOM, url = origin + "/tts")
-        val fish = AiTtsSource(name = "Fish prompt test", apiKey = "mock-key")
+        // A blank key exercises Fish prompting without allowing a request to the public service.
+        val fish = AiTtsSource(name = "Fish prompt test")
         try {
             prefs.edit().putBoolean(PreferKey.showAi, true).apply()
             appDb.aiSourceDao.insert(supplier)
@@ -106,14 +109,19 @@ class AgentVoiceReplyTest {
             AgentModelPreferences.select(context, persona.id, supplier.id, supplier.model)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var agent: AgentViewModel
-                scenario.onActivity {
-                    it.openAgentChat(AgentContact(key, persona.name))
-                    val chat = requireNotNull(it.supportFragmentManager.findFragmentByTag(key.tag))
-                    agent = ViewModelProvider(chat)[AgentViewModel::class.java]
+                suspend fun openChat() {
+                    scenario.onActivity {
+                        if (it.supportFragmentManager.findFragmentByTag(key.tag) == null) {
+                            it.openAgentChat(AgentContact(key, persona.name))
+                        }
+                        val chat = requireNotNull(it.supportFragmentManager.findFragmentByTag(key.tag))
+                        agent = ViewModelProvider(chat)[AgentViewModel::class.java]
+                    }
+                    withTimeout(5000) {
+                        while (!agent.contactReady.value) delay(25)
+                    }
                 }
-                withTimeout(5000) {
-                    while (!agent.contactReady.value) delay(25)
-                }
+                openChat()
                 onView(withId(R.id.agent_chat_options)).perform(click())
                 onView(withText(context.getString(R.string.ai_voice_reply))).perform(click())
                 withTimeout(5000) {
@@ -124,8 +132,47 @@ class AgentVoiceReplyTest {
                 withTimeout(5000) {
                     while (agent.waiting.value) delay(25)
                 }
-                assertTrue(agent.messages.value.last().text.startsWith("**模拟语音回复。**"))
+                assertEquals(2, agent.messages.value.size)
+                val message = agent.messages.value.last()
+                val voice = checkNotNull(message.voice)
+                val conversationId = checkNotNull(agent.currentConversationId.value)
+                val messageId = checkNotNull(message.id)
+                assertEquals("", message.text)
+                assertEquals(4000L, voice.durationMs)
+                assertEquals(1, voice.parts)
                 assertFalse(server.chatRequests.poll(3, TimeUnit.SECONDS).toString().contains("[whisper]"))
+
+                val transcript = onView(withText(containsString("模拟语音回复。")))
+                transcript.check(doesNotExist())
+                onView(withContentDescription(R.string.agent_voice_show_transcript)).perform(click())
+                transcript.check(matches(isDisplayed()))
+                onView(withContentDescription(R.string.agent_voice_hide_transcript)).perform(click())
+                transcript.check(doesNotExist())
+
+                val length = context.getString(R.string.agent_voice_seconds, 4)
+                val play = onView(withContentDescription(context.getString(R.string.agent_voice_play, length)))
+                val pause = onView(withContentDescription(context.getString(R.string.agent_voice_pause, length)))
+                play.perform(click())
+                pause.perform(click())
+                play.perform(click())
+                pause.check(matches(isDisplayed()))
+
+                withTimeout(5000) {
+                    while (AgentConversationCodec.decodeMessages(appDb.aiConversationDao.readMessages(conversationId))
+                            .lastOrNull()?.voice != voice) delay(25)
+                }
+                scenario.recreate()
+                openChat()
+                assertEquals(voice, agent.messages.value.last().voice)
+                transcript.check(doesNotExist())
+                play.perform(click())
+                pause.perform(click())
+                assertTrue(server.spoken.isEmpty())
+
+                scenario.onActivity { assertTrue(agent.deleteMessage(messageId)) }
+                withTimeout(5000) {
+                    while (AgentVoiceStorage.clips(context, conversationId, messageId, voice.parts).isNotEmpty()) delay(25)
+                }
 
                 onView(withId(R.id.agent_chat_options)).perform(click())
                 onView(withText(context.getString(R.string.ai_voice_reply))).perform(click())
@@ -137,12 +184,13 @@ class AgentVoiceReplyTest {
                 withTimeout(5000) {
                     while (agent.waiting.value) delay(25)
                 }
+                assertNull(agent.messages.value.last().voice)
+                assertTrue(agent.messages.value.last().text.startsWith("**模拟语音回复。**"))
                 assertTrue(server.spoken.isEmpty())
 
                 appDb.aiTtsSourceDao.save(fish)
                 AiTtsPreferences.select(context, fish)
                 scenario.onActivity {
-                    agent.setVoicePlaybackAvailable(false)
                     agent.setVoiceRepliesEnabled(true)
                     agent.send("Fish prompt test")
                 }
@@ -152,21 +200,22 @@ class AgentVoiceReplyTest {
                 withTimeout(5000) {
                     while (agent.waiting.value) delay(25)
                 }
-                assertTrue(agent.messages.value.last().text.startsWith("**模拟语音回复。**"))
-                assertFalse(agent.messages.value.last().text.contains("[whisper]"))
+                val fishMessage = agent.messages.value.last()
+                val fishVoice = checkNotNull(fishMessage.voice)
+                assertEquals("", fishMessage.text)
+                assertEquals(0, fishVoice.parts)
+                assertTrue(fishVoice.transcript.startsWith("**模拟语音回复。**"))
+                assertFalse(fishVoice.transcript.contains("[whisper]"))
             }
-            withContext(Dispatchers.Main) {
-                withTimeout(5000) {
-                    AgentSpeechPlayer.play(context, AgentVoiceReply(source, "播放器验证"))
-                }
-            }
-            assertEquals("播放器验证", server.spoken.poll(3, TimeUnit.SECONDS))
         } finally {
             server.stop()
             appDb.aiTtsSourceDao.delete(source)
             appDb.aiTtsSourceDao.delete(fish)
             appDb.aiConversationDao.allSummaries().filter { it.personaId == persona.id }
-                .forEach { appDb.aiConversationDao.delete(it.id) }
+                .forEach {
+                    appDb.aiConversationDao.delete(it.id)
+                    AgentVoiceStorage.deleteConversation(context, it.id)
+                }
             appDb.aiPersonaDao.delete(persona.id)
             appDb.aiSourceDao.delete(supplier)
             prefs.edit().putString("aiTtsSourceId", previousTts).putBoolean(PreferKey.showAi, previousShowAi)
@@ -195,7 +244,7 @@ class AgentVoiceReplyTest {
         }
 
         private fun wav(): ByteArray {
-            val samples = 1600
+            val samples = 16000 * 4
             return ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN).apply {
                 put("RIFF".toByteArray())
                 putInt(capacity() - 8)

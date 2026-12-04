@@ -24,6 +24,14 @@
     <string name="ai_voice_reply">Voice replies</string>
     <string name="ai_voice_enabled">Voice replies on</string>
     <string name="ai_voice_disabled">Voice replies off</string>
-    <string name="ai_voice_http_error">Voice synthesis failed (HTTP %1$d).</string>
-    <string name="ai_voice_error">Could not synthesize or play the voice reply.</string>
+    <string name="ai_voice_error">Could not play the voice message.</string>
+    <string name="agent_voice_message">Voice message</string>
+    <string name="agent_voice_pending">Generating voice…</string>
+    <string name="agent_voice_unavailable">Voice unavailable</string>
+    <string name="agent_voice_play">Play voice message, %1$s</string>
+    <string name="agent_voice_pause">Pause voice message, %1$s</string>
+    <string name="agent_voice_seconds">%1$d″</string>
+    <string name="agent_voice_transcript_symbol" translatable="false">A</string>
+    <string name="agent_voice_show_transcript">Show transcript</string>
+    <string name="agent_voice_hide_transcript">Hide transcript</string>
 </resources>
