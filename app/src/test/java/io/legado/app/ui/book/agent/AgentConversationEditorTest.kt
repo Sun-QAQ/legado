@@ -52,6 +52,25 @@ class AgentConversationEditorTest {
     }
 
     @Test
+    fun deletingOneVoiceSegmentPreservesTheTurnUntilItsLastSegmentIsRemoved() {
+        val question = user("u")
+        val first = AgentMessage(id = "first", voice = AgentVoiceMessage("第一段", 1000, 1, "reply"))
+        val last = AgentMessage(id = "reply", voice = AgentVoiceMessage("第二段", 2000, 1, "reply"))
+        val turns = listOf(
+            AgentChatTurn("user", question.text, messageId = "u"),
+            call("reply", "read"),
+            AgentChatTurn("tool", "资料", "read", messageId = "reply"),
+            AgentChatTurn("assistant", "第一段第二段", messageId = "reply")
+        )
+        val result = requireNotNull(AgentConversationEditor.delete(listOf(question, first, last), turns, "reply"))
+        assertEquals(listOf(question, first), result.messages)
+        assertEquals(turns, result.turns)
+        val final = requireNotNull(AgentConversationEditor.delete(result.messages, result.turns, "first"))
+        assertEquals(listOf(question), final.messages)
+        assertEquals(turns.take(1), final.turns)
+    }
+
+    @Test
     fun `仅删除用户消息不连带删除其他回复`() {
         val messages = listOf(user("u"), reply("a"))
         val turns = listOf(AgentChatTurn("user", "问题", messageId = "u"), call("a", "read"),

@@ -36,14 +36,22 @@ class AgentSpeechTextTest {
 
     @Test
     fun longRepliesKeepAllTextAndDoNotSplitTagsOrSurrogatePairs() {
-        val markdown = "一".repeat(1797) + "[whisper]" + "段".repeat(1798) + "🐟继续"
+        val markdown = "一".repeat(297) + "[whisper]" + "段".repeat(290) + "🐟继续"
         val chunks = AgentSpeechText.chunks(markdown, fish = true)
         assertTrue(chunks.size > 1)
         assertEquals(markdown, chunks.joinToString(""))
         chunks.forEach {
-            assertTrue(it.length <= 1800)
+            assertTrue(it.length <= 300)
             assertFalse(it.last().isHighSurrogate())
         }
         assertTrue(chunks.any { it.startsWith("[whisper]") })
+    }
+
+    @Test
+    fun fishChunksPreferSentenceBoundaries() {
+        val first = "甲".repeat(180) + "。"
+        val second = "乙".repeat(180) + "。"
+        assertEquals(listOf(first, second), AgentSpeechText.chunks(first + second, fish = true))
+        assertEquals(listOf(first + second), AgentSpeechText.chunks(first + second, fish = false))
     }
 }

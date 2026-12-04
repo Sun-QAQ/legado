@@ -120,18 +120,56 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun synthesizeVoice(source: AiTtsSource?, speech: String, transcript: String): AgentVoiceMessage? {
+    private suspend fun synthesizeVoice(
+        source: AiTtsSource?, speech: String, transcript: String, reasoningContent: String? = null
+    ): AgentVoiceMessage? {
         val reply = liveReply ?: return null
-        val id = reply.id ?: return null
+        val replyId = reply.id ?: return null
         if (reply.voice == null || speech.isBlank()) return null
         if (source == null) return AgentVoiceMessage(transcript)
-        return try {
-            AgentVoiceStorage.synthesize(context, ensureConversationId(), id, source, speech, transcript)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            AgentVoiceMessage(transcript)
+
+        val chunks = withContext(Dispatchers.Default) { AgentSpeechText.chunks(speech, source.isFish) }
+        if (chunks.isEmpty()) return AgentVoiceMessage(transcript)
+        val conversationId = ensureConversationId()
+        val groupId = replyId.takeIf { chunks.size > 1 }
+
+        fun unfinishedVoice(index: Int): AgentVoiceMessage {
+            val remaining = if (index == 0) transcript else {
+                val text = chunks.subList(index, chunks.size).joinToString("\n\n")
+                if (source.isFish) AgentSpeechText.display(text).trim() else text
+            }
+            return AgentVoiceMessage(remaining, replyId = groupId)
         }
+
+        chunks.forEachIndexed { index, chunk ->
+            val last = index == chunks.lastIndex
+            val messageId = if (last) replyId else UUID.randomUUID().toString()
+            val durationMs = try {
+                AgentVoiceStorage.synthesize(context, conversationId, messageId, source, chunk)
+            } catch (e: CancellationException) {
+                liveReply = liveReply?.copy(voice = unfinishedVoice(index))
+                throw e
+            } catch (_: Exception) {
+                return unfinishedVoice(index)
+            }
+            val segmentText = when {
+                groupId == null -> transcript
+                source.isFish -> AgentSpeechText.display(chunk).trim()
+                else -> chunk
+            }
+            val voice = AgentVoiceMessage(segmentText, durationMs, parts = 1, replyId = groupId)
+            if (last) return voice
+
+            if (index == 0) saveReplyTurn(replyId, transcript, reasoningContent)
+            val completed = AgentMessage(id = messageId, voice = voice)
+            _messages.value = _messages.value.filterNot { it.streaming } + completed + reply
+            scheduleConversationSave(includeHermes = true)
+        }
+        return AgentVoiceMessage(transcript)
+    }
+
+    private fun interruptedVoice(text: String): AgentVoiceMessage? = liveReply?.voice?.let {
+        it.copy(transcript = it.transcript.ifBlank { text })
     }
 
     private val _changingConversation = MutableStateFlow(false)
@@ -700,8 +738,8 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun scheduleConversationSave(): Job? {
-        if (!conversationHistoryEnabled || isHermes) return null
+    private fun scheduleConversationSave(includeHermes: Boolean = false): Job? {
+        if (!conversationHistoryEnabled || (isHermes && !includeHermes)) return null
         val snapshot = currentConversationSnapshot()
         val id = snapshot?.metadata?.id ?: _currentConversationId.value ?: return null
         return conversationPersistence.schedule(id, snapshot)
@@ -942,6 +980,9 @@ class AgentViewModel @JvmOverloads constructor(
                     val speech = if (voiceSource?.isFish == true && fishVoice) result.text else transcript
                     voice = synthesizeVoice(voiceSource, speech, transcript) ?: voice
                 }
+            } catch (e: CancellationException) {
+                if (makeVoice) voice = interruptedVoice(transcript)
+                throw e
             } finally {
                 finalizeLive(text, voice = voice)
                 withContext(NonCancellable) { persistConversationNow(includeHermes = true) }
@@ -1274,7 +1315,7 @@ class AgentViewModel @JvmOverloads constructor(
         voice: AgentVoiceMessage? = null
     ) {
         val reply = liveReply ?: return
-        history.add(AgentChatTurn(ROLE_ASSISTANT, text, reasoningContent = reasoningContent, messageId = reply.id))
+        saveReplyTurn(reply.id, text, reasoningContent)
         _messages.value = _messages.value.filterNot { it.streaming } +
             reply.copy(
                 text = if (voice == null) text else "",
@@ -1290,6 +1331,14 @@ class AgentViewModel @JvmOverloads constructor(
         liveReply = null
         fishStream = null
         scheduleConversationSave()
+    }
+
+    private fun saveReplyTurn(replyId: String?, text: String, reasoningContent: String?) {
+        val previous = history.lastOrNull()
+        if (previous != null && previous.messageId == replyId && previous.role == ROLE_ASSISTANT &&
+            previous.toolCalls == null
+        ) return
+        history.add(AgentChatTurn(ROLE_ASSISTANT, text, reasoningContent = reasoningContent, messageId = replyId))
     }
 
     private fun emitSteps() {
@@ -1374,7 +1423,7 @@ class AgentViewModel @JvmOverloads constructor(
                 text,
                 if (hasBooks) lastBooks else emptyList(),
                 hasBooks && canLoadMoreSearch,
-                voice = if (voiceEnabled) AgentVoiceMessage(text) else null
+                voice = interruptedVoice(text)
             )
             throw e
         } finally {
@@ -1406,7 +1455,9 @@ class AgentViewModel @JvmOverloads constructor(
                 invalidResponse = { invalidResponseException() }
             )
             val text = if (fishVoice) AgentSpeechText.display(result.text) else result.text
-            val voice = if (result.reachedRoundLimit) null else synthesizeVoice(voiceSource, result.text, text)
+            val voice = if (result.reachedRoundLimit) null else {
+                synthesizeVoice(voiceSource, result.text, text, result.reasoningContent)
+            }
             finalizeLive(
                 if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text,
                 if (hasBooks) lastBooks else emptyList(),

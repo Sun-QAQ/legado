@@ -26,5 +26,9 @@ data class AgentMessage(
 data class AgentVoiceMessage(
     val transcript: String,
     val durationMs: Long = 0L,
-    val parts: Int = 0
+    val parts: Int = 0,
+    val replyId: String? = null
 )
+
+internal val AgentMessage.voiceReplyId: String?
+    get() = voice?.let { it.replyId ?: id }

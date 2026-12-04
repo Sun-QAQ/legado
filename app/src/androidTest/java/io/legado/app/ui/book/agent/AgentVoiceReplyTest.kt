@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
@@ -236,6 +237,8 @@ class AgentVoiceReplyTest {
                     while (AgentVoiceStorage.clips(context, conversationId, messageId, voice.parts).isNotEmpty()) delay(25)
                 }
 
+                verifySegmentedVoice(scenario, agent, server)
+
                 onView(withId(R.id.agent_chat_options)).perform(click())
                 onView(withText(context.getString(R.string.ai_voice_reply))).perform(click())
                 scenario.onActivity {
@@ -286,29 +289,88 @@ class AgentVoiceReplyTest {
         }
     }
 
+    private suspend fun verifySegmentedVoice(
+        scenario: ActivityScenario<MainActivity>, agent: AgentViewModel, server: VoiceServer
+    ) {
+        val shortDuration = context.getString(R.string.agent_voice_seconds, 1)
+        val longDuration = context.getString(R.string.agent_voice_seconds, 4)
+        val firstPlay = context.getString(R.string.agent_voice_play, shortDuration)
+        val secondPause = context.getString(R.string.agent_voice_pause, longDuration)
+        scenario.onActivity { agent.send(VoiceServer.LONG_QUESTION) }
+        checkNotNull(server.chatRequests.poll(5, TimeUnit.SECONDS))
+        assertEquals(VoiceServer.FIRST_SEGMENT, server.spoken.poll(5, TimeUnit.SECONDS))
+        assertEquals(VoiceServer.SECOND_SEGMENT, server.spoken.poll(5, TimeUnit.SECONDS))
+
+        var shortWidth = 0
+        try {
+            assertTrue(agent.waiting.value)
+            assertEquals(1, agent.messages.value.count { it.voice?.parts == 1 })
+            onView(withContentDescription(firstPlay)).check { view, error ->
+                if (error != null) throw error
+                shortWidth = (requireNotNull(view).parent as ViewGroup).width
+            }.perform(click())
+            onView(withContentDescription(context.getString(R.string.agent_voice_pause, shortDuration)))
+                .check(matches(isDisplayed()))
+            delay(1800)
+        } finally {
+            server.finishSecondSegment.countDown()
+        }
+
+        withTimeout(5000) {
+            while (agent.waiting.value) delay(25)
+            while (true) {
+                try {
+                    onView(withContentDescription(secondPause)).check(matches(isDisplayed()))
+                    break
+                } catch (_: NoMatchingViewException) {
+                    delay(40)
+                }
+            }
+        }
+        onView(withContentDescription(secondPause)).check { view, error ->
+            if (error != null) throw error
+            assertTrue((requireNotNull(view).parent as ViewGroup).width > shortWidth)
+        }.perform(click())
+        val clips = agent.messages.value.filter { it.voice?.parts == 1 }
+        assertEquals(listOf(VoiceServer.FIRST_SEGMENT, VoiceServer.SECOND_SEGMENT), clips.map { it.voice?.transcript })
+        assertEquals(listOf(1000L, 4000L), clips.map { it.voice?.durationMs })
+        assertEquals(listOf(clips.last().id, clips.last().id), clips.map { it.voiceReplyId })
+        scenario.onActivity { clips.forEach { assertTrue(agent.deleteMessage(requireNotNull(it.id))) } }
+    }
+
     private class VoiceServer : NanoHTTPD("127.0.0.1", 0) {
+        companion object {
+            const val LONG_QUESTION = "长回复连播测试"
+            val FIRST_SEGMENT = "甲".repeat(1799) + "。"
+            const val SECOND_SEGMENT = "第二段语音。"
+        }
         val spoken = LinkedBlockingQueue<String>()
         val chatRequests = LinkedBlockingQueue<JsonObject>()
         val finishSynthesis = CountDownLatch(1)
+        val finishSecondSegment = CountDownLatch(1)
 
         override fun serve(session: IHTTPSession): Response {
             val files = hashMapOf<String, String>()
             session.parseBody(files)
             val body = JsonParser.parseString(files.getValue("postData")).asJsonObject
             if (session.uri == "/tts") {
-                spoken.add(body["input"].asString)
+                val text = body["input"].asString
+                spoken.add(text)
                 check(finishSynthesis.await(10, TimeUnit.SECONDS))
-                val audio = wav()
+                if (text == SECOND_SEGMENT) check(finishSecondSegment.await(15, TimeUnit.SECONDS))
+                val audio = wav(if (text == FIRST_SEGMENT) 1 else 4)
                 return newFixedLengthResponse(Response.Status.OK, "audio/wav", audio.inputStream(), audio.size.toLong())
             }
             chatRequests.add(body)
+            val input = body.getAsJsonArray("messages").last().asJsonObject["content"].asString
             val tag = if (body.toString().contains("[whisper]")) "[whisper]" else ""
-            val delta = """{"choices":[{"delta":{"content":"${tag}**模拟语音回复。**\n\n~~~\nignored code\n~~~"}}]}"""
+            val text = if (input == LONG_QUESTION) FIRST_SEGMENT + SECOND_SEGMENT else tag + "**模拟语音回复。**\n\n~~~\nignored code\n~~~"
+            val delta = """{"choices":[{"delta":{"content":${io.legado.app.utils.GSON.toJson(text)}}}]}"""
             return newFixedLengthResponse(Response.Status.OK, "text/event-stream", "data: " + delta + "\n\ndata: [DONE]\n\n")
         }
 
-        private fun wav(): ByteArray {
-            val samples = 16000 * 4
+        private fun wav(seconds: Int): ByteArray {
+            val samples = 16000 * seconds
             return ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN).apply {
                 put("RIFF".toByteArray())
                 putInt(capacity() - 8)

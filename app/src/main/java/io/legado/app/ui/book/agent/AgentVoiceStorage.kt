@@ -18,27 +18,19 @@ internal object AgentVoiceStorage {
         conversationId: String,
         messageId: String,
         source: AiTtsSource,
-        text: String,
-        transcript: String
-    ): AgentVoiceMessage {
+        text: String
+    ): Long {
         val directory = requireNotNull(messageDirectory(context, conversationId, messageId))
         var saved = false
         try {
-            val voice = withContext(Dispatchers.IO) {
-                val chunks = AgentSpeechText.chunks(text, source.isFish)
-                if (chunks.isEmpty()) return@withContext AgentVoiceMessage(transcript)
-                require(chunks.size <= MAX_PARTS)
+            val durationMs = withContext(Dispatchers.IO) {
                 if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Voice folder unavailable")
-                var durationMs = 0L
-                chunks.forEachIndexed { index, chunk ->
-                    val clip = clip(directory, index)
-                    clip.writeBytes(AiTtsClient.synthesize(source, chunk))
-                    durationMs += duration(clip)
-                }
-                AgentVoiceMessage(transcript, durationMs, chunks.size)
+                val clip = clip(directory, 0)
+                clip.writeBytes(AiTtsClient.synthesize(source, text))
+                duration(clip)
             }
-            saved = voice.parts > 0
-            return voice
+            saved = true
+            return durationMs
         } finally {
             if (!saved) withContext(NonCancellable + Dispatchers.IO) {
                 directory.deleteRecursively()

@@ -60,7 +60,7 @@ internal object AgentConversationEditor {
             linked[turnIndex] = linked[turnIndex].copy(content = text, reasoningContent = null)
         } else {
             // 直接搜索等展示型回复原本没有模型轮次；编辑后按其可见顺序加入上下文。
-            val followingIds = messages.drop(index + 1).mapNotNull { it.id }.toSet()
+            val followingIds = messages.drop(index + 1).mapNotNull { it.voiceReplyId ?: it.id }.toSet()
             val insertion = linked.indexOfFirst { it.messageId in followingIds }.takeIf { it >= 0 } ?: linked.size
             linked.add(insertion, AgentChatTurn(
                 if (message.isUser) "user" else "assistant", text,
@@ -71,7 +71,14 @@ internal object AgentConversationEditor {
     }
 
     fun delete(messages: List<AgentMessage>, turns: List<AgentChatTurn>, id: String): Conversation? {
-        if (messages.none { it.id == id && !it.streaming && !it.placeholder }) return null
-        return Conversation(messages.filterNot { it.id == id }, turns.filterNot { it.messageId == id })
+        val message = messages.firstOrNull { it.id == id && !it.streaming && !it.placeholder } ?: return null
+        val remaining = messages.filterNot { it.id == id }
+        val replyId = message.voiceReplyId ?: id
+        val remainingTurns = if (message.voice != null && remaining.any { it.voiceReplyId == replyId }) {
+            turns
+        } else {
+            turns.filterNot { it.messageId == replyId }
+        }
+        return Conversation(remaining, remainingTurns)
     }
 }

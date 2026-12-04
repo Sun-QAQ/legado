@@ -317,6 +317,8 @@ class AgentAdapter(
         })
         binding.voiceIcon.imageTintList = ColorStateList.valueOf(palette.text)
         binding.voiceBubble.backgroundTintList = ColorStateList.valueOf(palette.accentContainerPressed)
+        val widthDp = 88 + (voice.durationMs.coerceIn(0L, 40_000L) * 3 / 1000).toInt()
+        binding.voicePlayback.minimumWidth = widthDp.dpToPx()
         binding.voiceDuration.setTextColor(palette.text)
         binding.voiceDuration.text = label
         binding.voicePlayback.contentDescription = if (playable) {

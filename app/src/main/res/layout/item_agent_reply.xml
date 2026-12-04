@@ -27,7 +27,7 @@
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center_vertical"
             android:minHeight="48dp"
-            android:minWidth="120dp"
+            android:minWidth="88dp"
             android:orientation="horizontal"
             android:paddingStart="12dp"
             android:paddingEnd="12dp">

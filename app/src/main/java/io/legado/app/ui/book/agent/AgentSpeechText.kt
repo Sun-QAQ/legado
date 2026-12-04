@@ -71,17 +71,18 @@ internal object AgentSpeechText {
         val spoken = if (fish) display(plain) else plain
         if (spoken.none { it.isLetterOrDigit() }) return emptyList()
 
+        val maxLength = if (fish) 300 else 1800
         return buildList {
             var start = 0
             while (start < plain.length) {
-                val limit = (start + 1800).coerceAtMost(plain.length)
+                val limit = (start + maxLength).coerceAtMost(plain.length)
                 val boundary = if (limit < plain.length) {
                     val sentence = plain.lastIndexOfAny(".!?。！？；;\n".toCharArray(), limit - 1)
                     val space = plain.lastIndexOf(' ', limit - 1)
                     val bracket = plain.lastIndexOf('[', limit - 1)
                     when {
-                        sentence > start + 900 -> sentence + 1
-                        space > start + 900 -> space + 1
+                        sentence > start + maxLength / 2 -> sentence + 1
+                        space > start + maxLength / 2 -> space + 1
                         fish && bracket in (limit - 10) until limit &&
                             tagPattern.matchAt(plain, bracket)?.range?.last?.let { it >= limit } == true ->
                             bracket

@@ -133,18 +133,18 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         }
         override fun onVoiceClick(message: AgentMessage) {
             val messageId = message.id ?: return
-            val conversationId = viewModel.currentConversationId.value ?: return
-            val voice = message.voice ?: return
+            val replyId = message.voiceReplyId ?: return
             val playback = voicePlayback ?: AgentVoicePlayback(
                 requireContext().applicationContext,
                 adapter::setPlayingVoice,
                 { toastOnUi(R.string.ai_voice_error) }
             ).also { voicePlayback = it }
-            val clips = if (playback.messageId == messageId) emptyList() else {
-                AgentVoiceStorage.clips(requireContext(), conversationId, messageId, voice.parts)
+            val messages = viewModel.messages.value
+            val tracks = if (playback.messageId == messageId) emptyList() else {
+                voiceTracks(messages, replyId, messageId)
             }
             try {
-                playback.toggle(messageId, clips)
+                playback.toggle(messageId, replyId, tracks, pendingVoice(messages, replyId))
             } catch (_: RuntimeException) {
                 playback.release()
                 toastOnUi(R.string.ai_voice_error)
@@ -253,10 +253,8 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.messages.collect { messages ->
-                    voicePlayback?.messageId?.let { id ->
-                        if (messages.none { it.id == id && it.voice != null }) voicePlayback?.release()
-                    }
                     adapter.setItems(messages)
+                    updateVoicePlayback(messages)
                     updateEmptyState()
                     autoScroll?.requestScroll()
                 }
@@ -371,6 +369,29 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             }
         }
         observeSuppliers()
+    }
+
+    private fun voiceTracks(
+        messages: List<AgentMessage>, replyId: String, firstMessageId: String
+    ): List<AgentVoiceTrack> {
+        val conversationId = viewModel.currentConversationId.value ?: return emptyList()
+        return messages.dropWhile { it.id != firstMessageId }.mapNotNull { message ->
+            val id = message.id ?: return@mapNotNull null
+            val voice = message.voice ?: return@mapNotNull null
+            if (message.streaming || voice.parts <= 0 || message.voiceReplyId != replyId) return@mapNotNull null
+            val clips = AgentVoiceStorage.clips(requireContext(), conversationId, id, voice.parts)
+            if (clips.isEmpty()) null else AgentVoiceTrack(id, clips)
+        }
+    }
+
+    private fun pendingVoice(messages: List<AgentMessage>, replyId: String): Boolean =
+        messages.any { it.streaming && it.voiceReplyId == replyId }
+
+    private fun updateVoicePlayback(messages: List<AgentMessage>) {
+        val playback = voicePlayback ?: return
+        val replyId = playback.replyId ?: return
+        val firstId = playback.firstMessageId ?: return
+        playback.update(voiceTracks(messages, replyId, firstId), pendingVoice(messages, replyId))
     }
 
     private fun renderContact(name: String) {
