@@ -24,6 +24,12 @@ internal class AiModelConfigDraft(private val source: AiSource) {
         if (enabled) checked.add(model) else checked.remove(model)
     }
 
+    fun setAllChecked(enabled: Boolean) {
+        explicitSelection = true
+        checked.clear()
+        if (enabled) checked.addAll(models)
+    }
+
     fun replaceCatalog(models: List<String>) {
         if (explicitSelection) retained.addAll(checked)
         catalog = models.filter { it.isNotBlank() }.distinct()

@@ -61,7 +61,7 @@ class AiModelConfigDialogTest {
                         val palette = ThemePalette(panel.context)
                         val visibleBackground = (panel.background as GradientDrawable).color!!.defaultColor
                         assertEquals(background, visibleBackground)
-                        for (id in listOf(R.id.btn_fetch, R.id.btn_thinking)) {
+                        for (id in listOf(R.id.btn_fetch, R.id.btn_check_all, R.id.btn_uncheck_all, R.id.btn_thinking)) {
                             val color = panel.findViewById<TextView>(id).currentTextColor
                             assertEquals(palette.text, color)
                             assertTrue(ColorUtils.calculateContrast(color, visibleBackground) >= 4.5)
@@ -112,6 +112,12 @@ class AiModelConfigDialogTest {
                     }
                     ready
                 }
+                onView(withText("new-model")).check(matches(isChecked()))
+                onView(withId(R.id.btn_uncheck_all)).perform(click())
+                onView(withText("old-model")).check(matches(not(isChecked())))
+                onView(withText("new-model")).check(matches(not(isChecked())))
+                onView(withId(R.id.btn_check_all)).perform(click())
+                onView(withText("old-model")).check(matches(isChecked()))
                 onView(withText("new-model")).check(matches(isChecked()))
                 onView(withText("old-model")).perform(click()).check(matches(not(isChecked())))
                 onView(withContentDescription(context.getString(R.string.ai_model_config_thinking_for, "new-model")))

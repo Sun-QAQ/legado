@@ -20,14 +20,36 @@
         android:text="@string/ai_model_config_help"
         android:textColor="@color/secondaryText" />
 
-    <Button
-        android:id="@+id/btn_fetch"
-        style="?android:attr/borderlessButtonStyle"
-        android:layout_width="wrap_content"
+    <com.google.android.flexbox.FlexboxLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="8dp"
-        android:text="@string/fetch_models"
-        android:textAllCaps="false" />
+        app:flexWrap="wrap">
+
+        <Button
+            android:id="@+id/btn_fetch"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/fetch_models"
+            android:textAllCaps="false" />
+
+        <Button
+            android:id="@+id/btn_check_all"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ai_model_config_check_all"
+            android:textAllCaps="false" />
+
+        <Button
+            android:id="@+id/btn_uncheck_all"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ai_model_config_uncheck_all"
+            android:textAllCaps="false" />
+    </com.google.android.flexbox.FlexboxLayout>
 
     <ProgressBar
         android:id="@+id/progress"

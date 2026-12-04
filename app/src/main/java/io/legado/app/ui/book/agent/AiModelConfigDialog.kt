@@ -48,10 +48,13 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         view.applyDialogRoundedBackground()
         val palette = ThemePalette(view.context)
-        binding.btnFetch.setTextColor(ColorStateList(
+        val actionTextColors = ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(palette.secondaryText, palette.text)
-        ))
+        )
+        binding.btnFetch.setTextColor(actionTextColors)
+        binding.btnCheckAll.setTextColor(actionTextColors)
+        binding.btnUncheckAll.setTextColor(actionTextColors)
         adapter = ModelAdapter()
         binding.recyclerView.adapter = adapter
         binding.toolBar.inflateMenu(R.menu.save)
@@ -62,6 +65,8 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
             true
         }
         binding.btnFetch.setOnClickListener { if (!busy) fetchModels() }
+        binding.btnCheckAll.setOnClickListener { setAllChecked(true) }
+        binding.btnUncheckAll.setOnClickListener { setAllChecked(false) }
         childFragmentManager.setFragmentResultListener(AiModelThinkingDialog.RESULT, viewLifecycleOwner) { _, result ->
             val model = result.getString("model") ?: return@setFragmentResultListener
             viewModel.draft?.setThinking(model, AiModelThinkingDialog.readConfig(result))
@@ -81,6 +86,13 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
 
     private fun loadSource(): AiSource = appDb.aiSourceDao.get(sourceId)
         ?: error(getString(R.string.ai_model_config_source_missing))
+
+    private fun setAllChecked(enabled: Boolean) {
+        if (busy) return
+        val draft = viewModel.draft ?: return
+        draft.setAllChecked(enabled)
+        adapter.notifyItemRangeChanged(0, adapter.itemCount)
+    }
 
     private fun fetchModels() = runOperation(R.string.fetch_models_fail) {
         val draft = viewModel.draft ?: return@runOperation
@@ -132,10 +144,13 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
 
     private fun updateControls() {
         val ready = viewModel.draft != null
+        val hasModels = adapter.itemCount > 0
         binding.progress.isVisible = busy
         binding.btnFetch.isEnabled = ready && !busy
+        binding.btnCheckAll.isEnabled = ready && !busy && hasModels
+        binding.btnUncheckAll.isEnabled = ready && !busy && hasModels
         binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = ready && !busy
-        binding.tvEmpty.isVisible = ready && !busy && adapter.itemCount == 0
+        binding.tvEmpty.isVisible = ready && !busy && !hasModels
     }
 
     private inner class ModelAdapter : RecyclerAdapter<String, ItemAiModelConfigBinding>(requireContext()) {

@@ -3,6 +3,8 @@
     <string name="ai_model_thinking">模型思考设置</string>
     <string name="ai_model_config">模型配置</string>
     <string name="ai_model_config_help">勾选的模型会显示在 AI 对话列表中。</string>
+    <string name="ai_model_config_check_all">全部勾选</string>
+    <string name="ai_model_config_uncheck_all">全部取消</string>
     <string name="ai_model_config_thinking">思考设置</string>
     <string name="ai_model_config_thinking_for">%1$s 的思考设置</string>
     <string name="ai_model_config_source_missing">AI 供应商已不存在</string>
