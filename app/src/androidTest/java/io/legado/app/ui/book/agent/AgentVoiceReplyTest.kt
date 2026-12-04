@@ -55,7 +55,7 @@ class AgentVoiceReplyTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun aiMenuCanChooseFishPresetAndSaveAProfile() = runBlocking {
+    fun aiMenuCanChooseFishPresetAndSaveAProfile() = runBlocking<Unit> {
         val prefs = context.defaultSharedPreferences
         val previousTts = prefs.getString("aiTtsSourceId", null)
         val previousShowAi = prefs.getBoolean(PreferKey.showAi, true)
