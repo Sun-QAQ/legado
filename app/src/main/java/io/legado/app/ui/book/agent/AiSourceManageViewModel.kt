@@ -5,7 +5,6 @@ import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
-import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefLong
 import io.legado.app.utils.putPrefLong
 
@@ -22,7 +21,9 @@ class AiSourceManageViewModel(application: Application) : BaseViewModel(applicat
     val currentId: Long get() = selection.currentId
 
     fun resolveCurrent(sources: List<AiSource>): Long =
-        selection.resolve(sources.filter { it.enabled }.map { it.id })
+        selection.resolve(sources.filter {
+            it.enabled && (it.enabledModels == null || it.getConversationModels().isNotEmpty())
+        }.map { it.id })
 
     fun select(source: AiSource, model: String) {
         if (!source.enabled || model.isBlank()) return
@@ -31,6 +32,7 @@ class AiSourceManageViewModel(application: Application) : BaseViewModel(applicat
             appDb.runInTransaction {
                 val current = appDb.aiSourceDao.get(source.id) ?: return@runInTransaction
                 if (!current.enabled) return@runInTransaction
+                if (current.enabledModels != null && model !in current.getConversationModels()) return@runInTransaction
                 appDb.aiSourceDao.update(current.copy(
                     model = model,
                     lastUpdateTime = System.currentTimeMillis()
@@ -47,27 +49,11 @@ class AiSourceManageViewModel(application: Application) : BaseViewModel(applicat
 
     fun enable(enabled: Boolean, aiSource: AiSource) {
         execute {
-            appDb.aiSourceDao.update(aiSource.copy(enabled = enabled))
+            appDb.runInTransaction {
+                val current = appDb.aiSourceDao.get(aiSource.id) ?: return@runInTransaction
+                appDb.aiSourceDao.update(current.copy(enabled = enabled))
+            }
         }
-    }
-
-    fun fetchModels(
-        aiSource: AiSource,
-        success: (List<String>) -> Unit,
-        error: (Throwable) -> Unit
-    ) {
-        executeLazy {
-            val models = AiSourceHelper.fetchModels(aiSource)
-            appDb.aiSourceDao.update(aiSource.copy(
-                models = GSON.toJson(models),
-                lastUpdateTime = System.currentTimeMillis()
-            ))
-            models
-        }.onSuccess {
-            success(it)
-        }.onError {
-            error(it)
-        }.start()
     }
 
 }

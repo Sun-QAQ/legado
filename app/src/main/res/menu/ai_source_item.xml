@@ -6,12 +6,8 @@
         android:title="@string/ai_source_select_use" />
 
     <item
-        android:id="@+id/menu_fetch_models"
-        android:title="@string/fetch_models" />
-
-    <item
-        android:id="@+id/menu_model_thinking"
-        android:title="@string/ai_model_thinking" />
+        android:id="@+id/menu_model_config"
+        android:title="@string/ai_model_config" />
 
     <item
         android:id="@+id/menu_del"

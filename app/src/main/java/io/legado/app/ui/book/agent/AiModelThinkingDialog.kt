@@ -3,7 +3,6 @@ package io.legado.app.ui.book.agent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.viewModels
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.AiModelThinking
@@ -13,26 +12,20 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.utils.applyDialogRoundedBackground
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.setLayout
-import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class AiModelThinkingDialog() : BaseDialogFragment(R.layout.dialog_ai_model_thinking) {
-    constructor(sourceId: Long, model: String) : this() {
-        arguments = Bundle().apply {
-            putLong("id", sourceId)
-            putString("model", model)
-        }
+    constructor(model: String, config: AiModelThinking) : this() {
+        arguments = configBundle(model, config)
     }
 
     private val binding by viewBinding(DialogAiModelThinkingBinding::bind)
-    private val viewModel by viewModels<AiSourceEditViewModel>()
     private val modes = listOf("default", "enabled", "disabled")
     private val efforts = listOf("", "minimal", "low", "medium", "high", "xhigh", "max")
     private val formats = listOf("auto", "openai", "thinking", "qwen")
     private var modeIndex = 0
     private var effortIndex = 0
     private var formatIndex = 0
-    private var ready = false
 
     override fun onStart() {
         super.onStart()
@@ -47,23 +40,11 @@ class AiModelThinkingDialog() : BaseDialogFragment(R.layout.dialog_ai_model_thin
         binding.toolBar.subtitle = model
         binding.toolBar.inflateMenu(R.menu.save)
         binding.toolBar.menu.applyTint(requireContext())
-        binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = false
         binding.toolBar.setOnMenuItemClickListener {
-            if (it.itemId == R.id.menu_save && ready) {
-                binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = false
-                viewModel.saveModelThinking(
-                    requireArguments().getLong("id"), model,
-                    AiModelThinking(modes[modeIndex], efforts[effortIndex], formats[formatIndex]),
-                    success = {
-                        toastOnUi(R.string.action_save)
-                        dismissAllowingStateLoss()
-                    },
-                    error = { error ->
-                        binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = true
-                        toastOnUi(error.localizedMessage ?: getString(R.string.ai_thinking_save_failed))
-                    }
-                )
-            }
+            if (it.itemId != R.id.menu_save) return@setOnMenuItemClickListener false
+            val config = AiModelThinking(modes[modeIndex], efforts[effortIndex], formats[formatIndex])
+            parentFragmentManager.setFragmentResult(RESULT, configBundle(model, config))
+            dismissAllowingStateLoss()
             true
         }
         binding.tvMode.setOnClickListener {
@@ -84,25 +65,19 @@ class AiModelThinkingDialog() : BaseDialogFragment(R.layout.dialog_ai_model_thin
                 updateFields()
             }
         }
-        viewModel.initData(arguments) { source ->
-            val config = source.getModelThinking(model)
-            modeIndex = modes.indexOf(config.mode).coerceAtLeast(0)
-            effortIndex = efforts.indexOf(config.effort).coerceAtLeast(0)
-            formatIndex = formats.indexOf(config.format).coerceAtLeast(0)
-            savedInstanceState?.let {
-                modeIndex = it.getInt("modeIndex", modeIndex).coerceIn(modes.indices)
-                effortIndex = it.getInt("effortIndex", effortIndex).coerceIn(efforts.indices)
-                formatIndex = it.getInt("formatIndex", formatIndex).coerceIn(formats.indices)
-            }
-            ready = true
-            binding.toolBar.menu.findItem(R.id.menu_save).isEnabled = true
-            updateFields()
+        val config = readConfig(requireArguments())
+        modeIndex = modes.indexOf(config.mode).coerceAtLeast(0)
+        effortIndex = efforts.indexOf(config.effort).coerceAtLeast(0)
+        formatIndex = formats.indexOf(config.format).coerceAtLeast(0)
+        savedInstanceState?.let {
+            modeIndex = it.getInt("modeIndex", modeIndex).coerceIn(modes.indices)
+            effortIndex = it.getInt("effortIndex", effortIndex).coerceIn(efforts.indices)
+            formatIndex = it.getInt("formatIndex", formatIndex).coerceIn(formats.indices)
         }
         updateFields()
     }
 
     private fun selector(title: Int, options: Int, onSelected: (Int) -> Unit) {
-        if (!ready) return
         requireContext().selector(getString(title), resources.getStringArray(options).toList()) { _, index ->
             onSelected(index)
         }
@@ -112,7 +87,7 @@ class AiModelThinkingDialog() : BaseDialogFragment(R.layout.dialog_ai_model_thin
         binding.tvMode.setText(resources.getStringArray(R.array.ai_thinking_modes)[modeIndex])
         binding.tvEffort.setText(resources.getStringArray(R.array.ai_thinking_efforts)[effortIndex])
         binding.tvFormat.setText(resources.getStringArray(R.array.ai_thinking_formats)[formatIndex])
-        binding.tvEffort.isEnabled = ready && modes[modeIndex] == "enabled"
+        binding.tvEffort.isEnabled = modes[modeIndex] == "enabled"
         binding.tvHint.setText(if (formats[formatIndex] == "qwen")
             R.string.ai_thinking_qwen_hint else R.string.ai_thinking_hint)
     }
@@ -122,5 +97,20 @@ class AiModelThinkingDialog() : BaseDialogFragment(R.layout.dialog_ai_model_thin
         outState.putInt("modeIndex", modeIndex)
         outState.putInt("effortIndex", effortIndex)
         outState.putInt("formatIndex", formatIndex)
+    }
+
+    companion object {
+        const val RESULT = "aiModelThinking"
+
+        fun readConfig(bundle: Bundle) = AiModelThinking(
+            bundle.getString("mode", "default"), bundle.getString("effort", ""), bundle.getString("format", "auto")
+        )
+
+        private fun configBundle(model: String, config: AiModelThinking) = Bundle().apply {
+            putString("model", model)
+            putString("mode", config.mode)
+            putString("effort", config.effort)
+            putString("format", config.format)
+        }
     }
 }

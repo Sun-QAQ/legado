@@ -23,17 +23,22 @@ internal object AgentModelPreferences {
     }
 
     fun resolve(context: Context, personaId: Long?, suppliers: List<AiSource>): AiSource? {
-        val enabled = suppliers.filter { it.enabled }
         val choice = personaId?.let {
             GSON.fromJsonObject<Choice>(context.getPrefString(key(it))).getOrNull()
         }
-        val chosen = enabled.firstOrNull { it.id == choice?.supplierId }
+        return resolve(suppliers, context.getPrefLong(PreferKey.aiSupplierId), choice?.supplierId, choice?.model)
+    }
+
+    fun resolve(suppliers: List<AiSource>, defaultId: Long, preferredId: Long?, preferredModel: String?): AiSource? {
+        val enabled = suppliers.filter { it.enabled }
+        val usable = enabled.filter { it.enabledModels == null || it.getConversationModels().isNotEmpty() }
+        val chosen = usable.firstOrNull { it.id == preferredId }
         if (chosen != null) {
-            return choice?.model?.takeIf { it.isNotBlank() }?.let { chosen.copy(model = it) } ?: chosen
+            return chosen.copy(model = chosen.resolveModel(preferredModel))
         }
-        val defaultId = context.getPrefLong(PreferKey.aiSupplierId)
-        return enabled.firstOrNull { it.id == defaultId }
-            ?: enabled.firstOrNull { it.model.isNotBlank() }
-            ?: enabled.firstOrNull()
+        val fallback = usable.firstOrNull { it.id == defaultId }
+            ?: usable.firstOrNull { it.resolveModel().isNotBlank() }
+            ?: usable.firstOrNull()
+        return fallback?.copy(model = fallback.resolveModel())
     }
 }

@@ -55,7 +55,7 @@ class AiSourceAdapter(
         }
         binding.tvName.text = prefix + item.name
         binding.tvName.setTextColor(if (item.id == currentId) context.accentColor else context.primaryTextColor)
-        binding.tvModel.text = item.model.ifBlank {
+        binding.tvModel.text = item.resolveModel().ifBlank {
             context.getString(R.string.ai_source_model)
         }
         binding.swtEnabled.isChecked = item.enabled
@@ -85,8 +85,7 @@ class AiSourceAdapter(
         popupMenu.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.menu_select_source_model -> callBack.select(source)
-                R.id.menu_fetch_models -> callBack.fetchModels(source)
-                R.id.menu_model_thinking -> callBack.configureThinking(source)
+                R.id.menu_model_config -> callBack.configureModels(source)
                 R.id.menu_del -> callBack.delete(source)
             }
             true
@@ -98,8 +97,7 @@ class AiSourceAdapter(
         fun enable(enabled: Boolean, aiSource: AiSource)
         fun edit(aiSource: AiSource)
         fun select(aiSource: AiSource)
-        fun fetchModels(aiSource: AiSource)
-        fun configureThinking(aiSource: AiSource)
+        fun configureModels(aiSource: AiSource)
         fun delete(aiSource: AiSource)
     }
 

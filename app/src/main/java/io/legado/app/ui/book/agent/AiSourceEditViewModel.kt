@@ -14,6 +14,7 @@ import io.legado.app.utils.GSON
 class AiSourceEditViewModel(app: Application) : BaseViewModel(app) {
 
     var id: Long? = null
+    private var fetchedModelsJson: String? = null
 
     fun initData(arguments: Bundle?, success: (aiSource: AiSource) -> Unit) {
         execute {
@@ -32,8 +33,16 @@ class AiSourceEditViewModel(app: Application) : BaseViewModel(app) {
 
     fun save(aiSource: AiSource, success: (() -> Unit)? = null) {
         id = aiSource.id
+        val fetchedModels = fetchedModelsJson
         execute {
-            appDb.aiSourceDao.insert(aiSource)
+            appDb.runInTransaction {
+                val current = appDb.aiSourceDao.get(aiSource.id)
+                appDb.aiSourceDao.insert(if (current == null) aiSource else aiSource.copy(
+                    models = fetchedModels ?: current.models,
+                    modelThinking = current.modelThinking,
+                    enabledModels = current.enabledModels
+                ))
+            }
         }.onSuccess {
             success?.invoke()
         }
@@ -70,11 +79,7 @@ class AiSourceEditViewModel(app: Application) : BaseViewModel(app) {
         execute {
             AiSourceHelper.fetchModels(aiSource)
         }.onSuccess {
-            val newSource = aiSource.copy(
-                models = GSON.toJson(it),
-                lastUpdateTime = System.currentTimeMillis()
-            )
-            appDb.aiSourceDao.insert(newSource)
+            fetchedModelsJson = GSON.toJson(it)
             success.invoke(it)
         }.onError {
             error.invoke(it)

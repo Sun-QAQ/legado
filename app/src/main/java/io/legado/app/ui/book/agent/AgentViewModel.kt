@@ -228,6 +228,7 @@ class AgentViewModel @JvmOverloads constructor(
 
     internal fun selectModel(source: AiSource, model: String) {
         if (!source.enabled || isHermes) return
+        if (source.enabledModels != null && model !in source.getConversationModels()) return
         AgentModelPreferences.select(context, _currentPersonaId.value, source.id, model)
         _selectedSource.value = source.copy(model = model)
         scheduleConversationSave()

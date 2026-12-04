@@ -77,6 +77,7 @@ class AiChatController(private val hermesConnectionId: String? = null) {
         }
         val suppliers = withContext(Dispatchers.IO) {
             sources.map { source -> async {
+                if (source.enabledModels != null) return@async AiChatPayload.supplier(source)
                 var modelError: String? = null
                 val models = try {
                     withTimeout(15000) { AiSourceHelper.fetchModels(source) }.also {
@@ -91,6 +92,7 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                 AiChatPayload.supplier(source, models + listOfNotNull(selectedModel), modelError)
             } }.awaitAll()
         }
+        availableModels.clear()
         suppliers.forEach { payload ->
             @Suppress("UNCHECKED_CAST")
             val models = payload["models"] as List<String>
@@ -173,13 +175,14 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                 val requestedModel = text("model")
                 val current = agent.selectedSource.value?.takeIf { it.id == source.id }?.model
                 if (requestedModel.isNotBlank()) {
-                    check(
-                        requestedModel in availableModels[source.id].orEmpty() ||
-                            requestedModel in source.getModelList() || requestedModel == source.model ||
-                            requestedModel == current
-                    ) { "模型列表已变更，请刷新页面重新选择" }
+                    val models = source.getConversationModels(
+                        source.getModelList() + availableModels[source.id].orEmpty() + listOfNotNull(current)
+                    )
+                    check(requestedModel in models) { "模型列表已变更，请刷新页面重新选择" }
                 }
-                agent.selectModel(source, requestedModel.ifBlank { current?.ifBlank { source.model } ?: source.model })
+                val model = source.resolveModel(requestedModel.ifBlank { current.orEmpty() })
+                check(model.isNotBlank()) { "请先为供应商勾选可用模型" }
+                agent.selectModel(source, model)
             }
             "persona" -> {
                 check(!agent.waiting.value) { "生成时不能切换角色" }

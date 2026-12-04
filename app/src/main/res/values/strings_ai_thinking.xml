@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_model_thinking">Model thinking settings</string>
+    <string name="ai_model_config">Model configuration</string>
+    <string name="ai_model_config_help">Checked models appear in AI chat.</string>
+    <string name="ai_model_config_thinking">Thinking</string>
+    <string name="ai_model_config_thinking_for">Thinking settings for %1$s</string>
+    <string name="ai_model_config_source_missing">The AI supplier is no longer available</string>
+    <string name="ai_model_config_save_failed">Failed to save model configuration</string>
+    <string name="ai_model_config_empty_result">The supplier returned no models</string>
+    <string name="ai_model_config_none_checked">No models are checked for this supplier</string>
     <string name="ai_thinking_default_short">Default</string>
     <string name="ai_thinking_level_short">Thinking: %1$s</string>
     <string name="ai_thinking_for_model">Thinking level for %1$s: %2$s. Tap to configure</string>

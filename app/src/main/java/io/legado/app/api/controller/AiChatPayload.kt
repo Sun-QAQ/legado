@@ -6,8 +6,8 @@ import io.legado.app.ui.book.agent.AgentMessage
 /** 显式白名单，避免供应商密钥、请求头及工具调试详情出现在 Web 响应中。 */
 internal object AiChatPayload {
     fun supplier(source: AiSource, models: List<String> = source.getModelList(), modelError: String? = null): Map<String, Any?> = mapOf(
-        "id" to source.id.toString(), "name" to source.name, "model" to source.model,
-        "models" to (listOf(source.model) + models).filter { it.isNotBlank() }.distinct(),
+        "id" to source.id.toString(), "name" to source.name, "model" to source.resolveModel(),
+        "models" to source.getConversationModels(models),
         "modelError" to modelError
     )
 

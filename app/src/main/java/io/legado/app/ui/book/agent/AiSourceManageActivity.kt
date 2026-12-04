@@ -67,12 +67,9 @@ class AiSourceManageActivity :
     }
 
     override fun select(aiSource: AiSource) {
-        val models = buildList {
-            aiSource.model.takeIf { it.isNotBlank() }?.let(::add)
-            addAll(aiSource.getModelList().filter { it.isNotBlank() })
-        }.distinct()
+        val models = aiSource.getConversationModels()
         if (models.isEmpty()) {
-            toastOnUi(R.string.ai_source_no_models)
+            toastOnUi(if (aiSource.enabledModels == null) R.string.ai_source_no_models else R.string.ai_model_config_none_checked)
             return
         }
         selector(getString(R.string.ai_source_select_model), models) { _, index ->
@@ -83,31 +80,8 @@ class AiSourceManageActivity :
         }
     }
 
-    override fun fetchModels(aiSource: AiSource) {
-        viewModel.fetchModels(
-            aiSource,
-            success = { models ->
-                toastOnUi(getString(R.string.fetch_models_success, models.size))
-            },
-            error = { throwable ->
-                toastOnUi(getString(
-                    R.string.fetch_models_fail,
-                    throwable.localizedMessage ?: throwable.javaClass.simpleName
-                ))
-            }
-        )
-    }
-
-    override fun configureThinking(aiSource: AiSource) {
-        val models = (listOf(aiSource.model) + aiSource.getModelList())
-            .filter { it.isNotBlank() }.distinct()
-        if (models.isEmpty()) {
-            toastOnUi(R.string.ai_source_no_models)
-            return
-        }
-        selector(getString(R.string.ai_source_select_model), models) { _, index ->
-            showDialogFragment(AiModelThinkingDialog(aiSource.id, models[index]))
-        }
+    override fun configureModels(aiSource: AiSource) {
+        showDialogFragment(AiModelConfigDialog(aiSource.id))
     }
 
     override fun delete(aiSource: AiSource) {

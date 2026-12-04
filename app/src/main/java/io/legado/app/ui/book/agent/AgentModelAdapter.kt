@@ -52,9 +52,12 @@ internal class AgentModelAdapter(
                 add(AgentModelItem.Supplier(source))
                 if (source.id in collapsedSupplierIds) return@forEach
                 val selectedModel = currentSource?.takeIf { it.id == source.id }?.model
-                val models = (listOf(source.model) + source.getModelList() + listOfNotNull(selectedModel))
-                    .filter { it.isNotBlank() }.distinct()
-                if (models.isEmpty()) add(AgentModelItem.Hint(context.getString(R.string.ai_source_no_models)))
+                val models = source.getConversationModels(source.getModelList() + listOfNotNull(selectedModel))
+                if (models.isEmpty()) {
+                    val hint = if (source.enabledModels == null) R.string.ai_source_no_models
+                        else R.string.ai_model_config_none_checked
+                    add(AgentModelItem.Hint(context.getString(hint)))
+                }
                 models.forEach { add(AgentModelItem.Model(source, it)) }
             }
             add(AgentModelItem.Manage)
