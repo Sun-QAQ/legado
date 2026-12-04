@@ -32,6 +32,7 @@ class HermesClientTest {
         val first = requests.first()
         val body = Buffer().also { first.body!!.writeTo(it) }.readUtf8()
         assertEquals("session-1", JsonParser.parseString(body).asJsonObject.string("session_id"))
+        assertNull(JsonParser.parseString(body).asJsonObject.string("instructions"))
         assertEquals("Bearer test-token", first.header("Authorization"))
         assertEquals("/p/demo/v1/runs", first.url.encodedPath)
         assertEquals(listOf("turn-1", "turn-1", null), requests.map { it.header("Idempotency-Key") })
@@ -130,6 +131,29 @@ class HermesClientTest {
         assertEquals(connection.credentialId, authorized.credentialId)
         assertNotEquals(authorized.credentialId, changed.credentialId)
         assertNotEquals(authorized.webKey, changed.webKey)
+    }
+
+    @Test
+    fun fishVoiceUsesTurnInstructionsInBothProtocols() = runBlocking {
+        val client = client { request ->
+            val payload = JsonParser.parseString(Buffer().also { request.body!!.writeTo(it) }.readUtf8()).asJsonObject
+            assertEquals("继续", payload.string("input"))
+            assertEquals(AgentSpeechText.fishInstructions, payload.string("instructions"))
+            if (request.url.encodedPath.endsWith("/runs")) {
+                response(request, """{"run_id":"123"}""")
+            } else {
+                response(request, """
+                    event: response.completed
+                    data: {"response":{"id":"r","output":[{"type":"message","content":[{"type":"output_text","text":"回复"}]}]}}
+
+                """.trimIndent() + "\n\n", "text/event-stream")
+            }
+        }
+        val turn = HermesPendingTurn("fish-turn", connection.credentialId, 0L, fishVoice = true)
+        val run = HermesConversation(connection.id, HermesProtocol.RUNS, "session-1")
+        val responses = run.copy(protocol = HermesProtocol.RESPONSES)
+        assertEquals("123", client.submitRun(run, turn, "继续"))
+        assertEquals("回复", client.awaitResponse(responses, turn, "继续", {}, {}).text)
     }
 
     private val connection = HermesConnection.create(

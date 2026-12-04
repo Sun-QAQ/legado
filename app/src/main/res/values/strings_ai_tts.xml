@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tts_config">TTS configuration</string>
+    <string name="ai_tts_add">Add TTS configuration</string>
+    <string name="ai_tts_edit">Edit TTS configuration</string>
+    <string name="ai_tts_fish">Fish Audio</string>
+    <string name="ai_tts_custom">Custom</string>
+    <string name="ai_tts_empty">Add a TTS configuration to enable voice replies.</string>
+    <string name="ai_tts_source_label">%1$s · %2$s</string>
+    <string name="ai_tts_source_options">Options for %1$s</string>
+    <string name="ai_tts_model">Synthesis model</string>
+    <string name="ai_tts_reference">Voice ID (optional)</string>
+    <string name="ai_tts_url">Synthesis endpoint URL</string>
+    <string name="ai_tts_secret_optional">API key (optional)</string>
+    <string name="ai_tts_headers">Request headers (JSON, optional)</string>
+    <string name="ai_tts_body">Request body (JSON)</string>
+    <string name="ai_tts_body_help">Use {{text}} inside a JSON string. The endpoint must accept POST and return audio directly.</string>
+    <string name="ai_tts_name_required">Enter a name.</string>
+    <string name="ai_tts_key_required">Enter your Fish Audio API key.</string>
+    <string name="ai_tts_invalid">Check the URL, API key and JSON fields.</string>
+    <string name="ai_tts_save_error">Could not save the TTS configuration.</string>
+    <string name="ai_tts_delete_prompt">Delete “%1$s”?</string>
+    <string name="ai_tts_delete_error">Could not delete the TTS configuration.</string>
+    <string name="ai_voice_reply">Voice replies</string>
+    <string name="ai_voice_enabled">Voice replies on</string>
+    <string name="ai_voice_disabled">Voice replies off</string>
+    <string name="ai_voice_http_error">Voice synthesis failed (HTTP %1$d).</string>
+    <string name="ai_voice_error">Could not synthesize or play the voice reply.</string>
+</resources>

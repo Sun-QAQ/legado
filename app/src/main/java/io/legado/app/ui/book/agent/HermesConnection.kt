@@ -183,5 +183,6 @@ internal data class HermesPendingTurn(
     val messageId: String,
     val credentialId: String,
     val submittedAt: Long,
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    val fishVoice: Boolean? = null
 )

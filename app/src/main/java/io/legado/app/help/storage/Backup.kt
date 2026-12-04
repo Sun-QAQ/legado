@@ -87,6 +87,7 @@ object Backup {
             "aiPresets.json",
             "aiImageSources.json",
             "aiSearchSources.json",
+            "aiTtsSources.json",
             DirectLinkUpload.ruleFileName,
             ReadBookConfig.configFileName,
             ReadBookConfig.shareConfigFileName,
@@ -178,6 +179,7 @@ object Backup {
         writeEncryptedListToJson(appDb.aiPresetDao.all, "aiPresets.json", aes)
         writeEncryptedListToJson(appDb.aiImageSourceDao.all, "aiImageSources.json", aes)
         writeEncryptedListToJson(appDb.aiSearchSourceDao.all, "aiSearchSources.json", aes)
+        writeEncryptedListToJson(appDb.aiTtsSourceDao.all(), "aiTtsSources.json", aes)
         currentCoroutineContext().ensureActive()
         GSON.toJson(ReadBookConfig.configList).let {
             FileUtils.createFileIfNotExist(backupPath + File.separator + ReadBookConfig.configFileName)

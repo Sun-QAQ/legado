@@ -22,6 +22,7 @@ import io.legado.app.data.dao.AiPresetDao
 import io.legado.app.data.dao.AiConversationDao
 import io.legado.app.data.dao.AiImageSourceDao
 import io.legado.app.data.dao.AiSearchSourceDao
+import io.legado.app.data.dao.AiTtsSourceDao
 import io.legado.app.data.dao.CacheDao
 import io.legado.app.data.dao.CookieDao
 import io.legado.app.data.dao.DictRuleDao
@@ -51,6 +52,7 @@ import io.legado.app.data.entities.AiPreset
 import io.legado.app.data.entities.AiConversation
 import io.legado.app.data.entities.AiImageSource
 import io.legado.app.data.entities.AiSearchSource
+import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.data.entities.Cache
 import io.legado.app.data.entities.Cookie
 import io.legado.app.data.entities.DictRule
@@ -83,7 +85,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 91,
+    version = 92,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -91,6 +93,7 @@ val appDb by lazy {
         RssStar::class, TxtTocRule::class, ReadRecord::class, ReadStat::class, HttpTTS::class, Cache::class,
         RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class, AiSource::class,
         AiPersona::class, AiPreset::class, AiConversation::class, AiImageSource::class, AiSearchSource::class,
+        AiTtsSource::class,
         ReadSession::class],
     views = [BookSourcePart::class],
     autoMigrations = [
@@ -141,6 +144,7 @@ val appDb by lazy {
         AutoMigration(from = 87, to = 88),
         AutoMigration(from = 89, to = 90),
         AutoMigration(from = 90, to = 91),
+        AutoMigration(from = 91, to = 92),
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -174,6 +178,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val aiConversationDao: AiConversationDao
     abstract val aiImageSourceDao: AiImageSourceDao
     abstract val aiSearchSourceDao: AiSearchSourceDao
+    abstract val aiTtsSourceDao: AiTtsSourceDao
 
     companion object {
 

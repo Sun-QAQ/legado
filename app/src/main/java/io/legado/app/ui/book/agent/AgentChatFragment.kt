@@ -56,9 +56,11 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.sample
@@ -227,6 +229,28 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 true
             } else {
                 false
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.setVoicePlaybackAvailable(true)
+                try {
+                    viewModel.voiceReply.collectLatest { reply ->
+                        if (reply != null) {
+                            try {
+                                AgentSpeechPlayer.play(requireContext(), reply)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: AiTtsHttpError) {
+                                toastOnUi(getString(R.string.ai_voice_http_error, e.status))
+                            } catch (_: Exception) {
+                                toastOnUi(R.string.ai_voice_error)
+                            }
+                        }
+                    }
+                } finally {
+                    viewModel.setVoicePlaybackAvailable(false)
+                }
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -620,6 +644,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             menu.findItem(R.id.menu_new_chat).isVisible = viewModel.contactReady.value && contactAvailable
             menu.findItem(R.id.menu_manage_tools).isVisible = contactKey.hermesId == null
             menu.findItem(R.id.menu_manage_presets).isVisible = contactKey.hermesId == null
+            menu.findItem(R.id.menu_voice_reply).isChecked = viewModel.voiceRepliesEnabled
             menu.applyTint(requireContext())
             setOnMenuItemClickListener {
                 onChatOptionSelected(it.itemId)
@@ -652,6 +677,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             R.id.menu_manage_tools -> startActivity(
                 AiToolManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
             )
+            R.id.menu_voice_reply -> toggleVoiceReplies()
             R.id.menu_clear_chat -> {
                 alert(R.string.agent_clear_chat) {
                     setMessage(R.string.agent_clear_chat_confirm)
@@ -662,6 +688,32 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 }
             }
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
+        }
+    }
+
+    private fun toggleVoiceReplies() {
+        if (viewModel.voiceRepliesEnabled) {
+            viewModel.setVoiceRepliesEnabled(false)
+            toastOnUi(R.string.ai_voice_disabled)
+        } else {
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (!viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+                val source = try {
+                    AiTtsPreferences.active(requireContext())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    toastOnUi(R.string.ai_voice_error)
+                    return@launch
+                }
+                if (!viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+                if (source == null) {
+                    showDialogFragment<AiTtsConfigDialog>()
+                } else {
+                    viewModel.setVoiceRepliesEnabled(true)
+                    toastOnUi(R.string.ai_voice_enabled)
+                }
+            }
         }
     }
 

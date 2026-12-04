@@ -52,6 +52,7 @@ internal class HermesClient(
         val result = json(request("v1", "runs").post(body {
             addProperty("input", input)
             addProperty("session_id", conversation.sessionId)
+            if (turn.fishVoice == true) addProperty("instructions", AgentSpeechText.fishInstructions)
         }).header("Idempotency-Key", turn.messageId).build())
         return result.string("run_id") ?: throw IOException("Hermes 未返回 run_id")
     }
@@ -70,6 +71,7 @@ internal class HermesClient(
     fun responseEvents(conversation: HermesConversation, turn: HermesPendingTurn, input: String): Flow<HermesEvent> =
         events(request("v1", "responses").post(body {
             addProperty("input", input)
+            if (turn.fishVoice == true) addProperty("instructions", AgentSpeechText.fishInstructions)
             addProperty("stream", true)
             addProperty("store", true)
             conversation.previousResponseId?.let { addProperty("previous_response_id", it) }

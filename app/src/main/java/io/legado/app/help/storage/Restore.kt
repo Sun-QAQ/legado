@@ -15,6 +15,7 @@ import io.legado.app.data.entities.AiImageSource
 import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiPreset
 import io.legado.app.data.entities.AiSearchSource
+import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
@@ -237,6 +238,9 @@ restoreEncryptedList<AiImageSource>(path, "aiImageSources.json", aes, "AI图像�
 restoreEncryptedList<AiSearchSource>(path, "aiSearchSources.json", aes, "AI网络搜索配置") {
     it.forEach { source -> appDb.aiSearchSourceDao.insert(source) }
 }
+        restoreEncryptedList<AiTtsSource>(path, "aiTtsSources.json", aes, "AI语音合成配置") {
+            appDb.aiTtsSourceDao.restore(it)
+        }
         File(path, DirectLinkUpload.ruleFileName).takeIf {
             it.exists()
         }?.runCatching {

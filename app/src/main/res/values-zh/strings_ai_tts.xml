@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tts_config">TTS配置</string>
+    <string name="ai_tts_add">新增 TTS 配置</string>
+    <string name="ai_tts_edit">编辑 TTS 配置</string>
+    <string name="ai_tts_fish">Fish Audio</string>
+    <string name="ai_tts_custom">自定义</string>
+    <string name="ai_tts_empty">新增 TTS 配置后即可开启语音对话。</string>
+    <string name="ai_tts_source_label">%1$s · %2$s</string>
+    <string name="ai_tts_source_options">%1$s 的配置选项</string>
+    <string name="ai_tts_model">合成模型</string>
+    <string name="ai_tts_reference">音色 ID（可选）</string>
+    <string name="ai_tts_url">语音合成接口地址</string>
+    <string name="ai_tts_secret_optional">API 密钥（可选）</string>
+    <string name="ai_tts_headers">请求头（JSON，可选）</string>
+    <string name="ai_tts_body">请求体（JSON）</string>
+    <string name="ai_tts_body_help">在 JSON 字符串中使用 {{text}} 代表朗读文字。接口须接受 POST 请求并直接返回音频。</string>
+    <string name="ai_tts_name_required">请输入配置名称。</string>
+    <string name="ai_tts_key_required">请输入 Fish Audio API 密钥。</string>
+    <string name="ai_tts_invalid">请检查接口地址、API 密钥和 JSON 设置。</string>
+    <string name="ai_tts_save_error">保存 TTS 配置失败。</string>
+    <string name="ai_tts_delete_prompt">删除「%1$s」？</string>
+    <string name="ai_tts_delete_error">删除 TTS 配置失败。</string>
+    <string name="ai_voice_reply">语音对话</string>
+    <string name="ai_voice_enabled">已开启语音对话</string>
+    <string name="ai_voice_disabled">已关闭语音对话</string>
+    <string name="ai_voice_http_error">语音合成失败（HTTP %1$d）。</string>
+    <string name="ai_voice_error">语音合成或播放失败。</string>
+</resources>

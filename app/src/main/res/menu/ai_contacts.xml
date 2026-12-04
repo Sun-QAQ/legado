@@ -33,4 +33,9 @@
         android:title="@string/ai_search_source_manage"
         app:showAsAction="never" />
 
+    <item
+        android:id="@+id/menu_manage_tts"
+        android:title="@string/ai_tts_config"
+        app:showAsAction="never" />
+
 </menu>
