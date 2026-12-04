@@ -91,7 +91,7 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
         if (busy) return
         val draft = viewModel.draft ?: return
         draft.setAllChecked(enabled)
-        adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        adapter.notifyItemRangeChanged(0, adapter.itemCount, enabled)
     }
 
     private fun fetchModels() = runOperation(R.string.fetch_models_fail) {
@@ -159,8 +159,9 @@ class AiModelConfigDialog() : BaseDialogFragment(R.layout.dialog_ai_model_config
         override fun convert(
             holder: ItemViewHolder, binding: ItemAiModelConfigBinding, item: String, payloads: MutableList<Any>
         ) {
-            binding.cbModel.text = item
             binding.cbModel.isChecked = viewModel.draft?.isChecked(item) == true
+            if (payloads.isNotEmpty()) return
+            binding.cbModel.text = item
             binding.btnThinking.contentDescription = context.getString(R.string.ai_model_config_thinking_for, item)
         }
 
