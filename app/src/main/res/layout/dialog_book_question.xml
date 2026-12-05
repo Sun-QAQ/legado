@@ -55,7 +55,8 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/book_question_model"
             android:padding="18dp"
-            app:srcCompat="@drawable/ic_settings"
+            android:tooltipText="@string/book_question_model"
+            app:srcCompat="@drawable/ic_swap_horiz"
             app:tint="?android:attr/textColorSecondary" />
     </LinearLayout>
 

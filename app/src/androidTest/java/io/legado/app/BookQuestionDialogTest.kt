@@ -8,18 +8,115 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.NoMatchingViewException
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.gson.JsonParser
+import fi.iki.elonen.NanoHTTPD
+import io.legado.app.constant.PreferKey
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiSource
 import io.legado.app.ui.book.agent.BookQuestionDialog
 import io.legado.app.ui.book.read.ReadMenu
 import io.legado.app.ui.book.search.SearchActivity
+import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.dpToPx
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.hamcrest.Matcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class BookQuestionDialogTest {
+    @Test
+    fun choosingModelFromQuestionHeaderChangesRequestAndRemembersSelection() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.defaultSharedPreferences
+        val previousDefault = prefs.getLong(PreferKey.aiSupplierId, 0L)
+        val previousChoice = prefs.getString(PreferKey.aiBookQuestionModel, null)
+        val requests = LinkedBlockingQueue<Pair<String, String>>()
+        val server = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                val files = hashMapOf<String, String>()
+                session.parseBody(files)
+                val model = JsonParser.parseString(files.getValue("postData")).asJsonObject["model"].asString
+                requests.add(session.uri to model)
+                val reply = """{"choices":[{"delta":{"content":"合成问书回复"}}]}"""
+                return newFixedLengthResponse(Response.Status.OK, "text/event-stream", "data: $reply\n\ndata: [DONE]\n\n")
+            }
+        }
+        server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+        val now = System.currentTimeMillis() + 120000
+        val origin = "http://127.0.0.1:${server.listeningPort}"
+        val defaultSource = AiSource(now, "问书默认供应商", "$origin/default", model = "question-default",
+            lastUpdateTime = now + 1)
+        val selectedSource = AiSource(now + 1, "问书备选供应商", "$origin/selected", model = "question-other",
+            lastUpdateTime = now, enabledModels = """["question-other","question-selected"]""")
+        val selectedModel = "question-selected"
+
+        fun openQuestion(scenario: ActivityScenario<SearchActivity>) {
+            scenario.onActivity { activity ->
+                BookQuestionDialog.newInstance("模型测试书籍", "测试作者", "local://model-test", "章节", "摘录", 0)
+                    .showNow(activity.supportFragmentManager, "modelQuestionTest")
+            }
+        }
+
+        suspend fun awaitVisible(matcher: Matcher<View>) = withTimeout(5000) {
+            while (true) {
+                try {
+                    onView(matcher).check(matches(isDisplayed()))
+                    return@withTimeout
+                } catch (_: NoMatchingViewException) {
+                    delay(25)
+                }
+            }
+        }
+
+        try {
+            appDb.aiSourceDao.insert(defaultSource, selectedSource)
+            prefs.edit().putLong(PreferKey.aiSupplierId, defaultSource.id).remove(PreferKey.aiBookQuestionModel).apply()
+            ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
+                openQuestion(scenario)
+                onView(withId(R.id.btn_model)).perform(click())
+                awaitVisible(withText(selectedModel))
+                onView(withText(selectedModel)).perform(click())
+                onView(withId(R.id.btn_close)).perform(click())
+
+                openQuestion(scenario)
+                onView(withId(R.id.btn_model)).perform(click())
+                awaitVisible(withContentDescription("$selectedModel, ${context.getString(R.string.ai_source_current)}"))
+                onView(withText(R.string.cancel)).perform(click())
+                onView(withId(R.id.et_input)).perform(replaceText("这章讲了什么？"), closeSoftKeyboard())
+                onView(withId(R.id.btn_send)).perform(click())
+
+                assertEquals("/selected/chat/completions" to selectedModel, requests.poll(8, TimeUnit.SECONDS))
+                assertEquals(defaultSource.id, prefs.getLong(PreferKey.aiSupplierId, 0L))
+                assertEquals(defaultSource.model, appDb.aiSourceDao.get(defaultSource.id)?.model)
+                assertEquals(selectedSource.model, appDb.aiSourceDao.get(selectedSource.id)?.model)
+            }
+        } finally {
+            appDb.aiSourceDao.delete(defaultSource, selectedSource)
+            prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
+                .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
+            server.stop()
+        }
+    }
+
     @Test
     fun fiveReadingButtonsFitOnNarrowScreensWithAiOnTheRight() {
         ActivityScenario.launch(SearchActivity::class.java).use { scenario ->

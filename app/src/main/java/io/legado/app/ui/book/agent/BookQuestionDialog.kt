@@ -26,8 +26,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
-import io.legado.app.constant.AppLog
-import io.legado.app.data.appDb
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.DialogBookQuestionBinding
 import io.legado.app.lib.theme.ThemePalette
@@ -40,9 +38,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 
@@ -102,7 +97,7 @@ class BookQuestionDialog : BaseDialogFragment(R.layout.dialog_book_question) {
         viewModel.bookQuestionContext = context
         binding.tvBook.text = getString(R.string.book_question_book, context.name)
         binding.btnClose.setOnClickListener { dismiss() }
-        binding.btnModel.setOnClickListener { startActivity<AiSourceManageActivity>() }
+        binding.btnModel.setOnClickListener { showDialogFragment<BookQuestionModelDialog>() }
         val palette = ThemePalette(requireContext())
         binding.inputBar.background = rounded(palette.surface, 16)
         binding.btnSend.backgroundTintList = ColorStateList.valueOf(palette.accent)
@@ -162,12 +157,6 @@ class BookQuestionDialog : BaseDialogFragment(R.layout.dialog_book_question) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    appDb.aiSourceDao.observeAll()
-                        .catch { AppLog.put("获取问书 AI 模型失败", it) }
-                        .flowOn(Dispatchers.IO)
-                        .collect { sources -> viewModel.restoreSupplier(sources.filter { it.enabled }) }
-                }
-                launch {
                     viewModel.messages.collect {
                         adapter.setItems(it)
                         updateWelcome()
@@ -181,6 +170,7 @@ class BookQuestionDialog : BaseDialogFragment(R.layout.dialog_book_question) {
                 }
                 launch {
                     viewModel.waiting.collect { waiting ->
+                        binding.btnModel.isEnabled = !waiting
                         binding.btnSend.setImageResource(if (waiting) R.drawable.ic_stop_black_24dp else R.drawable.ic_book_question_send)
                         binding.btnSend.contentDescription = getString(if (waiting) R.string.agent_interrupt else R.string.agent_send)
                         for (i in 0 until binding.quickActions.childCount) {

@@ -16,16 +16,15 @@ internal object AgentModelPreferences {
         @SerializedName("model") val model: String
     )
 
-    private fun key(personaId: Long) = "${PreferKey.aiPersonaModel}.$personaId"
+    private fun key(personaId: Long?) =
+        personaId?.let { "${PreferKey.aiPersonaModel}.$it" } ?: PreferKey.aiBookQuestionModel
 
-    fun select(context: Context, personaId: Long, supplierId: Long, model: String) {
+    fun select(context: Context, personaId: Long?, supplierId: Long, model: String) {
         context.putPrefString(key(personaId), GSON.toJson(Choice(supplierId, model)))
     }
 
     fun resolve(context: Context, personaId: Long?, suppliers: List<AiSource>): AiSource? {
-        val choice = personaId?.let {
-            GSON.fromJsonObject<Choice>(context.getPrefString(key(it))).getOrNull()
-        }
+        val choice = GSON.fromJsonObject<Choice>(context.getPrefString(key(personaId))).getOrNull()
         return resolve(suppliers, context.getPrefLong(PreferKey.aiSupplierId), choice?.supplierId, choice?.model)
     }
 

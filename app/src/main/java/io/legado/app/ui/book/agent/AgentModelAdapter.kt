@@ -22,11 +22,11 @@ internal sealed interface AgentModelItem {
     data object Manage : AgentModelItem
 }
 
-/** 在输入栏上方按供应商分组显示模型，长列表由 RecyclerView 按需加载。 */
+/** 按供应商分组显示模型，长列表由 RecyclerView 按需加载。 */
 internal class AgentModelAdapter(
     context: Context,
     private val select: (AiSource, String) -> Unit,
-    private val manage: () -> Unit
+    private val manage: (() -> Unit)? = null
 ) : RecyclerAdapter<AgentModelItem, ItemAgentModelBinding>(context) {
 
     private var currentSource: AiSource? = null
@@ -60,7 +60,7 @@ internal class AgentModelAdapter(
                 }
                 models.forEach { add(AgentModelItem.Model(source, it)) }
             }
-            add(AgentModelItem.Manage)
+            if (manage != null) add(AgentModelItem.Manage)
         })
     }
 
@@ -122,7 +122,7 @@ internal class AgentModelAdapter(
                     renderGroups()
                 }
                 is AgentModelItem.Model -> select(item.source, item.name)
-                AgentModelItem.Manage -> manage()
+                AgentModelItem.Manage -> manage?.invoke()
                 else -> Unit
             }
         }

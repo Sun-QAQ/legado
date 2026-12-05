@@ -12,5 +12,5 @@
     <string name="book_question_suggestion_summary">当前章节主要讲了什么？</string>
     <string name="book_question_suggestion_people">目前有哪些重要人物或核心观点？</string>
     <string name="book_question_suggestion_details">当前章节有哪些值得留意的细节？</string>
-    <string name="book_question_model">AI 模型设置</string>
+    <string name="book_question_model">选择模型</string>
 </resources>

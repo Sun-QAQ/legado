@@ -304,11 +304,12 @@ class AgentViewModel @JvmOverloads constructor(
     private var savedSourceResult: String? = null
     private val readingTools by lazy { ReadingTools(context) }
     internal var bookQuestionContext: BookQuestionContext? = null
+    private val modelPersonaId get() = _currentPersonaId.value.takeIf { bookQuestionContext == null }
 
     internal fun selectModel(source: AiSource, model: String) {
         if (!source.enabled || isHermes) return
         if (source.enabledModels != null && model !in source.getConversationModels()) return
-        AgentModelPreferences.select(context, _currentPersonaId.value, source.id, model)
+        AgentModelPreferences.select(context, modelPersonaId, source.id, model)
         _selectedSource.value = source.copy(model = model)
         scheduleConversationSave()
     }
@@ -318,9 +319,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     internal fun restoreSupplier(suppliers: List<AiSource>): AiSource? =
-        AgentModelPreferences.resolve(
-            context, _currentPersonaId.value.takeIf { bookQuestionContext == null }, suppliers
-        ).also { _selectedSource.value = it }
+        AgentModelPreferences.resolve(context, modelPersonaId, suppliers).also { _selectedSource.value = it }
 
     fun selectPersona(id: Long, name: String, prompt: String) {
         if (!canSelectPersona(id)) return
