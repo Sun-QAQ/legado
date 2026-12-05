@@ -15,6 +15,9 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.databinding.DialogAgentTtsConfigBinding
 import io.legado.app.lib.dialogs.selector
+import io.legado.app.lib.theme.Selector
+import io.legado.app.lib.theme.accentColor
+import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.applyRoundedWindowBackground
 import io.legado.app.utils.startActivity
 import kotlinx.coroutines.flow.catch
@@ -48,10 +51,19 @@ class AgentTtsConfigDialog : DialogFragment() {
             .create()
         dialog.setOnShowListener {
             dialog.applyRoundedWindowBackground()
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                startActivity<AiTtsManageActivity>()
+            val accent = dialog.context.accentColor
+            val buttonColors = Selector.colorBuild()
+                .setDefaultColor(accent)
+                .setPressedColor(ColorUtils.darkenColor(accent))
+                .setDisabledColor(ColorUtils.adjustAlpha(accent, 0.38f))
+                .create()
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(buttonColors)
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
+                setTextColor(buttonColors)
+                setOnClickListener { startActivity<AiTtsManageActivity>() }
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(buttonColors)
                 isEnabled = false
                 setOnClickListener {
                     AiTtsPreferences.saveContact(requireContext(), contactKey, choice)

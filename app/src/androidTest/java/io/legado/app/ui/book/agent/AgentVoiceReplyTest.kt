@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -41,6 +43,7 @@ import io.legado.app.data.entities.AiPersona
 import io.legado.app.data.entities.AiSource
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.data.entities.AiTtsVoice
+import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.dpToPx
@@ -134,6 +137,39 @@ class AgentVoiceReplyTest {
         onView(withId(R.id.tts_voice_name)).perform(replaceText(name), closeSoftKeyboard())
         onView(withId(R.id.tts_voice_reference)).perform(replaceText(referenceId), closeSoftKeyboard())
         onView(withText(context.getString(R.string.action_save))).perform(click())
+    }
+
+    @Test
+    fun assistantVoiceConfigButtonsFollowThemeAccent() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val originalAccent = ThemeStore.accentColor(context)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                for (accent in listOf(Color.rgb(156, 57, 86), Color.rgb(21, 111, 90))) {
+                    lateinit var fragment: AgentTtsConfigDialog
+                    scenario.onActivity { activity ->
+                        ThemeStore.editTheme(activity).accentColor(accent).apply()
+                        fragment = AgentTtsConfigDialog().apply {
+                            arguments = bundleOf("personaId" to Long.MAX_VALUE)
+                            showNow(activity.supportFragmentManager, null)
+                        }
+                    }
+                    instrumentation.waitForIdleSync()
+                    scenario.onActivity {
+                        val dialog = fragment.requireDialog() as AlertDialog
+                        assertRoundedWindow(dialog)
+                        for (id in listOf(
+                            AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE
+                        )) {
+                            assertEquals(accent, dialog.getButton(id).textColors.defaultColor)
+                        }
+                        fragment.dismissNow()
+                    }
+                }
+            }
+        } finally {
+            ThemeStore.editTheme(context).accentColor(originalAccent).apply()
+        }
     }
 
     @Test
