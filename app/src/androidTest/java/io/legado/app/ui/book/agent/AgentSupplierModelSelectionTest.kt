@@ -130,13 +130,15 @@ class AgentSupplierModelSelectionTest {
         val second = AiSource(id = now + 1, name = "供应商乙", model = "model-c", lastUpdateTime = now + 1)
         val disabled = AiSource(id = now + 2, name = "停用供应商", model = "hidden", enabled = false)
         val unconfigured = AiSource(id = now + 3, name = "未配置供应商", lastUpdateTime = now + 2)
+        val unchecked = AiSource(id = now + 4, name = "未勾选供应商", model = "unchecked",
+            lastUpdateTime = now + 3, enabledModels = "[]")
         val persona = AiPersona(id = now, name = "Model test contact", prompt = "Synthetic test")
         lateinit var fragment: AgentChatFragment
         lateinit var agent: AgentViewModel
         lateinit var label: TextView
         try {
             appDb.aiPersonaDao.insert(persona)
-            appDb.aiSourceDao.insert(first, second, disabled, unconfigured)
+            appDb.aiSourceDao.insert(first, second, disabled, unconfigured, unchecked)
             context.putPrefLong(PreferKey.aiSupplierId, first.id)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
@@ -162,12 +164,15 @@ class AgentSupplierModelSelectionTest {
                     val list = modelList(fragment)
                     val adapter = list.adapter as AgentModelAdapter
                     val rows = (0 until adapter.itemCount).map { adapter.getItem(it) }
-                    assertFalse(rows.filterIsInstance<AgentModelItem.Supplier>().any { it.source.id == disabled.id })
+                    val suppliers = rows.filterIsInstance<AgentModelItem.Supplier>().map { it.source.id }
+                    assertTrue(second.id in suppliers)
+                    assertFalse(disabled.id in suppliers)
+                    assertFalse(unconfigured.id in suppliers)
+                    assertFalse(unchecked.id in suppliers)
                     val firstIndex = rows.indexOfFirst { it is AgentModelItem.Supplier && it.source.id == first.id }
                     assertEquals("model-a", (rows[firstIndex + 1] as AgentModelItem.Model).name)
                     assertEquals("model-b", (rows[firstIndex + 2] as AgentModelItem.Model).name)
                     assertEquals(2, rows.filterIsInstance<AgentModelItem.Model>().count { it.source.id == first.id })
-                    assertTrue(rows.any { it is AgentModelItem.Hint && it.text == context.getString(R.string.ai_source_no_models) })
                     val panelBounds = android.graphics.Rect()
                     val labelBounds = android.graphics.Rect()
                     assertTrue(list.getGlobalVisibleRect(panelBounds))
@@ -343,7 +348,7 @@ class AgentSupplierModelSelectionTest {
             }
         } finally {
             appDb.aiPersonaDao.delete(persona.id)
-            appDb.aiSourceDao.delete(first, second, disabled, unconfigured)
+            appDb.aiSourceDao.delete(first, second, disabled, unconfigured, unchecked)
             context.removePref("${PreferKey.aiPersonaModel}.${persona.id}")
             context.putPrefLong(PreferKey.aiSupplierId, previousSupplier)
         }

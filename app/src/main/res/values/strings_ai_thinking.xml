@@ -10,7 +10,6 @@
     <string name="ai_model_config_source_missing">The AI supplier is no longer available</string>
     <string name="ai_model_config_save_failed">Failed to save model configuration</string>
     <string name="ai_model_config_empty_result">The supplier returned no models</string>
-    <string name="ai_model_config_none_checked">No models are checked for this supplier</string>
     <string name="ai_thinking_default_short">Default</string>
     <string name="ai_thinking_level_short">Thinking: %1$s</string>
     <string name="ai_thinking_for_model">Thinking level for %1$s: %2$s. Tap to configure</string>

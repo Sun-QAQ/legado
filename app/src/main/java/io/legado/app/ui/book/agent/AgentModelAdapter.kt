@@ -47,19 +47,15 @@ internal class AgentModelAdapter(
 
     private fun renderGroups() {
         setItems(buildList {
-            if (sources.isEmpty()) add(AgentModelItem.Hint(context.getString(R.string.agent_no_supplier)))
             sources.forEach { source ->
-                add(AgentModelItem.Supplier(source))
-                if (source.id in collapsedSupplierIds) return@forEach
                 val selectedModel = currentSource?.takeIf { it.id == source.id }?.model
                 val models = source.getConversationModels(source.getModelList() + listOfNotNull(selectedModel))
-                if (models.isEmpty()) {
-                    val hint = if (source.enabledModels == null) R.string.ai_source_no_models
-                        else R.string.ai_model_config_none_checked
-                    add(AgentModelItem.Hint(context.getString(hint)))
-                }
+                if (models.isEmpty()) return@forEach
+                add(AgentModelItem.Supplier(source))
+                if (source.id in collapsedSupplierIds) return@forEach
                 models.forEach { add(AgentModelItem.Model(source, it)) }
             }
+            if (isEmpty()) add(AgentModelItem.Hint(context.getString(R.string.agent_no_supplier)))
             if (manage != null) add(AgentModelItem.Manage)
         })
     }

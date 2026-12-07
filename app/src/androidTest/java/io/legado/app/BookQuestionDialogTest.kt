@@ -7,6 +7,7 @@ import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
@@ -25,6 +26,8 @@ import fi.iki.elonen.NanoHTTPD
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiSource
+import io.legado.app.ui.book.agent.AgentModelAdapter
+import io.legado.app.ui.book.agent.AgentModelItem
 import io.legado.app.ui.book.agent.BookQuestionDialog
 import io.legado.app.ui.book.read.ReadMenu
 import io.legado.app.ui.book.search.SearchActivity
@@ -35,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.hamcrest.Matcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +71,8 @@ class BookQuestionDialogTest {
             lastUpdateTime = now + 1)
         val selectedSource = AiSource(now + 1, "问书备选供应商", "$origin/selected", model = "question-other",
             lastUpdateTime = now, enabledModels = """["question-other","question-selected"]""")
+        val uncheckedSource = AiSource(now + 2, "问书未勾选供应商", model = "question-unchecked",
+            lastUpdateTime = now + 2, enabledModels = "[]")
         val selectedModel = "question-selected"
 
         fun openQuestion(scenario: ActivityScenario<SearchActivity>) {
@@ -88,12 +94,20 @@ class BookQuestionDialogTest {
         }
 
         try {
-            appDb.aiSourceDao.insert(defaultSource, selectedSource)
+            appDb.aiSourceDao.insert(defaultSource, selectedSource, uncheckedSource)
             prefs.edit().putLong(PreferKey.aiSupplierId, defaultSource.id).remove(PreferKey.aiBookQuestionModel).apply()
             ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
                 openQuestion(scenario)
                 onView(withId(R.id.btn_model)).perform(click())
                 awaitVisible(withText(selectedModel))
+                onView(withId(R.id.model_list)).check { view, exception ->
+                    if (exception != null) throw exception
+                    val adapter = (view as RecyclerView).adapter as AgentModelAdapter
+                    val suppliers = (0 until adapter.itemCount)
+                        .mapNotNull { (adapter.getItem(it) as? AgentModelItem.Supplier)?.source?.id }
+                    assertTrue(selectedSource.id in suppliers)
+                    assertFalse(uncheckedSource.id in suppliers)
+                }
                 onView(withText(selectedModel)).perform(click())
                 onView(withId(R.id.btn_close)).perform(click())
 
@@ -110,7 +124,7 @@ class BookQuestionDialogTest {
                 assertEquals(selectedSource.model, appDb.aiSourceDao.get(selectedSource.id)?.model)
             }
         } finally {
-            appDb.aiSourceDao.delete(defaultSource, selectedSource)
+            appDb.aiSourceDao.delete(defaultSource, selectedSource, uncheckedSource)
             prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
                 .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
             server.stop()

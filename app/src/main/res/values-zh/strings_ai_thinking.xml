@@ -10,7 +10,6 @@
     <string name="ai_model_config_source_missing">AI 供应商已不存在</string>
     <string name="ai_model_config_save_failed">模型配置保存失败</string>
     <string name="ai_model_config_empty_result">供应商未返回模型</string>
-    <string name="ai_model_config_none_checked">此供应商未勾选任何模型</string>
     <string name="ai_thinking_default_short">默认</string>
     <string name="ai_thinking_level_short">思考：%1$s</string>
     <string name="ai_thinking_for_model">%1$s的思考等级：%2$s，点击配置</string>
