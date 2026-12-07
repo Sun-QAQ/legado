@@ -18,11 +18,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:contentDescription="@string/agent_back_to_contacts"
+        android:src="@drawable/ic_arrow_back"
         android:theme="?attr/actionBarStyle"
         app:layout_constraintBottom_toTopOf="@id/agent_header_actions_bottom"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:srcCompat="@drawable/ic_arrow_back"
         app:tint="@color/primaryText" />
 
     <LinearLayout

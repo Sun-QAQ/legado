@@ -17,6 +17,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.result.PickVisualMediaRequest
@@ -24,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.children
 import androidx.core.view.drawToBitmap
 import androidx.fragment.app.FragmentManager
@@ -454,6 +456,11 @@ class AiPersonaAvatarTest {
         assertEquals(options.top, back.top)
         assertEquals(options.width(), back.width())
         assertEquals(options.height(), back.height())
+        val backButton = chat.findViewById<ImageView>(R.id.agent_back_to_contacts)
+        val expectedArrow = checkNotNull(backButton.context.getDrawable(R.drawable.ic_arrow_back))
+        val expectedIcon = expectedArrow.toBitmap().extractAlpha()
+        val backIcon = backButton.drawable.toBitmap().extractAlpha()
+        assertTrue("The back button should display the back arrow", expectedIcon.sameAs(backIcon))
         assertTrue(name.top < avatar.bottom && avatar.bottom < name.centerY())
         assertTrue(chat.findViewById<View>(R.id.agent_title_avatar).z > chat.findViewById<View>(R.id.tv_agent_persona).z)
         assertTrue(back.right <= name.left && name.right <= options.left)
