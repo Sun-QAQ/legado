@@ -54,6 +54,13 @@ class OpenCodeGoTest {
     }
 
     @Test
+    fun `空密钥与空自定义鉴权头不会生成 Authorization`() {
+        val source = AiSource(baseUrl = OpenCodeGo.BASE_URL, apiKey = " ", headers = """{"authorization":" "}""")
+        val headers = AiSourceHelper.requestHeaders(source, "conversation-a")
+        assertFalse(headers.keys.any { it.equals("Authorization", ignoreCase = true) })
+    }
+
+    @Test
     fun `Go 拒绝请求时只使用已知的本地错误提示`() {
         assertEquals(R.string.ai_opencode_go_upstream_blocked, OpenCodeGo.accessError(
             """{"error":{"type":"AuthError","message":"Request blocked by upstream provider."}}"""

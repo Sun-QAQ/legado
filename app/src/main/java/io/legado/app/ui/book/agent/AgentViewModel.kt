@@ -2972,13 +2972,16 @@ class AgentViewModel @JvmOverloads constructor(
     ): T {
         supplier.getModelThinking().applyTo(body, supplier.baseUrl, supplier.model)
         val openCodeGo = OpenCodeGo.matches(supplier.baseUrl)
+        val headers = AiSourceHelper.requestHeaders(
+            supplier, _currentConversationId.value ?: openCodeGoSessionId
+        )
+        if (openCodeGo && headers["Authorization"].isNullOrBlank()) {
+            error(getString(R.string.ai_opencode_go_missing_key))
+        }
         val client = (if (openCodeGo) OpenCodeGo.httpClient else okHttpClient).newBuilder()
             .callTimeout(180, TimeUnit.SECONDS)
             .readTimeout(180, TimeUnit.SECONDS)
             .build()
-        val headers = AiSourceHelper.requestHeaders(
-            supplier, _currentConversationId.value ?: openCodeGoSessionId
-        )
         val startedAt = System.nanoTime()
         val httpCode = AtomicReference<Int?>()
         try {
