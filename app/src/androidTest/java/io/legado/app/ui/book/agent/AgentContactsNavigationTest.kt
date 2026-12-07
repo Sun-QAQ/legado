@@ -146,7 +146,10 @@ class AgentContactsNavigationTest {
                     val agent = checkNotNull(chatModel(activity, firstKey))
                     val chat = checkNotNull(agentView(activity, firstKey))
                     val name = chat.findViewById<TextView>(R.id.tv_agent_persona)
+                    val overflow = chat.findViewById<View>(R.id.agent_chat_options)
                     assertEquals(first.name, name.text.toString())
+                    assertTrue(overflow.getGlobalVisibleRect(Rect()))
+                    assertEquals(contactsOverflowSize, Size(overflow.width, overflow.height))
                     assertShortChatAtBottom(chat.findViewById(R.id.recycler_view))
                     assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertTrue(systemPrompt(agent).contains(first.prompt))
@@ -163,9 +166,6 @@ class AgentContactsNavigationTest {
                     assertFalse(agent.matchesContact(appDb.aiConversationDao.summary(other.id)!!))
                     activity.findViewById<EditText>(R.id.et_input).setText("保留甲的草稿")
                     capture(activity, "agent_chat_preview.png")
-                    val overflow = chat.findViewById<View>(R.id.agent_chat_options)
-                    assertTrue(overflow.getGlobalVisibleRect(Rect()))
-                    assertEquals(contactsOverflowSize, Size(overflow.width, overflow.height))
                     assertTrue(overflow.performClick())
                 }
                 awaitPopupItem(R.string.agent_chat_history)
@@ -633,9 +633,10 @@ class AgentContactsNavigationTest {
         activity.supportFragmentManager.findFragmentByTag(key.tag)?.view
 
     private fun systemPrompt(agent: AgentViewModel): String {
-        val build = AgentViewModel::class.java.getDeclaredMethod("buildChatRequest", AiSource::class.java, List::class.java)
-            .apply { isAccessible = true }
-        val body = build.invoke(agent, AiSource(model = "synthetic"), emptyList<AgentChatTurn>()) as JsonObject
+        val build = AgentViewModel::class.java.getDeclaredMethod(
+            "buildChatRequest", AiSource::class.java, List::class.java, Boolean::class.javaPrimitiveType
+        ).apply { isAccessible = true }
+        val body = build.invoke(agent, AiSource(model = "synthetic"), emptyList<AgentChatTurn>(), false) as JsonObject
         return body.getAsJsonArray("messages")[0].asJsonObject.get("content").asString
     }
 
