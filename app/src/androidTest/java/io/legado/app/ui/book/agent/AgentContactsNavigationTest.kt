@@ -111,6 +111,15 @@ class AgentContactsNavigationTest {
                         preview(activity, first.name) == "${newest.title}的回复" &&
                         preview(activity, second.name) == other.title
                 }
+                await {
+                    val contacts = activity.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
+                    val toolbar = contacts.requireView().findViewById<TitleBar>(R.id.title_bar).toolbar
+                    val menu = toolbar.children.filterIsInstance<ActionMenuView>().firstOrNull()
+                    val overflow = menu?.children?.firstOrNull {
+                        (it.layoutParams as ActionMenuView.LayoutParams).isOverflowButton
+                    }
+                    overflow?.getGlobalVisibleRect(contactsOverflowBounds) == true
+                }
                 for (title in configurationTitles) {
                     instrumentation.runOnMainSync {
                         val contacts = activity.supportFragmentManager.fragments.filterIsInstance<AgentFragment>().single()
@@ -123,10 +132,6 @@ class AgentContactsNavigationTest {
                     pressBack()
                 }
                 instrumentation.runOnMainSync {
-                    val toolbar = activity.findViewById<TitleBar>(R.id.title_bar).toolbar
-                    val menu = toolbar.children.filterIsInstance<ActionMenuView>().single()
-                    val overflow = menu.children.single { (it.layoutParams as ActionMenuView.LayoutParams).isOverflowButton }
-                    assertTrue(overflow.getGlobalVisibleRect(contactsOverflowBounds))
                     capture(activity, "agent_contacts_preview.png")
                     activity.findViewById<EditText>(R.id.contact_search).setText("联系人甲")
                 }
