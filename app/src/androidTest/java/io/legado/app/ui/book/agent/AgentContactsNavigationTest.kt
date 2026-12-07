@@ -7,7 +7,6 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.SystemClock
-import android.util.Size
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -92,7 +91,7 @@ class AgentContactsNavigationTest {
             R.string.ai_source_manage, R.string.ai_image_source_manage, R.string.ai_search_source_manage
         )
         lateinit var activity: MainActivity
-        lateinit var contactsOverflowSize: Size
+        val contactsOverflowBounds = Rect()
         try {
             prefs.edit().putBoolean(PreferKey.showAi, true)
                 .putLong(PreferKey.aiSupplierId, supplier.id).putLong(PreferKey.aiPersonaId, second.id).apply()
@@ -127,7 +126,7 @@ class AgentContactsNavigationTest {
                     val toolbar = activity.findViewById<TitleBar>(R.id.title_bar).toolbar
                     val menu = toolbar.children.filterIsInstance<ActionMenuView>().single()
                     val overflow = menu.children.single { (it.layoutParams as ActionMenuView.LayoutParams).isOverflowButton }
-                    contactsOverflowSize = Size(overflow.width, overflow.height)
+                    assertTrue(overflow.getGlobalVisibleRect(contactsOverflowBounds))
                     capture(activity, "agent_contacts_preview.png")
                     activity.findViewById<EditText>(R.id.contact_search).setText("联系人甲")
                 }
@@ -147,9 +146,10 @@ class AgentContactsNavigationTest {
                     val chat = checkNotNull(agentView(activity, firstKey))
                     val name = chat.findViewById<TextView>(R.id.tv_agent_persona)
                     val overflow = chat.findViewById<View>(R.id.agent_chat_options)
+                    val overflowBounds = Rect()
                     assertEquals(first.name, name.text.toString())
-                    assertTrue(overflow.getGlobalVisibleRect(Rect()))
-                    assertEquals(contactsOverflowSize, Size(overflow.width, overflow.height))
+                    assertTrue(overflow.getGlobalVisibleRect(overflowBounds))
+                    assertEquals(contactsOverflowBounds, overflowBounds)
                     assertShortChatAtBottom(chat.findViewById(R.id.recycler_view))
                     assertFalse(activity.findViewById<View>(R.id.bottom_navigation_container).isVisible)
                     assertTrue(systemPrompt(agent).contains(first.prompt))
