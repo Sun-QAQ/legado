@@ -1,9 +1,11 @@
 package io.legado.app.ui.book.agent
 
+import androidx.annotation.StringRes
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import io.legado.app.BuildConfig
+import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.utils.GSON
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -33,6 +35,21 @@ internal object OpenCodeGo {
         return when (url.encodedPath.trimEnd('/')) {
             "/inference/go/openai/v1", "/zen/go/v1" -> true
             else -> false
+        }
+    }
+
+    @StringRes
+    fun accessError(body: String?): Int {
+        val error = body?.let {
+            runCatching { JsonParser.parseString(it).asJsonObject.getAsJsonObject("error") }.getOrNull()
+        }
+        val type = (error?.get("type") as? JsonPrimitive)?.asString
+        val message = (error?.get("message") as? JsonPrimitive)?.asString
+        return when {
+            type == "EntitlementError" -> R.string.ai_opencode_go_entitlement_error
+            message?.trim()?.removeSuffix(".")?.equals("Request blocked by upstream provider", ignoreCase = true) == true ->
+                R.string.ai_opencode_go_upstream_blocked
+            else -> R.string.ai_opencode_go_access_error
         }
     }
 

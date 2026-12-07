@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.agent
 
+import io.legado.app.R
 import io.legado.app.data.entities.AiSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +15,10 @@ class OpenCodeGoTest {
         assertEquals("https://opencode.ai/inference/go/openai/v1", OpenCodeGo.BASE_URL)
         assertEquals("https://opencode.ai/inference/go/v1/models", AiSourceHelper.modelListUrl(OpenCodeGo.BASE_URL))
         assertEquals(OpenCodeGo.MODELS_URL, AiSourceHelper.modelListUrl("https://opencode.ai/zen/go/v1/"))
+        assertEquals("${OpenCodeGo.BASE_URL}/chat/completions",
+            AiSourceHelper.chatCompletionsUrl("https://opencode.ai/zen/go/v1/"))
+        assertEquals("https://api.deepseek.com/v1/chat/completions",
+            AiSourceHelper.chatCompletionsUrl("https://api.deepseek.com/v1/"))
         assertEquals("https://api.deepseek.com/v1/models", AiSourceHelper.modelListUrl("https://api.deepseek.com/v1/"))
         assertFalse(OpenCodeGo.matches("https://opencode.ai.example.com/inference/go/openai/v1"))
         assertFalse(OpenCodeGo.matches("https://opencode.ai/inference/openai/v1"))
@@ -33,6 +38,33 @@ class OpenCodeGoTest {
             mapOf("Authorization" to "Bearer test-key"),
             AiSourceHelper.requestHeaders(source.copy(baseUrl = "https://example.test/v1"), "conversation-a")
         )
+    }
+
+    @Test
+    fun `自定义鉴权头与密钥只产生一个有效请求头`() {
+        val source = AiSource(baseUrl = OpenCodeGo.BASE_URL, apiKey = "  bearer  test-key  ")
+        val custom = AiSourceHelper.requestHeaders(source.copy(headers = """{"authorization":"Bearer override"}"""))
+        assertEquals(mapOf("Authorization" to "Bearer override"), custom.filterKeys {
+            it.equals("Authorization", ignoreCase = true)
+        })
+        val fallback = AiSourceHelper.requestHeaders(source.copy(headers = """{"authorization":" "}"""))
+        assertEquals(mapOf("Authorization" to "Bearer test-key"), fallback.filterKeys {
+            it.equals("Authorization", ignoreCase = true)
+        })
+    }
+
+    @Test
+    fun `Go 拒绝请求时只使用已知的本地错误提示`() {
+        assertEquals(R.string.ai_opencode_go_upstream_blocked, OpenCodeGo.accessError(
+            """{"error":{"type":"AuthError","message":"Request blocked by upstream provider."}}"""
+        ))
+        assertEquals(R.string.ai_opencode_go_entitlement_error, OpenCodeGo.accessError(
+            """{"error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}"""
+        ))
+        assertEquals(R.string.ai_opencode_go_access_error, OpenCodeGo.accessError(
+            """{"error":{"type":"AuthError","message":"unsanitized error"}}"""
+        ))
+        assertEquals(R.string.ai_opencode_go_access_error, OpenCodeGo.accessError("<html>Bad gateway</html>"))
     }
 
     @Test

@@ -10,6 +10,10 @@
     <string name="ai_model_config_source_missing">AI 供应商已不存在</string>
     <string name="ai_model_config_save_failed">模型配置保存失败</string>
     <string name="ai_model_config_empty_result">供应商未返回模型</string>
+    <string name="agent_api_access_error">HTTP %1$d。请检查供应商的 API 密钥和所选模型的访问权限。</string>
+    <string name="ai_opencode_go_access_error">HTTP %1$d。请检查 OpenCode Go 的 API 密钥，以及工作区是否允许使用所选模型。</string>
+    <string name="ai_opencode_go_entitlement_error">HTTP %1$d。OpenCode Go 提示此密钥没有 Go 订阅权限。请使用有权限的密钥或切换供应商。</string>
+    <string name="ai_opencode_go_upstream_blocked">HTTP %1$d。上游供应商拒绝了此次请求，请切换到支持此类对话的供应商。</string>
     <string name="ai_thinking_default_short">默认</string>
     <string name="ai_thinking_level_short">思考：%1$s</string>
     <string name="ai_thinking_for_model">%1$s的思考等级：%2$s，点击配置</string>

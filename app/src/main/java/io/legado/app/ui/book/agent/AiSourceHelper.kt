@@ -31,16 +31,21 @@ object AiSourceHelper {
 
     internal fun requestHeaders(aiSource: AiSource, sessionId: String? = null): Map<String, String> {
         val headers = HashMap(aiSource.getHeaderMap())
-        if (aiSource.apiKey.isNotBlank() && !headers.containsKey("Authorization")) {
-            headers["Authorization"] = if (aiSource.apiKey.startsWith("Bearer ")) {
-                aiSource.apiKey
-            } else {
-                "Bearer ${aiSource.apiKey}"
-            }
+        val authorizationKeys = headers.keys.filter { it.equals("Authorization", ignoreCase = true) }
+        val customAuth = headers["Authorization"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: authorizationKeys.firstNotNullOfOrNull { headers[it]?.trim()?.takeIf { value -> value.isNotEmpty() } }
+        authorizationKeys.forEach { headers.remove(it) }
+        val apiKey = aiSource.apiKey.trim()
+        val authorization = customAuth ?: apiKey.takeIf { it.isNotEmpty() }?.let {
+            if (it.startsWith("Bearer ", ignoreCase = true)) "Bearer ${it.substring(7).trimStart()}" else "Bearer $it"
         }
+        if (authorization != null) headers["Authorization"] = authorization
         if (OpenCodeGo.matches(aiSource.baseUrl)) OpenCodeGo.addHeaders(headers, sessionId)
         return headers
     }
+
+    internal fun chatCompletionsUrl(baseUrl: String): String =
+        (if (OpenCodeGo.matches(baseUrl)) OpenCodeGo.BASE_URL else baseUrl.trimEnd('/')) + "/chat/completions"
 
     internal fun modelListUrl(baseUrl: String): String = if (OpenCodeGo.matches(baseUrl)) {
         OpenCodeGo.MODELS_URL

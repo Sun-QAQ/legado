@@ -10,6 +10,10 @@
     <string name="ai_model_config_source_missing">The AI supplier is no longer available</string>
     <string name="ai_model_config_save_failed">Failed to save model configuration</string>
     <string name="ai_model_config_empty_result">The supplier returned no models</string>
+    <string name="agent_api_access_error">HTTP %1$d. Check the supplier API key and access to the selected model.</string>
+    <string name="ai_opencode_go_access_error">HTTP %1$d. Check the OpenCode Go API key and whether the workspace allows this model.</string>
+    <string name="ai_opencode_go_entitlement_error">HTTP %1$d. OpenCode Go says this key does not have access through a Go subscription. Use a key with access or switch suppliers.</string>
+    <string name="ai_opencode_go_upstream_blocked">HTTP %1$d. The upstream provider rejected this request. Try another supplier that supports this conversation.</string>
     <string name="ai_thinking_default_short">Default</string>
     <string name="ai_thinking_level_short">Thinking: %1$s</string>
     <string name="ai_thinking_for_model">Thinking level for %1$s: %2$s. Tap to configure</string>

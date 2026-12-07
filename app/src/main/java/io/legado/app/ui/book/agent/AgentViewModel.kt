@@ -2865,14 +2865,12 @@ class AgentViewModel @JvmOverloads constructor(
 
     private suspend fun chatCompletion(supplier: AiSource, body: JsonObject): JsonObject =
         readChatResponse(supplier, body) { response ->
+            if (!response.isSuccessful) throw AiApiException(response.code)
             val json = response.body.text().takeIf { it.isNotBlank() }?.let {
                 runCatching { JsonParser.parseString(it) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
             } ?: throw invalidResponseException(response.code)
             if (json.get("error")?.isJsonNull == false) {
-                throw AiApiException("HTTP ${response.code}")
-            }
-            if (!response.isSuccessful) {
-                throw AiApiException(parseApiError(response.code))
+                throw AiApiException(response.code)
             }
             val choice = json.get("choices")?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()
                 ?.takeIf { it.isJsonObject }?.asJsonObject ?: throw invalidResponseException(response.code)
@@ -2891,6 +2889,7 @@ class AgentViewModel @JvmOverloads constructor(
         return try {
             doChatCompletionStream(supplier, streamingBody, onDelta)
         } catch (e: AiApiException) {
+            if (e.isAccessError) throw e
             try {
                 chatCompletion(supplier, body.deepCopy().apply { remove("stream") })
             } catch (e2: AiApiException) {
@@ -2935,7 +2934,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun readChatStream(response: Response, onDelta: (String) -> Boolean): JsonObject {
-        if (!response.isSuccessful) throw AiApiException(parseApiError(response.code))
+        if (!response.isSuccessful) throw AiApiException(response.code)
         val contentBuilder = StringBuilder()
         val reasoningBuilder = StringBuilder()
         val toolCallAccumulator = StreamingToolCallAccumulator()
@@ -2985,10 +2984,19 @@ class AgentViewModel @JvmOverloads constructor(
         try {
             return AiHttp.read(client, {
                 addHeaders(headers)
-                url(supplier.baseUrl.trimEnd('/') + "/chat/completions")
+                url(AiSourceHelper.chatCompletionsUrl(supplier.baseUrl))
                 post(body.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
             }) { response ->
                 httpCode.set(response.code)
+                if (response.code == 401 || response.code == 403) {
+                    val message = if (openCodeGo) {
+                        val errorBody = runCatching { response.peekBody(8192L).string() }.getOrNull()
+                        OpenCodeGo.accessError(errorBody)
+                    } else {
+                        R.string.agent_api_access_error
+                    }
+                    throw AiApiException(response.code, getString(message, response.code))
+                }
                 readResponse(response)
             }
         } finally {
@@ -3001,14 +3009,9 @@ class AgentViewModel @JvmOverloads constructor(
         return Exception(prefix + getString(R.string.agent_invalid_response))
     }
 
-    /**
-     * 错误信息只保留 HTTP 状态码，避免服务端响应正文进入日志。
-     */
-    private fun parseApiError(code: Int): String {
-        return "HTTP $code"
+    private class AiApiException(val status: Int, message: String = "HTTP $status") : Exception(message) {
+        val isAccessError get() = status == 401 || status == 403
     }
-
-    private class AiApiException(message: String) : Exception(message)
 
     private fun logChatMetadata(
         model: String,

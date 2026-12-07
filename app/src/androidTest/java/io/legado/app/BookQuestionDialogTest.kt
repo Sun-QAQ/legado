@@ -82,17 +82,6 @@ class BookQuestionDialogTest {
             }
         }
 
-        suspend fun awaitVisible(matcher: Matcher<View>) = withTimeout(5000) {
-            while (true) {
-                try {
-                    onView(matcher).check(matches(isDisplayed()))
-                    return@withTimeout
-                } catch (_: NoMatchingViewException) {
-                    delay(25)
-                }
-            }
-        }
-
         try {
             appDb.aiSourceDao.insert(defaultSource, selectedSource, uncheckedSource)
             prefs.edit().putLong(PreferKey.aiSupplierId, defaultSource.id).remove(PreferKey.aiBookQuestionModel).apply()
@@ -128,6 +117,56 @@ class BookQuestionDialogTest {
             prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
                 .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
             server.stop()
+        }
+    }
+
+    @Test
+    fun unauthorizedQuestionShowsAccessErrorWithoutResending() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.defaultSharedPreferences
+        val previousDefault = prefs.getLong(PreferKey.aiSupplierId, 0L)
+        val previousChoice = prefs.getString(PreferKey.aiBookQuestionModel, null)
+        val authorization = LinkedBlockingQueue<String>()
+        val server = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                authorization.add(session.headers["authorization"].orEmpty())
+                return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "application/json",
+                    """{"error":{"message":"synthetic provider error"}}""")
+            }
+        }
+        server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+        val source = AiSource(name = "问书鉴权测试", baseUrl = "http://127.0.0.1:${server.listeningPort}",
+            apiKey = "synthetic-key", model = "question-test")
+        try {
+            appDb.aiSourceDao.insert(source)
+            prefs.edit().putLong(PreferKey.aiSupplierId, source.id).remove(PreferKey.aiBookQuestionModel).apply()
+            ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    BookQuestionDialog.newInstance("鉴权测试书籍", "测试作者", "local://auth-test", "章节", "摘录", 0)
+                        .showNow(activity.supportFragmentManager, "authQuestionTest")
+                }
+                onView(withId(R.id.et_input)).perform(replaceText("这章讲了什么？"), closeSoftKeyboard())
+                onView(withId(R.id.btn_send)).perform(click())
+                awaitVisible(withText("${source.name}: ${context.getString(R.string.agent_api_access_error, 401)}"))
+                assertEquals("Bearer synthetic-key", authorization.poll(2, TimeUnit.SECONDS))
+                assertTrue(authorization.isEmpty())
+            }
+        } finally {
+            appDb.aiSourceDao.delete(source)
+            prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
+                .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
+            server.stop()
+        }
+    }
+
+    private suspend fun awaitVisible(matcher: Matcher<View>) = withTimeout(5000) {
+        while (true) {
+            try {
+                onView(matcher).check(matches(isDisplayed()))
+                return@withTimeout
+            } catch (_: NoMatchingViewException) {
+                delay(25)
+            }
         }
     }
 
