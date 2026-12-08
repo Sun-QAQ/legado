@@ -698,7 +698,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         val context = requireContext()
         val config = AgentCallTranscriptionConfig.read(context)
         if (!config.valid()) {
-            showDialogFragment<AgentCallSettingsDialog>()
+            startActivity<AgentCallSettingsActivity>()
             return
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {

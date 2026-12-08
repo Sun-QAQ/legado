@@ -130,6 +130,12 @@ class AgentContactsNavigationTest {
                     awaitPopupItem(title)
                     onView(withText(title)).inRoot(isPlatformPopup()).perform(click())
                     onView(withText(title)).check(matches(isDisplayed()))
+                    if (title == R.string.agent_call_settings) {
+                        onView(withId(R.id.stt_endpoint)).check(matches(isDisplayed()))
+                        onView(withId(R.id.stt_model)).check(matches(isDisplayed()))
+                        onView(withId(R.id.stt_key)).check(matches(isDisplayed()))
+                        onView(withId(R.id.menu_save)).check(matches(isDisplayed()))
+                    }
                     pressBack()
                 }
                 instrumentation.runOnMainSync {
