@@ -109,7 +109,7 @@ class BookQuestionDialogTest {
                 openQuestion(scenario)
                 onView(withId(R.id.btn_model)).perform(click())
                 awaitVisible(withContentDescription("$selectedModel, ${context.getString(R.string.ai_source_current)}"))
-                onView(withText(R.string.cancel)).perform(click())
+                onView(withText(R.string.ok)).perform(click())
                 onView(withId(R.id.et_input)).perform(replaceText("这章讲了什么？"), closeSoftKeyboard())
                 onView(withId(R.id.btn_send)).perform(click())
 
@@ -168,7 +168,7 @@ class BookQuestionDialogTest {
                 onView(withId(R.id.tv_thinking_value)).check(matches(withText(R.string.ai_thinking_default_short)))
                 onView(withId(R.id.seek_thinking)).perform(setSeekBarProgress(5))
                 awaitVisible(withText(highLabel))
-                onView(withText(R.string.cancel)).perform(click())
+                onView(withText(R.string.ok)).perform(click())
 
                 onView(withId(R.id.et_input)).perform(replaceText("分析这一章"), closeSoftKeyboard())
                 onView(withId(R.id.btn_send)).perform(click())

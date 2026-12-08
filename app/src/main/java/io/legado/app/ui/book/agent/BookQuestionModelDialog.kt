@@ -91,7 +91,7 @@ class BookQuestionModelDialog : DialogFragment() {
         }
         return builder.setTitle(R.string.book_question_model)
             .setView(binding.root)
-            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok, null)
             .create().also { dialog -> dialog.setOnShowListener { dialog.applyTint() } }
     }
 
