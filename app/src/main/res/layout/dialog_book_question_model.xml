@@ -60,7 +60,8 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="8dp"
             android:max="7"
-            android:paddingVertical="8dp" />
+            android:paddingVertical="8dp"
+            android:tickMark="@drawable/ic_seek_tick_dot" />
 
         <LinearLayout
             android:layout_width="match_parent"
