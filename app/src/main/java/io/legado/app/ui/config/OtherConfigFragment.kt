@@ -155,8 +155,7 @@ class OtherConfigFragment : PreferenceFragment(),
 
             PreferKey.clearWebViewData -> clearWebViewData()
             "eyePageRecalibrate" -> {
-                ReadBookConfig.eyePageCalibration = null
-                appCtx.toastOnUi(R.string.eye_page_recalibrate_ready)
+                clearEyePageCalibration()
                 return true
             }
             "localPassword" -> alertLocalPassword()
@@ -301,6 +300,16 @@ class OtherConfigFragment : PreferenceFragment(),
         alert(R.string.clear_webview_data, R.string.sure_del) {
             okButton {
                 viewModel.clearWebViewData()
+            }
+            noButton()
+        }
+    }
+
+    private fun clearEyePageCalibration() {
+        alert(R.string.eye_page_recalibrate, R.string.eye_page_recalibrate_confirm) {
+            okButton {
+                ReadBookConfig.eyePageCalibration = null
+                appCtx.toastOnUi(R.string.eye_page_recalibrate_ready)
             }
             noButton()
         }

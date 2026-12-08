@@ -6,6 +6,7 @@
     <string name="eye_page_enable">开启眼动翻页</string>
     <string name="eye_page_recalibrate">眼动翻页重新校准</string>
     <string name="eye_page_recalibrate_summary">清除已保存的校准结果，下次在阅读界面开启眼动翻页时重新校准</string>
+    <string name="eye_page_recalibrate_confirm">是否清除已保存的眼动翻页校准结果？清除后下次在阅读界面开启眼动翻页时将重新校准。</string>
     <string name="eye_page_recalibrate_ready">校准结果已清除，请返回阅读界面开启眼动翻页进行重新校准</string>
     <string name="eye_page_permission_required">眼动翻页需要摄像头权限，请允许后重新开启</string>
     <string name="eye_page_unsupported">眼动翻页需要 Android 7.0 及以上系统和前置摄像头</string>
