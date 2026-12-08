@@ -71,11 +71,12 @@
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/agent_start_call"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        style="?attr/actionOverflowButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:contentDescription="@string/agent_call_title"
         android:src="@drawable/ic_agent_call"
+        android:theme="?attr/actionBarStyle"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@id/agent_header_actions_bottom"
         app:layout_constraintEnd_toStartOf="@id/agent_chat_options"
