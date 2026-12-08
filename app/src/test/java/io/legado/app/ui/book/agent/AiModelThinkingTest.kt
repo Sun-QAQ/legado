@@ -42,4 +42,25 @@ class AiModelThinkingTest {
         assertEquals("enabled", body.getAsJsonObject("thinking").get("type").asString)
         assertEquals("low", body.get("reasoning_effort").asString)
     }
+
+    @Test fun quickOptionsPreserveFormatAndMatchSelection() {
+        val current = AiModelThinking(mode = "enabled", effort = "high", format = "qwen")
+        val options = AgentThinkingOptions.options(current)
+        assertEquals(8, options.size)
+        assertTrue(options.all { it.format == "qwen" })
+        assertEquals(listOf("disabled", "default"), options.take(2).map { it.mode })
+        assertEquals(
+            listOf("minimal", "low", "medium", "high", "xhigh", "max"),
+            options.drop(2).map { it.effort }
+        )
+        val selected = options.filter { AgentThinkingOptions.isSelected(current, it) }
+        assertEquals(listOf(current), selected)
+    }
+
+    @Test fun legacyEnabledWithoutEffortMatchesDefaultOption() {
+        val legacy = AiModelThinking(mode = "enabled", effort = "", format = "auto")
+        val options = AgentThinkingOptions.options(legacy)
+        val selected = options.filter { AgentThinkingOptions.isSelected(legacy, it) }
+        assertEquals(listOf("default"), selected.map { it.mode })
+    }
 }

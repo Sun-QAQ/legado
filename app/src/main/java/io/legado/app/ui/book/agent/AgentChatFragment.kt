@@ -86,7 +86,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     private val viewModel by viewModels<AgentViewModel>()
     private val thinkingViewModel by viewModels<AiSourceEditViewModel>()
     private var currentThinkingSource: AiSource? = null
-    private val thinkingEfforts = listOf("", "minimal", "low", "medium", "high", "xhigh", "max")
     private var modelListBackCallback: OnBackPressedCallback? = null
     private val modelAdapter by lazy {
         AgentModelAdapter(requireContext(), select = { source, model ->
@@ -507,15 +506,8 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         modelListBackCallback?.isEnabled = binding.modelList.isVisible || binding.thinkingPanel.isVisible
     }
 
-    private fun thinkingLabel(config: AiModelThinking): String = when (config.mode) {
-        "disabled" -> resources.getStringArray(R.array.ai_thinking_modes)[2]
-        "enabled" -> {
-            val index = thinkingEfforts.indexOf(config.effort)
-            if (index > 0) resources.getStringArray(R.array.ai_thinking_efforts)[index]
-            else getString(R.string.ai_thinking_default_short)
-        }
-        else -> getString(R.string.ai_thinking_default_short)
-    }
+    private fun thinkingLabel(config: AiModelThinking): String =
+        AgentThinkingOptions.label(resources, config)
 
     private fun updateThinkingControl() {
         val source = currentThinkingSource
@@ -531,21 +523,13 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         binding.thinkingOptions.removeAllViews()
         val source = currentThinkingSource ?: return
         val config = source.getModelThinking()
-        val options = listOf(config.copy(mode = "disabled"), config.copy(mode = "default")) +
-            thinkingEfforts.drop(1).map { config.copy(mode = "enabled", effort = it) }
-        options.forEach { option ->
+        AgentThinkingOptions.options(config).forEach { option ->
             binding.thinkingOptions.addView(ItemAgentThinkingOptionBinding.inflate(
                 layoutInflater, binding.thinkingOptions, false
             ).root.apply {
                 id = View.generateViewId()
                 text = thinkingLabel(option)
-                // 旧配置中仅开启、未指定等级的情况，显示为默认，不改写已保存设置。
-                isChecked = if (config.mode == "enabled" && config.effort.isBlank()) {
-                    option.mode == "default"
-                } else {
-                    option.mode == config.mode &&
-                        (option.mode != "enabled" || option.effort == config.effort)
-                }
+                isChecked = AgentThinkingOptions.isSelected(config, option)
                 setOnClickListener {
                     if (binding.btnThinking.isEnabled && currentThinkingSource?.id == source.id &&
                         currentThinkingSource?.model == source.model) {

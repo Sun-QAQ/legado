@@ -14,6 +14,7 @@ import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -25,7 +26,9 @@ import com.google.gson.JsonParser
 import fi.iki.elonen.NanoHTTPD
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.AiModelThinking
 import io.legado.app.data.entities.AiSource
+import io.legado.app.utils.GSON
 import io.legado.app.ui.book.agent.AgentModelAdapter
 import io.legado.app.ui.book.agent.AgentModelItem
 import io.legado.app.ui.book.agent.BookQuestionDialog
@@ -114,6 +117,67 @@ class BookQuestionDialogTest {
             }
         } finally {
             appDb.aiSourceDao.delete(defaultSource, selectedSource, uncheckedSource)
+            prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
+                .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
+            server.stop()
+        }
+    }
+
+    @Test
+    fun configuringThinkingEffortInQuestionModelDialogUpdatesRequestAndPreservesFormat() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.defaultSharedPreferences
+        val previousDefault = prefs.getLong(PreferKey.aiSupplierId, 0L)
+        val previousChoice = prefs.getString(PreferKey.aiBookQuestionModel, null)
+        val bodies = LinkedBlockingQueue<String>()
+        val server = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                val files = hashMapOf<String, String>()
+                session.parseBody(files)
+                bodies.add(files.getValue("postData"))
+                val reply = """{"choices":[{"delta":{"content":"思考强度测试回复"}}]}"""
+                return newFixedLengthResponse(Response.Status.OK, "text/event-stream", "data: $reply\n\ndata: [DONE]\n\n")
+            }
+        }
+        server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+        val now = System.currentTimeMillis() + 180000
+        val model = "thinking-model"
+        val initialThinking = GSON.toJson(mapOf(model to AiModelThinking(mode = "default", effort = "", format = "openai")))
+        val source = AiSource(
+            id = now,
+            name = "问书思考测试供应商",
+            baseUrl = "http://127.0.0.1:${server.listeningPort}/v1",
+            model = model,
+            modelThinking = initialThinking,
+            lastUpdateTime = now
+        )
+        val highLabel = context.resources.getStringArray(R.array.ai_thinking_efforts)[4]
+        try {
+            appDb.aiSourceDao.insert(source)
+            prefs.edit().putLong(PreferKey.aiSupplierId, source.id).remove(PreferKey.aiBookQuestionModel).apply()
+            ActivityScenario.launch(SearchActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    BookQuestionDialog.newInstance("思考测试书籍", "测试作者", "local://thinking-test", "章节", "摘录", 0)
+                        .showNow(activity.supportFragmentManager, "thinkingQuestionTest")
+                }
+                onView(withId(R.id.btn_model)).perform(click())
+                awaitVisible(withId(R.id.thinking_section))
+                onView(withId(R.id.tv_thinking_model)).check(matches(withText(model)))
+                onView(withText(highLabel)).perform(scrollTo(), click())
+                awaitVisible(withContentDescription("$highLabel, ${context.getString(R.string.ai_source_current)}"))
+                onView(withText(R.string.cancel)).perform(click())
+
+                onView(withId(R.id.et_input)).perform(replaceText("分析这一章"), closeSoftKeyboard())
+                onView(withId(R.id.btn_send)).perform(click())
+
+                val body = JsonParser.parseString(bodies.poll(8, TimeUnit.SECONDS)).asJsonObject
+                assertEquals(model, body["model"].asString)
+                assertEquals("high", body["reasoning_effort"].asString)
+                val saved = appDb.aiSourceDao.get(source.id)!!.getModelThinking(model)
+                assertEquals(AiModelThinking(mode = "enabled", effort = "high", format = "openai"), saved)
+            }
+        } finally {
+            appDb.aiSourceDao.delete(source)
             prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
                 .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
             server.stop()
