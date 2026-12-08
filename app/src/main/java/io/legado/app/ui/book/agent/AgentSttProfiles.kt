@@ -16,9 +16,13 @@ internal class AgentCallTranscriptionConfig(
     val model: String = DEFAULT_MODEL,
     val key: String = ""
 ) {
+    val isHttp: Boolean
+        get() = url.startsWith("https://", ignoreCase = true)
+
     fun valid(): Boolean {
-        if (!url.startsWith("wss://", ignoreCase = true) || model.isBlank() || key.isBlank()) return false
-        val address = ("https://" + url.substring(6)).toHttpUrlOrNull() ?: return false
+        if ((!url.startsWith("wss://", ignoreCase = true) && !isHttp) || model.isBlank() || key.isBlank()) return false
+        val normalized = if (isHttp) url else "https://" + url.substring(6)
+        val address = normalized.toHttpUrlOrNull() ?: return false
         return address.username.isEmpty() && address.password.isEmpty() && address.fragment == null &&
             key.all { it.code in 33..126 }
     }
@@ -39,6 +43,8 @@ internal data class AgentSttPreset(
 )
 
 internal object AgentSttPresets {
+    private const val COHERE_URL = "https://api.cohere.com/v2/audio/transcriptions"
+    private const val COHERE_MODEL = "cohere-transcribe-03-2026"
     private const val DASHSCOPE_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime"
     private const val DASHSCOPE_MODEL = "qwen3-asr-flash-realtime"
     private const val TOGETHER_URL = "wss://api.together.ai/v1/realtime?intent=transcription"
@@ -48,6 +54,7 @@ internal object AgentSttPresets {
 
     fun list(dashScopeLabel: String, customLabel: String): List<AgentSttPreset> = listOf(
         AgentSttPreset("OpenAI", AgentCallTranscriptionConfig.DEFAULT_URL, AgentCallTranscriptionConfig.DEFAULT_MODEL),
+        AgentSttPreset("Cohere Transcribe", COHERE_URL, COHERE_MODEL),
         AgentSttPreset(dashScopeLabel, DASHSCOPE_URL, DASHSCOPE_MODEL),
         AgentSttPreset("Together AI", TOGETHER_URL, TOGETHER_MODEL),
         AgentSttPreset("Vultr", VULTR_URL, VULTR_MODEL),
@@ -66,8 +73,12 @@ internal object AgentSttPresets {
     }
 
     private fun hostOf(url: String): String? {
-        if (!url.startsWith("wss://", ignoreCase = true)) return null
-        return ("https://" + url.substring(6)).toHttpUrlOrNull()?.host
+        val normalized = when {
+            url.startsWith("https://", ignoreCase = true) -> url
+            url.startsWith("wss://", ignoreCase = true) -> "https://" + url.substring(6)
+            else -> return null
+        }
+        return normalized.toHttpUrlOrNull()?.host
     }
 }
 

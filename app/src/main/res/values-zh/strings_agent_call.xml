@@ -11,10 +11,10 @@
     <string name="agent_stt_profile_options">%1$s的配置选项</string>
     <string name="agent_stt_delete_prompt">删除「%1$s」？</string>
     <string name="agent_call_settings_message">请填写实时语音识别接口和密钥。通话中的语音片段将交给该服务转写。</string>
-    <string name="agent_call_endpoint">安全 WebSocket 地址（wss://）</string>
+    <string name="agent_call_endpoint">语音识别接口地址（wss:// 或 https://）</string>
     <string name="agent_call_asr_model">语音识别模型</string>
     <string name="agent_call_api_key">语音识别密钥</string>
-    <string name="agent_call_settings_invalid">请填写有效的安全 WebSocket 地址、模型和密钥。</string>
+    <string name="agent_call_settings_invalid">请填写有效的接口地址（wss:// 或 https://）、模型和密钥。</string>
     <string name="agent_call_settings_failed">无法保存语音识别设置</string>
     <string name="agent_call_permission">请在系统设置中允许麦克风权限后再拨打语音通话。</string>
     <string name="agent_call_tts_required">请先为通话配置语音合成供应商。</string>

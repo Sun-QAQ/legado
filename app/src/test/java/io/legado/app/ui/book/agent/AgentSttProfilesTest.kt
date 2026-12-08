@@ -84,11 +84,31 @@ class AgentSttProfilesTest {
         )
         assertEquals("阿里云百炼", presets[dashScopeIndex].name)
 
+        val cohereConfig = AgentCallTranscriptionConfig(
+            "https://api.cohere.com/v2/audio/transcriptions",
+            "cohere-transcribe-03-2026",
+            "cohere-key"
+        )
+        assertTrue(cohereConfig.isHttp)
+        assertTrue(cohereConfig.valid())
+        val cohereIndex = AgentSttPresets.detectIndex(presets, cohereConfig, "自定义 Cohere")
+        assertEquals("Cohere Transcribe", presets[cohereIndex].name)
+
         val customIndex = AgentSttPresets.detectIndex(
             presets,
             AgentCallTranscriptionConfig("wss://speech.example/v1/realtime", "custom-asr", "key"),
             "自建服务"
         )
         assertEquals(presets.lastIndex, customIndex)
+    }
+
+    @Test
+    fun `wav encoding wraps pcm bytes with valid riff header`() {
+        val pcm = ByteArray(16) { it.toByte() }
+        val wav = AgentCallTranscriber.encodeWav(pcm, sampleRate = 24_000)
+        assertEquals(44 + pcm.size, wav.size)
+        assertEquals("RIFF", String(wav, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(wav, 8, 4, Charsets.US_ASCII))
+        assertEquals("data", String(wav, 36, 4, Charsets.US_ASCII))
     }
 }

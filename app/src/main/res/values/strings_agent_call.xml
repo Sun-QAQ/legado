@@ -11,10 +11,10 @@
     <string name="agent_stt_profile_options">Options for %1$s</string>
     <string name="agent_stt_delete_prompt">Delete “%1$s”?</string>
     <string name="agent_call_settings_message">Enter your Realtime transcription endpoint and API key. Speech from calls is sent to this provider for transcription.</string>
-    <string name="agent_call_endpoint">Secure WebSocket endpoint (wss://)</string>
+    <string name="agent_call_endpoint">Transcription endpoint (wss:// or https://)</string>
     <string name="agent_call_asr_model">Transcription model</string>
     <string name="agent_call_api_key">Transcription API key</string>
-    <string name="agent_call_settings_invalid">Enter a secure WebSocket endpoint, model, and API key.</string>
+    <string name="agent_call_settings_invalid">Enter a valid wss:// or https:// endpoint, model, and API key.</string>
     <string name="agent_call_settings_failed">Could not save transcription settings</string>
     <string name="agent_call_permission">Allow microphone access in Android settings to make a voice call.</string>
     <string name="agent_call_tts_required">Choose a voice provider before starting a call.</string>
