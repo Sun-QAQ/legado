@@ -1,10 +1,12 @@
 package io.legado.app.ui.book.agent
 
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModel
@@ -12,6 +14,8 @@ import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityAgentSttProfileEditBinding
 import io.legado.app.lib.dialogs.selector
+import io.legado.app.lib.theme.accentColor
+import io.legado.app.utils.openUrl
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -26,6 +30,7 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
             getString(R.string.ai_source_custom)
         )
     }
+    private var currentKeyUrl: String = ""
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         val profile = profileId?.let { id ->
@@ -37,6 +42,11 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
                 }
         }
         binding.titleBar.setTitle(if (profile == null) R.string.agent_stt_add else R.string.agent_stt_edit)
+        binding.sttKeyLink.setTextColor(accentColor)
+        binding.sttKeyLink.paintFlags = binding.sttKeyLink.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        binding.sttKeyLink.setOnClickListener {
+            currentKeyUrl.takeIf(String::isNotBlank)?.let(::openUrl)
+        }
         binding.sttProvider.setOnClickListener {
             selector(getString(R.string.ai_source_supplier), presets.map { it.displayName }) { _, index ->
                 applyPreset(index)
@@ -52,7 +62,12 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
                 binding.sttModel.setText(config.model)
                 val index = AgentSttPresets.detectIndex(presets, config, profile.name)
                 binding.sttProvider.setText(presets[index].displayName)
+                updateKeyLink(presets[index])
             }
+        } else {
+            val savedIndex = savedInstanceState.getInt(STATE_PRESET_INDEX, presets.lastIndex)
+                .coerceIn(0, presets.lastIndex)
+            updateKeyLink(presets[savedIndex])
         }
         binding.sttKey.setText(draft.key ?: config.key)
         binding.sttKey.doAfterTextChanged { draft.key = it?.toString().orEmpty() }
@@ -70,6 +85,22 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
         binding.sttName.setText(preset.name)
         binding.sttEndpoint.setText(preset.url)
         binding.sttModel.setText(preset.model)
+        updateKeyLink(preset)
+    }
+
+    private fun updateKeyLink(preset: AgentSttPreset) {
+        currentKeyUrl = preset.apiKeyUrl
+        binding.sttKeyLink.isVisible = currentKeyUrl.isNotBlank()
+        if (currentKeyUrl.isNotBlank()) {
+            binding.sttKeyLink.text = getString(R.string.agent_stt_get_api_key, currentKeyUrl)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val index = presets.indexOfFirst { it.displayName == binding.sttProvider.text?.toString() }
+            .takeIf { it >= 0 } ?: presets.lastIndex
+        outState.putInt(STATE_PRESET_INDEX, index)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -97,6 +128,7 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
 
     companion object {
         internal const val EXTRA_PROFILE_ID = "profileId"
+        private const val STATE_PRESET_INDEX = "presetIndex"
     }
 }
 

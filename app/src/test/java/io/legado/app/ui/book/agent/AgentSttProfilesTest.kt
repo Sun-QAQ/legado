@@ -59,10 +59,12 @@ class AgentSttProfilesTest {
         assertTrue(presets.size >= 4)
         assertEquals("自定义", presets.last().displayName)
         assertEquals("", presets.last().url)
+        assertEquals("", presets.last().apiKeyUrl)
 
         presets.dropLast(1).forEach { preset ->
             val config = AgentCallTranscriptionConfig(preset.url, preset.model, "test-api-key")
             assertTrue("Preset ${preset.displayName} should be valid", config.valid())
+            assertTrue("Preset ${preset.displayName} should provide https apiKeyUrl", preset.apiKeyUrl.startsWith("https://"))
         }
     }
 

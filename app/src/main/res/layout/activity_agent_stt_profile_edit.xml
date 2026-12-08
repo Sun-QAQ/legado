@@ -102,6 +102,20 @@
                     android:inputType="textPassword"
                     android:saveEnabled="false" />
             </io.legado.app.ui.widget.text.TextInputLayout>
+
+            <TextView
+                android:id="@+id/stt_key_link"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:paddingHorizontal="4dp"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

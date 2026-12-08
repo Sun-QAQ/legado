@@ -39,25 +39,31 @@ internal data class AgentSttPreset(
     val name: String,
     val url: String,
     val model: String,
-    val displayName: String = name
+    val displayName: String = name,
+    val apiKeyUrl: String = ""
 )
 
 internal object AgentSttPresets {
+    private const val OPENAI_KEY_URL = "https://platform.openai.com/api-keys"
     private const val COHERE_URL = "https://api.cohere.com/v2/audio/transcriptions"
     private const val COHERE_MODEL = "cohere-transcribe-03-2026"
+    private const val COHERE_KEY_URL = "https://dashboard.cohere.com/api-keys"
     private const val DASHSCOPE_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime"
     private const val DASHSCOPE_MODEL = "qwen3-asr-flash-realtime"
+    private const val DASHSCOPE_KEY_URL = "https://bailian.console.aliyun.com/#/api-key"
     private const val TOGETHER_URL = "wss://api.together.ai/v1/realtime?intent=transcription"
     private const val TOGETHER_MODEL = "openai/whisper-large-v3"
+    private const val TOGETHER_KEY_URL = "https://api.together.ai/settings/api-keys"
     private const val VULTR_URL = "wss://api.vultrinference.com/v1/realtime?intent=transcription"
     private const val VULTR_MODEL = "voxtral-mini-4b-realtime"
+    private const val VULTR_KEY_URL = "https://console.vultr.com"
 
     fun list(dashScopeLabel: String, customLabel: String): List<AgentSttPreset> = listOf(
-        AgentSttPreset("OpenAI", AgentCallTranscriptionConfig.DEFAULT_URL, AgentCallTranscriptionConfig.DEFAULT_MODEL),
-        AgentSttPreset("Cohere Transcribe", COHERE_URL, COHERE_MODEL),
-        AgentSttPreset(dashScopeLabel, DASHSCOPE_URL, DASHSCOPE_MODEL),
-        AgentSttPreset("Together AI", TOGETHER_URL, TOGETHER_MODEL),
-        AgentSttPreset("Vultr", VULTR_URL, VULTR_MODEL),
+        AgentSttPreset("OpenAI", AgentCallTranscriptionConfig.DEFAULT_URL, AgentCallTranscriptionConfig.DEFAULT_MODEL, apiKeyUrl = OPENAI_KEY_URL),
+        AgentSttPreset("Cohere Transcribe", COHERE_URL, COHERE_MODEL, apiKeyUrl = COHERE_KEY_URL),
+        AgentSttPreset(dashScopeLabel, DASHSCOPE_URL, DASHSCOPE_MODEL, apiKeyUrl = DASHSCOPE_KEY_URL),
+        AgentSttPreset("Together AI", TOGETHER_URL, TOGETHER_MODEL, apiKeyUrl = TOGETHER_KEY_URL),
+        AgentSttPreset("Vultr", VULTR_URL, VULTR_MODEL, apiKeyUrl = VULTR_KEY_URL),
         AgentSttPreset("", "", "", customLabel)
     )
 
