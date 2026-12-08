@@ -226,7 +226,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
 
     private fun initShortcuts() {
         binding.llBookSource.setOnClickListener { startActivity<BookSourceActivity>() }
-        binding.llAiSource.setOnClickListener { startActivity<AiSourceManageActivity>() }
         binding.llTheme.setOnClickListener {
             startActivity<ConfigActivity> {
                 putExtra("configTag", ConfigTag.THEME_CONFIG)
