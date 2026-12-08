@@ -2,17 +2,26 @@ package io.legado.app.ui.book.agent
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 internal object AgentSttModelFetcher {
 
     private val speechKeywords = listOf("transcri", "whisper", "asr", "voxtral", "speech", "stt")
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
 
     internal fun isCohere(endpoint: String): Boolean {
         val host = normalizedHttpUrl(endpoint)?.host ?: return false
@@ -59,25 +68,45 @@ internal object AgentSttModelFetcher {
     suspend fun fetch(endpoint: String, apiKey: String): List<String> = withContext(Dispatchers.IO) {
         val url = modelsUrl(endpoint) ?: throw IOException("Invalid endpoint URL")
         val cohere = isCohere(endpoint)
-        val client = okHttpClient.newBuilder()
-            .callTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
         val token = apiKey.trim()
         val auth = if (token.startsWith("Bearer ", ignoreCase = true)) {
             "Bearer ${token.substring(7).trimStart()}"
         } else {
             "Bearer $token"
         }
-        val body = AiHttp.read(client, {
+        val body = AiHttp.read(httpClient, {
             url(url)
             header("Authorization", auth)
             header("Accept", "application/json")
         }) { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body.text()
+            val text = response.body.text()
+            if (!response.isSuccessful) {
+                throw IOException(formatHttpError(response.code, response.header("Content-Type"), text))
+            }
+            text
         }
         parseModels(body, cohere)
+    }
+
+    internal fun formatHttpError(code: Int, contentType: String?, body: String?): String {
+        val raw = body?.trim().orEmpty()
+        val jsonMessage = raw.takeIf { it.startsWith("{") }?.let {
+            runCatching {
+                val obj = JsonParser.parseString(it).asJsonObject
+                val direct = obj.get("message")?.takeUnless { e -> e.isJsonNull }?.asString?.trim()
+                val nested = obj.getAsJsonObject("error")
+                    ?.get("message")?.takeUnless { e -> e.isJsonNull }?.asString?.trim()
+                direct?.takeIf(String::isNotEmpty) ?: nested?.takeIf(String::isNotEmpty)
+            }.getOrNull()
+        }
+        if (!jsonMessage.isNullOrEmpty()) return "HTTP $code: $jsonMessage"
+        val isHtml = contentType?.contains("text/html", ignoreCase = true) == true ||
+            raw.startsWith("<!doctype html", ignoreCase = true) ||
+            raw.startsWith("<html", ignoreCase = true)
+        if (code == 403 && isHtml) {
+            return "HTTP 403（请求被服务商边缘网关拒绝，请检查代理节点或地区限制）"
+        }
+        return "HTTP $code"
     }
 
     private fun parseCohereModels(root: JsonElement): List<String> {

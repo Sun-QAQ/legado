@@ -179,4 +179,23 @@ class AgentSttProfilesTest {
             AgentSttModelFetcher.parseModels(togetherArrayResponse)
         )
     }
+
+    @Test
+    fun `model fetcher formats json and html 403 errors clearly`() {
+        assertEquals(
+            "HTTP 401: invalid api token",
+            AgentSttModelFetcher.formatHttpError(401, "application/json", """{"message":"invalid api token"}""")
+        )
+        assertEquals(
+            "HTTP 403: quota exceeded",
+            AgentSttModelFetcher.formatHttpError(403, "application/json", """{"error":{"message":"quota exceeded"}}""")
+        )
+        assertTrue(
+            AgentSttModelFetcher.formatHttpError(
+                403,
+                "text/html; charset=UTF-8",
+                "<!doctype html><title>403</title>403 Forbidden"
+            ).contains("地区限制")
+        )
+    }
 }
