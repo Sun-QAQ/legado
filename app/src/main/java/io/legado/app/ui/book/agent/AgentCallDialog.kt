@@ -45,9 +45,7 @@ internal class AgentCallDialog(
         super.onCreate(savedInstanceState)
         binding = DialogAgentCallBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        val background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(ColorUtils.blendARGB(palette.background, palette.accent, 0.12f), palette.background))
-        binding.root.background = background
+        binding.root.setBackgroundColor(palette.background)
         val gutters = 24.dpToPx()
         binding.root.setOnApplyWindowInsetsListenerCompat { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
