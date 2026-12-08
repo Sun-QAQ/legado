@@ -1,6 +1,8 @@
 package io.legado.app.ui.book.agent
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
@@ -32,6 +34,10 @@ class AgentContactAvatar @JvmOverloads constructor(
     private var initialsBackground: Drawable? = null
     private var initials = ""
     private var photoLoaded = false
+    private var ringColor: Int? = null
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
     private val avatarTarget = object : CustomViewTarget<AgentContactAvatar, Drawable>(this) {
         override fun onLoadFailed(errorDrawable: Drawable?) = showInitials()
 
@@ -94,6 +100,29 @@ class AgentContactAvatar @JvmOverloads constructor(
                 request.diskCacheStrategy(DiskCacheStrategy.NONE).into(avatarTarget)
             }
         }
+    }
+
+    internal fun setVoiceReplyIndicator(enabled: Boolean) {
+        val color = if (enabled) {
+            val palette = ThemePalette(context)
+            if (AppConfig.isEInkMode) palette.text else palette.accent
+        } else {
+            null
+        }
+        if (ringColor == color) return
+        ringColor = color
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val color = ringColor ?: return
+        val diameter = minOf(width, height).toFloat()
+        if (diameter <= 0f) return
+        val strokeWidth = 3f * resources.displayMetrics.density
+        ringPaint.color = color
+        ringPaint.strokeWidth = strokeWidth
+        canvas.drawCircle(width / 2f, height / 2f, (diameter - strokeWidth) / 2f, ringPaint)
     }
 
     private fun showInitials() {

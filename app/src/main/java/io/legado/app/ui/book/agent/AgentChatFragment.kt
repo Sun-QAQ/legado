@@ -206,6 +206,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         binding.composer.backgroundTintList = ColorStateList.valueOf(palette.surface)
         renderContact(contactName)
         viewModel.startContactConversation(contactKey, contactName)
+        updateVoiceReplyIndicator()
         binding.btnSend.backgroundTintList = ColorStateList.valueOf(palette.accent)
         val sendIconColor = if (ColorUtils.calculateLuminance(palette.accent) > 0.18) Color.BLACK else Color.WHITE
         binding.btnSend.imageTintList = ColorStateList.valueOf(sendIconColor)
@@ -413,7 +414,12 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         }
         header.tvAgentPersona.text = name
         header.agentTitleAvatar.bind(contactKey, name, contactAvatar)
+        updateVoiceReplyIndicator()
         binding.etInput.hint = getString(R.string.agent_message_contact, name)
+    }
+
+    private fun updateVoiceReplyIndicator() {
+        binding.agentChatHeader.agentTitleAvatar.setVoiceReplyIndicator(viewModel.voiceRepliesEnabled)
     }
 
     private fun canEditContactPersona(): Boolean = contactKey.hermesId == null && contactAvailable
@@ -795,6 +801,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     private fun toggleVoiceReplies() {
         if (viewModel.voiceRepliesEnabled) {
             viewModel.setVoiceRepliesEnabled(false)
+            updateVoiceReplyIndicator()
             toastOnUi(R.string.ai_voice_disabled)
         } else {
             viewLifecycleOwner.lifecycleScope.launch {
@@ -812,6 +819,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                     startActivity<AiTtsManageActivity>()
                 } else {
                     viewModel.setVoiceRepliesEnabled(true)
+                    updateVoiceReplyIndicator()
                     toastOnUi(R.string.ai_voice_enabled)
                 }
             }
