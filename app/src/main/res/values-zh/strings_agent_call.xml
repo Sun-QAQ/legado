@@ -1,6 +1,14 @@
 <resources>
     <string name="agent_call_title">语音通话</string>
     <string name="agent_call_settings">STT配置</string>
+    <string name="agent_stt_add">添加STT配置</string>
+    <string name="agent_stt_edit">编辑STT配置</string>
+    <string name="agent_stt_empty">点击右上角的＋添加STT配置。</string>
+    <string name="agent_stt_default_profile">默认配置</string>
+    <string name="agent_stt_name_required">请输入配置名称。</string>
+    <string name="agent_stt_load_failed">无法读取STT配置。</string>
+    <string name="agent_stt_profile_options">%1$s的配置选项</string>
+    <string name="agent_stt_delete_prompt">删除「%1$s」？</string>
     <string name="agent_call_settings_message">请填写实时语音识别接口和密钥。通话中的语音片段将交给该服务转写。</string>
     <string name="agent_call_endpoint">安全 WebSocket 地址（wss://）</string>
     <string name="agent_call_asr_model">语音识别模型</string>

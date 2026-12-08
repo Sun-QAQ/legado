@@ -131,10 +131,13 @@ class AgentContactsNavigationTest {
                     onView(withText(title)).inRoot(isPlatformPopup()).perform(click())
                     onView(withText(title)).check(matches(isDisplayed()))
                     if (title == R.string.agent_call_settings) {
+                        onView(withId(R.id.menu_add_stt_profile)).perform(click())
+                        onView(withId(R.id.stt_name)).check(matches(isDisplayed()))
                         onView(withId(R.id.stt_endpoint)).check(matches(isDisplayed()))
                         onView(withId(R.id.stt_model)).check(matches(isDisplayed()))
                         onView(withId(R.id.stt_key)).check(matches(isDisplayed()))
                         onView(withId(R.id.menu_save)).check(matches(isDisplayed()))
+                        pressBack()
                     }
                     pressBack()
                 }

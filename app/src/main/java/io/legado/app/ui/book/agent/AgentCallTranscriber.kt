@@ -1,62 +1,20 @@
 package io.legado.app.ui.book.agent
 
-import android.content.Context
-import android.util.AtomicFile
 import android.util.Base64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
-
-internal class AgentCallTranscriptionConfig(val url: String, val model: String, val key: String) {
-    fun valid(): Boolean {
-        if (!url.startsWith("wss://", ignoreCase = true) || model.isBlank() || key.isBlank()) return false
-        val address = ("https://" + url.substring(6)).toHttpUrlOrNull() ?: return false
-        return address.username.isEmpty() && address.password.isEmpty() && address.fragment == null &&
-            key.all { it.code in 33..126 }
-    }
-
-    fun save(context: Context) {
-        val file = file(context)
-        val stream = file.startWrite()
-        try {
-            stream.write(JSONObject().put("url", url).put("model", model).put("key", key)
-                .toString().toByteArray())
-        } catch (error: Exception) {
-            file.failWrite(stream)
-            throw error
-        }
-        file.finishWrite(stream)
-    }
-
-    companion object {
-        const val DEFAULT_URL = "wss://api.openai.com/v1/realtime?intent=transcription"
-        const val DEFAULT_MODEL = "gpt-live-transcribe"
-
-        private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "agent-call-asr.json"))
-
-        fun read(context: Context): AgentCallTranscriptionConfig {
-            val stored = runCatching { JSONObject(file(context).readFully().decodeToString()) }.getOrNull()
-            return AgentCallTranscriptionConfig(
-                stored?.optString("url").orEmpty().ifBlank { DEFAULT_URL },
-                stored?.optString("model").orEmpty().ifBlank { DEFAULT_MODEL },
-                stored?.optString("key").orEmpty()
-            )
-        }
-    }
-}
 
 /** All session state and callbacks are confined to the call's main-thread scope. */
 internal class AgentCallTranscriber(

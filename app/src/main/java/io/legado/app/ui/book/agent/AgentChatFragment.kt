@@ -696,8 +696,8 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             viewModel.waiting.value || viewModel.changingConversation.value || viewModel.attachmentBusy.value ||
             callOpening?.isActive == true || voiceCall?.isShowing == true || childFragmentManager.isStateSaved) return
         val context = requireContext()
-        val config = AgentCallTranscriptionConfig.read(context)
-        if (!config.valid()) {
+        val config = runCatching { AgentSttStore.read(context).active?.config }.getOrNull()
+        if (config == null || !config.valid()) {
             startActivity<AgentCallSettingsActivity>()
             return
         }

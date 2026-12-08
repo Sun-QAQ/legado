@@ -234,6 +234,10 @@ android:icon="@mipmap/ic_launcher"
             android:name=".ui.book.agent.AgentCallSettingsActivity"
             android:exported="false"
             android:launchMode="singleTop"
+            android:screenOrientation="behind" />
+        <activity
+            android:name=".ui.book.agent.AgentSttProfileEditActivity"
+            android:exported="false"
             android:screenOrientation="behind"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
