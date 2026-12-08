@@ -21,7 +21,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.databinding.ActivityAiSourceBinding
 import io.legado.app.databinding.ItemAiTtsSourceBinding
-import io.legado.app.lib.dialogs.selector
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
@@ -59,10 +58,7 @@ class AiTtsManageActivity : BaseActivity<ActivityAiSourceBinding>() {
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId != R.id.menu_add_ai_tts_source) return super.onCompatOptionsItemSelected(item)
-        val types = listOf(AiTtsSource.TYPE_FISH, AiTtsSource.TYPE_CUSTOM)
-        selector(R.string.ai_tts_add, types.map(::typeLabel)) { _, index ->
-            edit(types[index])
-        }
+        edit()
         return true
     }
 
@@ -90,7 +86,7 @@ class AiTtsManageActivity : BaseActivity<ActivityAiSourceBinding>() {
         }
     }
 
-    private fun edit(type: String, id: String? = null) = startActivity<AiTtsEditActivity> {
+    private fun edit(type: String = AiTtsSource.TYPE_FISH, id: String? = null) = startActivity<AiTtsEditActivity> {
         putExtra(AiTtsEditActivity.EXTRA_TYPE, type)
         putExtra(AiTtsEditActivity.EXTRA_ID, id)
     }

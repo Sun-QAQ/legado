@@ -16,6 +16,7 @@ import io.legado.app.data.entities.AiTtsSource
 import io.legado.app.data.entities.AiTtsVoice
 import io.legado.app.databinding.ActivityAiTtsEditBinding
 import io.legado.app.databinding.ItemAiTtsSourceBinding
+import io.legado.app.lib.dialogs.selector
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
@@ -27,8 +28,9 @@ import okhttp3.Request
 
 class AiTtsEditActivity : BaseActivity<ActivityAiTtsEditBinding>() {
     override val binding by viewBinding(ActivityAiTtsEditBinding::inflate)
-    private val sourceType by lazy { intent.getStringExtra(EXTRA_TYPE) ?: AiTtsSource.TYPE_FISH }
     private val sourceId by lazy { intent.getStringExtra(EXTRA_ID) }
+    private val providerTypes = listOf(AiTtsSource.TYPE_FISH, AiTtsSource.TYPE_CUSTOM)
+    private var sourceType = AiTtsSource.TYPE_FISH
     private val isFish get() = sourceType == AiTtsSource.TYPE_FISH
 
     private var initialized = false
@@ -37,11 +39,16 @@ class AiTtsEditActivity : BaseActivity<ActivityAiTtsEditBinding>() {
     private var defaultVoiceId: String? = null
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        sourceType = savedInstanceState?.getString(STATE_TYPE)
+            ?: intent.getStringExtra(EXTRA_TYPE)
+            ?: AiTtsSource.TYPE_FISH
         binding.titleBar.setTitle(if (sourceId == null) R.string.ai_tts_add else R.string.ai_tts_edit)
-        binding.ttsFishFields.isVisible = isFish
-        binding.ttsCustomFields.isVisible = !isFish
-        binding.ttsUrlField.isVisible = !isFish
-        if (!isFish) binding.ttsKeyField.hint = getString(R.string.ai_tts_secret_optional)
+        binding.ttsProvider.setOnClickListener {
+            selector(getString(R.string.ai_source_supplier), providerTypes.map(::typeLabel)) { _, index ->
+                applyProviderType(providerTypes[index])
+            }
+        }
+        applyTypeUi()
 
         binding.ttsFormScroll.setOnApplyWindowInsetsListenerCompat { view, insets ->
             val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()).bottom
@@ -84,21 +91,49 @@ class AiTtsEditActivity : BaseActivity<ActivityAiTtsEditBinding>() {
                 finish()
                 return@launch
             }
+            sourceType = source.type
+            applyTypeUi()
             binding.ttsName.setText(source.name)
             binding.ttsKey.setText(source.apiKey)
             binding.ttsModel.setText(source.model)
-            if (isFish) {
-                voices = source.fishVoices()
-                defaultVoiceId = voices.firstOrNull { it.referenceId == source.referenceId }?.id
-                renderVoices()
-                binding.ttsAddVoice.isEnabled = true
-            }
+            voices = source.fishVoices()
+            defaultVoiceId = voices.firstOrNull { it.referenceId == source.referenceId }?.id
+            if (isFish) renderVoices()
+            binding.ttsAddVoice.isEnabled = true
             binding.ttsUrl.setText(source.url)
             binding.ttsHeaders.setText(source.headers)
             binding.ttsBody.setText(source.body)
             initialized = true
             invalidateOptionsMenu()
         }
+    }
+
+    private fun typeLabel(type: String): String =
+        getString(if (type == AiTtsSource.TYPE_FISH) R.string.ai_tts_fish else R.string.ai_tts_custom)
+
+    private fun applyProviderType(type: String) {
+        if (sourceType == type) return
+        val previousDefaultName = if (isFish) getString(R.string.ai_tts_fish) else ""
+        val currentName = binding.ttsName.text.toString().trim()
+        sourceType = type
+        applyTypeUi()
+        if (currentName.isEmpty() || currentName == previousDefaultName) {
+            binding.ttsName.setText(if (isFish) getString(R.string.ai_tts_fish) else "")
+        }
+        if (isFish) {
+            if (binding.ttsModel.text.isNullOrBlank()) {
+                binding.ttsModel.setText(AiTtsSource.FISH_DEFAULT_MODEL)
+            }
+            renderVoices()
+        }
+    }
+
+    private fun applyTypeUi() {
+        binding.ttsProvider.setText(typeLabel(sourceType))
+        binding.ttsFishFields.isVisible = isFish
+        binding.ttsCustomFields.isVisible = !isFish
+        binding.ttsUrlField.isVisible = !isFish
+        binding.ttsKeyField.hint = getString(if (isFish) R.string.ai_source_api_key else R.string.ai_tts_secret_optional)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -220,6 +255,7 @@ class AiTtsEditActivity : BaseActivity<ActivityAiTtsEditBinding>() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(STATE_TYPE, sourceType)
         outState.putBoolean(STATE_INITIALIZED, initialized)
         outState.putString(STATE_VOICES, GSON.toJson(voices))
         outState.putString(STATE_DEFAULT_VOICE_ID, defaultVoiceId)
@@ -228,6 +264,7 @@ class AiTtsEditActivity : BaseActivity<ActivityAiTtsEditBinding>() {
     companion object {
         internal const val EXTRA_TYPE = "type"
         internal const val EXTRA_ID = "id"
+        private const val STATE_TYPE = "type"
         private const val STATE_INITIALIZED = "initialized"
         private const val STATE_VOICES = "voices"
         private const val STATE_DEFAULT_VOICE_ID = "defaultVoiceId"

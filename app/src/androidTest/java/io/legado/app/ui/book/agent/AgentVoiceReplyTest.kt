@@ -86,8 +86,6 @@ class AgentVoiceReplyTest {
                 }
                 onView(withText(context.getString(R.string.ai_tts_config))).inRoot(isPlatformPopup()).perform(click())
                 onView(withId(R.id.menu_add_ai_tts_source)).check(matches(isDisplayed())).perform(click())
-                onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
-                onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
                 InstrumentationRegistry.getInstrumentation().runOnMainSync {
                     assertEquals(
                         1,
@@ -95,6 +93,9 @@ class AgentVoiceReplyTest {
                             .filterIsInstance<AiTtsEditActivity>().size
                     )
                 }
+                onView(withId(R.id.tts_provider)).perform(click())
+                onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
+                onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
                 onView(withId(R.id.tts_name)).perform(replaceText(profileName), closeSoftKeyboard())
                 onView(withId(R.id.tts_key)).perform(replaceText("mock-key"), closeSoftKeyboard())
                 onView(withId(R.id.tts_model)).check(matches(withText(AiTtsSource.FISH_DEFAULT_MODEL)))
