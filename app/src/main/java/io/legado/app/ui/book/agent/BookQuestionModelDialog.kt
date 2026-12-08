@@ -23,6 +23,7 @@ import io.legado.app.lib.theme.ThemePalette
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class BookQuestionModelDialog : DialogFragment() {
@@ -68,7 +69,6 @@ class BookQuestionModelDialog : DialogFragment() {
         })
         val models = AgentModelAdapter(dialogContext, select = { source, model ->
             viewModel.selectModel(source, model)
-            dismiss()
         })
         binding.modelList.apply {
             layoutManager = LinearLayoutManager(dialogContext)
@@ -76,17 +76,19 @@ class BookQuestionModelDialog : DialogFragment() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                appDb.aiSourceDao.observeAll()
-                    .catch { AppLog.put("获取问书 AI 模型失败", it) }
-                    .collect { sources ->
-                        val enabled = sources.filter { it.enabled }
-                        val firstLoad = models.itemCount == 0
-                        val selected = viewModel.restoreSupplier(enabled)
-                        currentSource = selected
-                        models.update(enabled, selected)
-                        renderThinkingSection(binding, dialogContext, selected)
-                        if (firstLoad) binding.modelList.scrollToPosition(models.currentGroupPosition())
-                    }
+                combine(
+                    appDb.aiSourceDao.observeAll()
+                        .catch { AppLog.put("获取问书 AI 模型失败", it) },
+                    viewModel.selectedSource
+                ) { sources, _ -> sources }.collect { sources ->
+                    val enabled = sources.filter { it.enabled }
+                    val firstLoad = models.itemCount == 0
+                    val selected = viewModel.restoreSupplier(enabled)
+                    currentSource = selected
+                    models.update(enabled, selected)
+                    renderThinkingSection(binding, dialogContext, selected)
+                    if (firstLoad) binding.modelList.scrollToPosition(models.currentGroupPosition())
+                }
             }
         }
         return builder.setTitle(R.string.book_question_model)

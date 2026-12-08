@@ -104,6 +104,8 @@ class BookQuestionDialogTest {
                     assertFalse(uncheckedSource.id in suppliers)
                 }
                 onView(withText(selectedModel)).perform(click())
+                awaitVisible(withContentDescription("$selectedModel, ${context.getString(R.string.ai_source_current)}"))
+                onView(withText(R.string.ok)).perform(click())
                 onView(withId(R.id.btn_close)).perform(click())
 
                 openQuestion(scenario)
