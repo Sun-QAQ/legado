@@ -77,18 +77,36 @@
                     android:inputType="textUri" />
             </io.legado.app.ui.widget.text.TextInputLayout>
 
-            <io.legado.app.ui.widget.text.TextInputLayout
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:hint="@string/agent_call_asr_model">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <io.legado.app.lib.theme.view.ThemeEditText
-                    android:id="@+id/stt_model"
-                    android:layout_width="match_parent"
+                <io.legado.app.ui.widget.text.TextInputLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="textNoSuggestions" />
-            </io.legado.app.ui.widget.text.TextInputLayout>
+                    android:layout_weight="1"
+                    android:hint="@string/agent_call_asr_model">
+
+                    <io.legado.app.lib.theme.view.ThemeEditText
+                        android:id="@+id/stt_model"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions" />
+                </io.legado.app.ui.widget.text.TextInputLayout>
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/stt_fetch_models"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/fetch_models"
+                    android:padding="12dp"
+                    app:srcCompat="@drawable/ic_refresh_black_24dp" />
+            </LinearLayout>
 
             <io.legado.app.ui.widget.text.TextInputLayout
                 android:layout_width="match_parent"

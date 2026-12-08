@@ -113,4 +113,70 @@ class AgentSttProfilesTest {
         assertEquals("WAVE", String(wav, 8, 4, Charsets.US_ASCII))
         assertEquals("data", String(wav, 36, 4, Charsets.US_ASCII))
     }
+
+    @Test
+    fun `model fetcher resolves provider list models endpoints`() {
+        assertEquals(
+            "https://api.cohere.com/v1/models?page_size=1000",
+            AgentSttModelFetcher.modelsUrl("https://api.cohere.com/v2/audio/transcriptions")
+        )
+        assertEquals(
+            "https://api.openai.com/v1/models",
+            AgentSttModelFetcher.modelsUrl("wss://api.openai.com/v1/realtime?intent=transcription")
+        )
+        assertEquals(
+            "https://dashscope.aliyuncs.com/compatible-mode/v1/models",
+            AgentSttModelFetcher.modelsUrl("wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime")
+        )
+        assertEquals(
+            "https://api.together.ai/v1/models",
+            AgentSttModelFetcher.modelsUrl("wss://api.together.ai/v1/realtime?intent=transcription")
+        )
+        assertEquals(
+            "https://api.vultrinference.com/v1/models",
+            AgentSttModelFetcher.modelsUrl("wss://api.vultrinference.com/v1/realtime?intent=transcription")
+        )
+    }
+
+    @Test
+    fun `model fetcher parses cohere and openai compatible responses preferring speech models`() {
+        val cohereResponse = """
+            {
+              "models": [
+                {"name": "command-a-03-2025", "endpoints": ["chat"], "is_deprecated": false},
+                {"name": "cohere-transcribe-03-2026", "endpoints": ["audio/transcriptions"], "is_deprecated": false},
+                {"name": "cohere-transcribe-2.0", "endpoints": ["audio"], "is_deprecated": false}
+              ]
+            }
+        """.trimIndent()
+        assertEquals(
+            listOf("cohere-transcribe-03-2026", "cohere-transcribe-2.0"),
+            AgentSttModelFetcher.parseModels(cohereResponse, cohere = true)
+        )
+
+        val openAiResponse = """
+            {
+              "data": [
+                {"id": "gpt-4o"},
+                {"id": "whisper-1"},
+                {"id": "gpt-4o-mini-transcribe"}
+              ]
+            }
+        """.trimIndent()
+        assertEquals(
+            listOf("gpt-4o-mini-transcribe", "whisper-1"),
+            AgentSttModelFetcher.parseModels(openAiResponse)
+        )
+
+        val togetherArrayResponse = """
+            [
+              {"id": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
+              {"id": "openai/whisper-large-v3"}
+            ]
+        """.trimIndent()
+        assertEquals(
+            listOf("openai/whisper-large-v3"),
+            AgentSttModelFetcher.parseModels(togetherArrayResponse)
+        )
+    }
 }
