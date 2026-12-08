@@ -5,7 +5,7 @@
     <string name="ai_tts_edit">编辑 TTS 配置</string>
     <string name="ai_tts_fish">Fish Audio</string>
     <string name="ai_tts_custom">自定义</string>
-    <string name="ai_tts_empty">新增 TTS 配置后即可开启语音对话。</string>
+    <string name="ai_tts_empty">新增 TTS 配置后即可开启语音回复。</string>
     <string name="ai_tts_source_label">%1$s · %2$s</string>
     <string name="ai_tts_source_options">%1$s 的配置选项</string>
     <string name="ai_tts_model">合成模型</string>
@@ -38,9 +38,9 @@
     <string name="ai_tts_save_error">保存 TTS 配置失败。</string>
     <string name="ai_tts_delete_prompt">删除「%1$s」？</string>
     <string name="ai_tts_delete_error">删除 TTS 配置失败。</string>
-    <string name="ai_voice_reply">语音对话</string>
-    <string name="ai_voice_enabled">已开启语音对话</string>
-    <string name="ai_voice_disabled">已关闭语音对话</string>
+    <string name="ai_voice_reply">语音回复</string>
+    <string name="ai_voice_enabled">已开启语音回复</string>
+    <string name="ai_voice_disabled">已关闭语音回复</string>
     <string name="ai_voice_error">语音播放失败。</string>
     <string name="agent_voice_message">语音消息</string>
     <string name="agent_voice_unavailable">语音不可用</string>
