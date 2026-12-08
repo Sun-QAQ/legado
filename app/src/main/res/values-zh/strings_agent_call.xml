@@ -1,0 +1,23 @@
+<resources>
+    <string name="agent_call_title">语音通话</string>
+    <string name="agent_call_settings">通话语音识别</string>
+    <string name="agent_call_settings_message">请填写实时语音识别接口和密钥。通话中的语音片段将交给该服务转写。</string>
+    <string name="agent_call_endpoint">安全 WebSocket 地址（wss://）</string>
+    <string name="agent_call_asr_model">语音识别模型</string>
+    <string name="agent_call_api_key">语音识别密钥</string>
+    <string name="agent_call_settings_invalid">请填写有效的安全 WebSocket 地址、模型和密钥。</string>
+    <string name="agent_call_settings_failed">无法保存语音识别设置</string>
+    <string name="agent_call_permission">请在系统设置中允许麦克风权限后再拨打语音通话。</string>
+    <string name="agent_call_tts_required">请先为通话配置语音合成供应商。</string>
+    <string name="agent_call_connection_failed">无法连接通话语音识别服务。</string>
+    <string name="agent_call_audio_lost">通话音频暂不可用。</string>
+    <string name="agent_call_connecting">正在连接…</string>
+    <string name="agent_call_mute">静音</string>
+    <string name="agent_call_speaker">免提</string>
+    <string name="agent_call_hang_up">挂断</string>
+    <string name="agent_call_state_on">已开启</string>
+    <string name="agent_call_state_off">已关闭</string>
+    <string name="agent_call_playback_failed">语音播放失败</string>
+    <string name="agent_call_reply_failed">助手回复失败。可以继续说话，或返回聊天查看详情。</string>
+    <string name="agent_call_interrupted">已打断</string>
+</resources>

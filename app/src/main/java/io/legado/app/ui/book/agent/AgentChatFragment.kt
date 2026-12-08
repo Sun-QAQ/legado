@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.appcompat.widget.PopupMenu
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.os.bundleOf
 import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
@@ -50,6 +51,7 @@ import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.hideSoftInput
 import io.legado.app.utils.imeHeight
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.showDialogFragment
@@ -59,6 +61,7 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -98,6 +101,11 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
     private var autoScroll: AgentAutoScroll? = null
     private var voicePlayback: AgentVoicePlayback? = null
+    private var voiceCall: AgentCallDialog? = null
+    private var callOpening: Job? = null
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoiceCall() else toastOnUi(R.string.agent_call_permission)
+    }
     private var pendingCameraPath: String? = null
     private val selectPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { viewModel.addDraftAttachment(it) }
@@ -180,6 +188,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             (requireActivity() as MainActivity).closeAgentChat()
         }
         header.agentChatOptions.setOnClickListener(::showChatOptions)
+        header.agentStartCall.setOnClickListener { startVoiceCall() }
         header.agentPersonaHeader.setOnClickListener {
             editContactPersona()
         }
@@ -580,6 +589,16 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         val cloud = contactKey.hermesId != null
         val waiting = viewModel.waiting.value
         val ready = viewModel.contactReady.value && contactAvailable
+        val callButton = binding.agentChatHeader.agentStartCall
+        if (callButton.isVisible != (ready && !cloud)) {
+            callButton.isVisible = ready && !cloud
+            binding.agentChatHeader.agentPersonaHeader.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                marginStart = (if (callButton.isVisible) 100 else 56).dpToPx()
+                marginEnd = marginStart
+            }
+        }
+        callButton.isEnabled = !busy && !waiting && callOpening?.isActive != true
+        callButton.alpha = if (callButton.isEnabled) 1f else 0.4f
         binding.btnUpload.isVisible = !cloud
         binding.btnUpload.isEnabled = ready && !busy && !waiting
         binding.btnUpload.alpha = if (binding.btnUpload.isEnabled) 1f else 0.4f
@@ -650,11 +669,17 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
     }
 
     override fun onPause() {
+        callOpening?.cancel()
+        voiceCall?.end()
+        voiceCall = null
         voicePlayback?.release()
         super.onPause()
     }
 
     override fun onDestroyView() {
+        callOpening?.cancel()
+        voiceCall?.end()
+        voiceCall = null
         voicePlayback?.release()
         voicePlayback = null
         currentThinkingSource = null
@@ -666,12 +691,66 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         super.onDestroyView()
     }
 
+    private fun startVoiceCall() {
+        if (contactKey.hermesId != null || !contactAvailable || !viewModel.contactReady.value ||
+            viewModel.waiting.value || viewModel.changingConversation.value || viewModel.attachmentBusy.value ||
+            callOpening?.isActive == true || voiceCall?.isShowing == true || childFragmentManager.isStateSaved) return
+        val context = requireContext()
+        val config = AgentCallTranscriptionConfig.read(context)
+        if (!config.valid()) {
+            showDialogFragment<AgentCallSettingsDialog>()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        callOpening = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val suppliers = withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled }
+                if (viewModel.restoreSupplier(suppliers)?.model.isNullOrBlank()) {
+                    toastOnUi(R.string.ai_not_configured)
+                    return@launch
+                }
+                val source = AiTtsPreferences.active(context, contactKey)
+                if (source == null) {
+                    toastOnUi(R.string.agent_call_tts_required)
+                    showCallVoiceConfig()
+                    return@launch
+                }
+                if (viewModel.waiting.value || viewModel.changingConversation.value || !contactAvailable) return@launch
+                binding.etInput.hideSoftInput()
+                voicePlayback?.release()
+                val name = binding.agentChatHeader.tvAgentPersona.text.toString()
+                val dialog = AgentCallDialog(context, contactKey, name, contactAvatar, config, source, viewModel)
+                voiceCall = dialog
+                dialog.setOnDismissListener { if (voiceCall === dialog) voiceCall = null }
+                dialog.show()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLog.put("打开 AI 语音通话失败", error)
+                voiceCall?.end()
+                voiceCall = null
+                toastOnUi(R.string.agent_call_audio_lost)
+            } finally {
+                callOpening = null
+                if (view != null) updateAttachmentControls()
+            }
+        }
+    }
+
+    private fun showCallVoiceConfig() = showDialogFragment<AgentTtsConfigDialog> {
+        arguments = bundleOf("personaId" to contactKey.personaId, "hermesId" to contactKey.hermesId)
+    }
+
     private fun showChatOptions(anchor: View) {
         PopupMenu(requireContext(), anchor, Gravity.END).apply {
             inflate(R.menu.ai_agent)
             menu.findItem(R.id.menu_new_chat).isVisible = viewModel.contactReady.value && contactAvailable
             menu.findItem(R.id.menu_manage_tools).isVisible = contactKey.hermesId == null
             menu.findItem(R.id.menu_manage_presets).isVisible = contactKey.hermesId == null
+            menu.findItem(R.id.menu_call_config).isVisible = contactKey.hermesId == null
             menu.findItem(R.id.menu_voice_reply).isChecked = viewModel.voiceRepliesEnabled
             menu.applyTint(requireContext())
             setOnMenuItemClickListener {
@@ -706,6 +785,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 AiToolManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
             )
             R.id.menu_voice_reply -> toggleVoiceReplies()
+            R.id.menu_call_config -> showDialogFragment<AgentCallSettingsDialog>()
             R.id.menu_voice_config -> showDialogFragment<AgentTtsConfigDialog> {
                 putLong("personaId", contactKey.personaId)
                 putString("hermesId", contactKey.hermesId)

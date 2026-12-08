@@ -29,15 +29,15 @@
         android:id="@+id/agent_persona_header"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="56dp"
         android:layout_marginTop="12dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="56dp"
         android:foreground="@drawable/bg_agent_control_ripple"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         app:layout_constrainedWidth="true"
-        app:layout_constraintEnd_toStartOf="@id/agent_chat_options"
-        app:layout_constraintStart_toEndOf="@id/agent_back_to_contacts"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <io.legado.app.ui.book.agent.AgentContactAvatar
@@ -68,6 +68,20 @@
             tools:text="Reading assistant" />
 
     </LinearLayout>
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/agent_start_call"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/agent_call_title"
+        android:src="@drawable/ic_agent_call"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/agent_header_actions_bottom"
+        app:layout_constraintEnd_toStartOf="@id/agent_chat_options"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/primaryText"
+        tools:visibility="visible" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/agent_chat_options"

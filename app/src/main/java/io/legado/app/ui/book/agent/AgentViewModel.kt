@@ -822,6 +822,14 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
+    internal fun startCallTurn(text: String, reply: AgentCallReply): Job? {
+        if (isHermes || text.isBlank() || !canSwitchAgent()) return null
+        return launchLocalRequest {
+            addUserMessage(text.trim())
+            runLocalReply(reply)
+        }
+    }
+
     internal fun resumeHermes() {
         if (!_waiting.value && !_changingConversation.value && _hermes.value?.pending != null) startHermesTurn(null)
     }
@@ -1036,8 +1044,8 @@ class AgentViewModel @JvmOverloads constructor(
         requestTracker.cancel()
     }
 
-    private fun launchLocalRequest(block: suspend () -> Unit) {
-        if (_waiting.value || requestTracker.job?.isCompleted == false) return
+    private fun launchLocalRequest(block: suspend () -> Unit): Job? {
+        if (_waiting.value || requestTracker.job?.isCompleted == false) return null
         cancelRequested = false
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             _waiting.value = true
@@ -1050,6 +1058,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
         requestTracker.track(job)
         job.start()
+        return job
     }
 
     fun searchBook(key: String) {
@@ -1311,13 +1320,15 @@ class AgentViewModel @JvmOverloads constructor(
         books: List<SearchBook> = emptyList(),
         canLoadMore: Boolean = false,
         reasoningContent: String? = null,
-        voice: AgentVoiceMessage? = null
+        voice: AgentVoiceMessage? = null,
+        displayText: String = text,
+        recordText: Boolean = true
     ) {
         val reply = liveReply ?: return
-        saveReplyTurn(reply.id, text, reasoningContent)
+        if (recordText) saveReplyTurn(reply.id, text, reasoningContent)
         _messages.value = _messages.value.filterNot { it.streaming } +
             reply.copy(
-                text = if (voice == null) text else "",
+                text = if (voice == null) displayText else "",
                 books = books,
                 canLoadMore = canLoadMore,
                 streaming = false,
@@ -1403,26 +1414,29 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun runLocalReply() {
+    private suspend fun runLocalReply(call: AgentCallReply? = null) {
         lastBooks = emptyList()
         lastRepositorySources = emptyList()
         lastGeneratedImages = emptyList()
         hasBooks = false
-        val voiceEnabled = voiceRepliesEnabled
+        val voiceEnabled = call == null && voiceRepliesEnabled
         val voiceSource = if (voiceEnabled) readVoiceSource() else null
-        val replyId = beginLiveReply(voiceEnabled, voiceSource?.isFish == true)
+        val replyId = beginLiveReply(voiceEnabled, call?.fishVoice ?: (voiceSource?.isFish == true))
         try {
-            generateLocalReply(replyId, voiceSource)
+            generateLocalReply(replyId, voiceSource, call)
         } catch (e: CancellationException) {
             val interrupted = getString(R.string.agent_interrupted)
             AppLog.put("Agent 对话已中断")
             failRunningReplySteps(interrupted)
-            val text = liveReply?.text.orEmpty().ifBlank { interrupted }
+            val text = call?.heard ?: liveReply?.text.orEmpty().ifBlank { interrupted }
+            val notice = getString(R.string.agent_call_interrupted)
             finalizeLive(
                 text,
                 if (hasBooks) lastBooks else emptyList(),
                 hasBooks && canLoadMoreSearch,
-                voice = interruptedVoice(text)
+                voice = interruptedVoice(text),
+                displayText = if (call == null) text else listOf(text, notice).filter(String::isNotBlank).joinToString("\n\n"),
+                recordText = call == null || text.isNotBlank()
             )
             throw e
         } finally {
@@ -1430,39 +1444,46 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun generateLocalReply(replyId: String, voiceSource: AiTtsSource?) {
+    private suspend fun generateLocalReply(replyId: String, voiceSource: AiTtsSource?, call: AgentCallReply?) {
         try {
             val suppliers = withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled }
             val supplier = restoreSupplier(suppliers)
             if (supplier == null || supplier.model.isBlank()) {
+                call?.responseFailed(R.string.ai_not_configured)
                 finalizeLive(getString(R.string.ai_not_configured))
                 return
             }
 
             currentSupplier = supplier
-            val fishVoice = voiceSource?.isFish == true
+            val fishVoice = call?.fishVoice ?: (voiceSource?.isFish == true)
             val summaryAttempts = mutableSetOf<Int>()
             val result = AgentToolLoop.run(
                 maxRounds = DEFAULT_MAX_ROUNDS,
                 request = { round -> requestLocalRound(supplier, replyId, round, summaryAttempts, fishVoice) },
                 execute = { name, arguments -> executeTool(name, arguments) },
                 record = { turns ->
-                    history.addAll(if (fishVoice) turns.map { turn ->
-                        if (turn.role == ROLE_ASSISTANT) turn.copy(content = AgentSpeechText.display(turn.content)) else turn
-                    } else turns)
+                    history.addAll(turns.map { turn ->
+                        if (turn.role != ROLE_ASSISTANT) turn
+                        else if (call != null) turn.copy(content = "")
+                        else if (fishVoice) turn.copy(content = AgentSpeechText.display(turn.content))
+                        else turn
+                    })
                 },
                 invalidResponse = { invalidResponseException() }
             )
             val text = if (fishVoice) AgentSpeechText.display(result.text) else result.text
-            val voice = if (result.reachedRoundLimit) null else {
+            val voice = if (result.reachedRoundLimit || call != null) null else {
                 synthesizeVoice(voiceSource, result.text, text, result.reasoningContent)
             }
+            val audioFailed = call != null && !result.reachedRoundLimit && !call.speak(result.text)
+            val finalText = if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text
             finalizeLive(
-                if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text,
+                finalText,
                 if (hasBooks) lastBooks else emptyList(),
                 hasBooks && canLoadMoreSearch,
                 reasoningContent = result.reasoningContent,
-                voice = voice
+                voice = voice,
+                displayText = if (audioFailed) "$finalText\n\n${getString(R.string.agent_call_playback_failed)}" else finalText
             )
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
@@ -1476,6 +1497,7 @@ class AgentViewModel @JvmOverloads constructor(
             }
             currentCoroutineContext().ensureActive()
             failRunningReplySteps(detail)
+            call?.responseFailed(R.string.agent_call_reply_failed)
             finalizeLive(supplier?.let { "${it.name}: $detail" } ?: detail)
         }
     }

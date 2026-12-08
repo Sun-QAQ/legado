@@ -1,0 +1,23 @@
+<resources>
+    <string name="agent_call_title">Voice call</string>
+    <string name="agent_call_settings">Call transcription</string>
+    <string name="agent_call_settings_message">Enter your Realtime transcription endpoint and API key. Speech from calls is sent to this provider for transcription.</string>
+    <string name="agent_call_endpoint">Secure WebSocket endpoint (wss://)</string>
+    <string name="agent_call_asr_model">Transcription model</string>
+    <string name="agent_call_api_key">Transcription API key</string>
+    <string name="agent_call_settings_invalid">Enter a secure WebSocket endpoint, model, and API key.</string>
+    <string name="agent_call_settings_failed">Could not save transcription settings</string>
+    <string name="agent_call_permission">Allow microphone access in Android settings to make a voice call.</string>
+    <string name="agent_call_tts_required">Choose a voice provider before starting a call.</string>
+    <string name="agent_call_connection_failed">Could not connect to the call transcription service.</string>
+    <string name="agent_call_audio_lost">Call audio is unavailable.</string>
+    <string name="agent_call_connecting">Connecting…</string>
+    <string name="agent_call_mute">Mute</string>
+    <string name="agent_call_speaker">Speaker</string>
+    <string name="agent_call_hang_up">End call</string>
+    <string name="agent_call_state_on">On</string>
+    <string name="agent_call_state_off">Off</string>
+    <string name="agent_call_playback_failed">Voice playback failed</string>
+    <string name="agent_call_reply_failed">The assistant could not reply. You can continue speaking or return to the chat for details.</string>
+    <string name="agent_call_interrupted">Interrupted</string>
+</resources>
