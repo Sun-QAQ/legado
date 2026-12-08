@@ -15,18 +15,6 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_manage_tools"
-        android:icon="@drawable/ic_build"
-        android:title="@string/agent_tools"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_manage_presets"
-        android:icon="@drawable/ic_edit"
-        android:title="@string/agent_presets"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_voice_reply"
         android:checkable="true"
         android:icon="@drawable/ic_volume_up"
@@ -37,6 +25,18 @@
         android:id="@+id/menu_voice_config"
         android:icon="@drawable/ic_edit"
         android:title="@string/ai_voice_config"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_manage_tools"
+        android:icon="@drawable/ic_build"
+        android:title="@string/agent_tools"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_manage_presets"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/agent_presets"
         app:showAsAction="never" />
 
     <item
