@@ -3,6 +3,7 @@ package io.legado.app
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -11,11 +12,13 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
-import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -162,9 +165,9 @@ class BookQuestionDialogTest {
                 }
                 onView(withId(R.id.btn_model)).perform(click())
                 awaitVisible(withId(R.id.thinking_section))
-                onView(withId(R.id.tv_thinking_model)).check(matches(withText(model)))
-                onView(withText(highLabel)).perform(scrollTo(), click())
-                awaitVisible(withContentDescription("$highLabel, ${context.getString(R.string.ai_source_current)}"))
+                onView(withId(R.id.tv_thinking_value)).check(matches(withText(R.string.ai_thinking_default_short)))
+                onView(withId(R.id.seek_thinking)).perform(setSeekBarProgress(5))
+                awaitVisible(withText(highLabel))
                 onView(withText(R.string.cancel)).perform(click())
 
                 onView(withId(R.id.et_input)).perform(replaceText("分析这一章"), closeSoftKeyboard())
@@ -181,6 +184,20 @@ class BookQuestionDialogTest {
             prefs.edit().putLong(PreferKey.aiSupplierId, previousDefault)
                 .putString(PreferKey.aiBookQuestionModel, previousChoice).apply()
             server.stop()
+        }
+    }
+
+    private fun setSeekBarProgress(progress: Int): ViewAction = object : ViewAction {
+        override fun getConstraints(): Matcher<View> = isAssignableFrom(SeekBar::class.java)
+        override fun getDescription(): String = "set SeekBar progress to $progress"
+        override fun perform(uiController: UiController, view: View) {
+            val seekBar = view as SeekBar
+            seekBar.progress = progress
+            val field = SeekBar::class.java.getDeclaredField("mOnSeekBarChangeListener").apply { isAccessible = true }
+            val listener = field.get(seekBar) as? SeekBar.OnSeekBarChangeListener
+            listener?.onStartTrackingTouch(seekBar)
+            listener?.onProgressChanged(seekBar, progress, true)
+            listener?.onStopTrackingTouch(seekBar)
         }
     }
 

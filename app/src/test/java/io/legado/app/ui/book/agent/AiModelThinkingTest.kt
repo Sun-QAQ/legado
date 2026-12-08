@@ -55,6 +55,9 @@ class AiModelThinkingTest {
         )
         val selected = options.filter { AgentThinkingOptions.isSelected(current, it) }
         assertEquals(listOf(current), selected)
+        assertEquals(5, AgentThinkingOptions.selectedIndex(current))
+        assertEquals(0, AgentThinkingOptions.selectedIndex(AiModelThinking(mode = "disabled")))
+        assertEquals(1, AgentThinkingOptions.selectedIndex(AiModelThinking(mode = "default")))
     }
 
     @Test fun legacyEnabledWithoutEffortMatchesDefaultOption() {
@@ -62,5 +65,6 @@ class AiModelThinkingTest {
         val options = AgentThinkingOptions.options(legacy)
         val selected = options.filter { AgentThinkingOptions.isSelected(legacy, it) }
         assertEquals(listOf("default"), selected.map { it.mode })
+        assertEquals(1, AgentThinkingOptions.selectedIndex(legacy))
     }
 }

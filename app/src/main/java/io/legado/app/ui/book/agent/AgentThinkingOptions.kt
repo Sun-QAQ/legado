@@ -12,6 +12,12 @@ internal object AgentThinkingOptions {
         listOf(config.copy(mode = "disabled"), config.copy(mode = "default")) +
             efforts.drop(1).map { config.copy(mode = "enabled", effort = it) }
 
+    fun selectedIndex(config: AiModelThinking): Int {
+        val list = options(config)
+        val index = list.indexOfFirst { isSelected(config, it) }
+        return if (index >= 0) index else 1
+    }
+
     fun isSelected(current: AiModelThinking, option: AiModelThinking): Boolean =
         // 旧配置中仅开启、未指定等级的情况，显示为默认，不改写已保存设置。
         if (current.mode == "enabled" && current.effort.isBlank()) {
