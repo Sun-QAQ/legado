@@ -23,7 +23,7 @@ import io.legado.app.databinding.ActivityAiSourceBinding
 import io.legado.app.databinding.ItemAiTtsSourceBinding
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.ui.widget.recycler.VerticalDivider
-import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
@@ -90,11 +90,9 @@ class AiTtsManageActivity : BaseActivity<ActivityAiSourceBinding>() {
         }
     }
 
-    private fun edit(type: String, id: String? = null) {
-        showDialogFragment<AiTtsEditDialog> {
-            putString("type", type)
-            putString("id", id)
-        }
+    private fun edit(type: String, id: String? = null) = startActivity<AiTtsEditActivity> {
+        putExtra(AiTtsEditActivity.EXTRA_TYPE, type)
+        putExtra(AiTtsEditActivity.EXTRA_ID, id)
     }
 
     private fun confirmDelete(source: AiTtsSource) {

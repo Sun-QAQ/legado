@@ -231,6 +231,11 @@ android:icon="@mipmap/ic_launcher"
             android:launchMode="singleTop"
             android:screenOrientation="behind" />
         <activity
+            android:name=".ui.book.agent.AiTtsEditActivity"
+            android:exported="false"
+            android:screenOrientation="behind"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+        <activity
             android:name=".ui.book.agent.AgentCallSettingsActivity"
             android:exported="false"
             android:launchMode="singleTop"

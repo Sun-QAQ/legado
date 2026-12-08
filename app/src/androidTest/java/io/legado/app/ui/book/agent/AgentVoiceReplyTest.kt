@@ -89,10 +89,11 @@ class AgentVoiceReplyTest {
                 onView(withText(context.getString(R.string.ai_tts_custom))).check(matches(isDisplayed()))
                 onView(withText(context.getString(R.string.ai_tts_fish))).perform(click())
                 InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                    val settings = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                        .filterIsInstance<AiTtsManageActivity>().single()
-                    val form = settings.supportFragmentManager.fragments.filterIsInstance<AiTtsEditDialog>().single()
-                    assertRoundedWindow(form.requireDialog())
+                    assertEquals(
+                        1,
+                        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                            .filterIsInstance<AiTtsEditActivity>().size
+                    )
                 }
                 onView(withId(R.id.tts_name)).perform(replaceText(profileName), closeSoftKeyboard())
                 onView(withId(R.id.tts_key)).perform(replaceText("mock-key"), closeSoftKeyboard())
@@ -101,7 +102,7 @@ class AgentVoiceReplyTest {
                 addFishVoice("旁白测试", "reference-narrator")
                 addFishVoice("角色测试", "reference-character")
                 onView(withText("旁白测试")).perform(scrollTo(), click())
-                onView(withText(context.getString(R.string.action_save))).perform(click())
+                onView(withId(R.id.menu_save)).perform(click())
                 withTimeout(5000) {
                     while (appDb.aiTtsSourceDao.all().none { it.name == profileName }) delay(25)
                 }
@@ -117,7 +118,7 @@ class AgentVoiceReplyTest {
                     .perform(click())
                 onView(withText(context.getString(R.string.edit))).inRoot(isPlatformPopup()).perform(click())
                 onView(withId(R.id.tts_model)).check(matches(withText("custom-fish-model")))
-                onView(withText(context.getString(R.string.cancel))).perform(click())
+                pressBack()
                 pressBack()
                 onView(withId(R.id.contact_search)).check(matches(isDisplayed()))
             }
