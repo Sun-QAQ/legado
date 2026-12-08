@@ -42,14 +42,12 @@
     <string name="agent_import_source">Nhập</string>
     <string name="agent_step_searching_source_repository">Đang tìm trong kho nguồn sách</string>
     <string name="agent_step_source_repository_done">Đã tìm thấy %1$d nguồn</string>
-    <string name="agent_clear_chat">Xóa cuộc trò chuyện</string>
     <string name="agent_new_chat">Cuộc trò chuyện mới</string>
     <string name="agent_chat_history">Lịch sử trò chuyện</string>
     <string name="agent_chat_history_empty">Chưa có lịch sử trò chuyện</string>
     <string name="agent_chat_history_load_failed">Không tải được lịch sử trò chuyện</string>
     <string name="agent_delete_chat_confirm">Xóa “%1$s”?</string>
     <string name="agent_delete_all_chats_confirm">Xóa toàn bộ lịch sử trò chuyện?</string>
-    <string name="agent_clear_chat_confirm">Xóa cuộc trò chuyện hiện tại?</string>
     <string name="ai_source_select_use">Dùng nhà cung cấp và mô hình</string>
     <string name="ai_source_no_models">Hãy cấu hình mô hình hoặc lấy danh sách trước</string>
     <string name="agent_manage_persona">Quản lý vai trò</string>

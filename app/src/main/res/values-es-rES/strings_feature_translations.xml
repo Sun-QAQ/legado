@@ -40,14 +40,12 @@
     <string name="agent_import_source">Importar</string>
     <string name="agent_step_searching_source_repository">Buscando en el repositorio de fuentes</string>
     <string name="agent_step_source_repository_done">Se encontraron %1$d fuentes</string>
-    <string name="agent_clear_chat">Borrar conversación</string>
     <string name="agent_new_chat">Nueva conversación</string>
     <string name="agent_chat_history">Historial de conversaciones</string>
     <string name="agent_chat_history_empty">No hay conversaciones</string>
     <string name="agent_chat_history_load_failed">No se pudo cargar el historial</string>
     <string name="agent_delete_chat_confirm">¿Eliminar «%1$s»?</string>
     <string name="agent_delete_all_chats_confirm">¿Eliminar todo el historial?</string>
-    <string name="agent_clear_chat_confirm">¿Eliminar la conversación actual?</string>
     <string name="ai_source_select_use">Usar proveedor y modelo</string>
     <string name="ai_source_no_models">Configura un modelo u obtén la lista primero</string>
     <string name="agent_manage_persona">Gestionar perfiles</string>

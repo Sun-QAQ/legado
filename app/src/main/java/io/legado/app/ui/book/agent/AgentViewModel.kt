@@ -654,24 +654,6 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    fun clearChat(): Job? {
-        val id = _currentConversationId.value
-        if (id != null && id in activeHermesConversations) return null
-        return launchConversationChange {
-            id?.let(conversationPersistence::invalidate)
-            stopActiveRequest()
-            if (id != null) {
-                conversationPersistence.invalidate(id)
-                withContext(Dispatchers.IO) {
-                    persistenceMutex.withLock {
-                        deleteStoredConversation(id)
-                    }
-                }
-            }
-            resetConversationState(emptyContactHermes())
-        }
-    }
-
     private fun emptyContactHermes(): HermesConversation? = _hermes.value
         ?.takeIf { contactKey?.hermesId == it.connectionId }
         ?.copy(sessionId = UUID.randomUUID().toString(), previousResponseId = null, pending = null)

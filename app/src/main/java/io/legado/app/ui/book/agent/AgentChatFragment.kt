@@ -762,7 +762,7 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
 
     private fun onChatOptionSelected(option: Int) {
         if ((!viewModel.canChangeConversation() || !viewModel.contactReady.value) && option in listOf(
-                R.id.menu_new_chat, R.id.menu_chat_history, R.id.menu_clear_chat
+                R.id.menu_new_chat, R.id.menu_chat_history
             )) return
         when (option) {
             R.id.menu_new_chat -> {
@@ -787,15 +787,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             R.id.menu_voice_config -> showDialogFragment<AgentTtsConfigDialog> {
                 putLong("personaId", contactKey.personaId)
                 putString("hermesId", contactKey.hermesId)
-            }
-            R.id.menu_clear_chat -> {
-                alert(R.string.agent_clear_chat) {
-                    setMessage(R.string.agent_clear_chat_confirm)
-                    noButton()
-                    yesButton {
-                        if (viewModel.clearChat() != null) toastOnUi(R.string.agent_clear_chat)
-                    }
-                }
             }
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
         }

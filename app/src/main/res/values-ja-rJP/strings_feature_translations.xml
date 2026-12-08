@@ -40,14 +40,12 @@
     <string name="agent_import_source">インポート</string>
     <string name="agent_step_searching_source_repository">書籍ソースリポジトリを検索中</string>
     <string name="agent_step_source_repository_done">%1$d 件のソースが見つかりました</string>
-    <string name="agent_clear_chat">会話を削除</string>
     <string name="agent_new_chat">新しい会話</string>
     <string name="agent_chat_history">会話履歴</string>
     <string name="agent_chat_history_empty">会話履歴がありません</string>
     <string name="agent_chat_history_load_failed">会話履歴を読み込めませんでした</string>
     <string name="agent_delete_chat_confirm">「%1$s」を削除しますか？</string>
     <string name="agent_delete_all_chats_confirm">すべての会話履歴を削除しますか？</string>
-    <string name="agent_clear_chat_confirm">現在の会話を削除しますか？</string>
     <string name="ai_source_select_use">プロバイダーとモデルを使用</string>
     <string name="ai_source_no_models">先にモデルを設定するか一覧を取得してください</string>
     <string name="agent_manage_persona">ペルソナ管理</string>

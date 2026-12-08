@@ -683,7 +683,6 @@
     <string name="agent_import_source">Import</string>
     <string name="agent_step_searching_source_repository">Searching source repository</string>
     <string name="agent_step_source_repository_done">Found %1$d source(s)</string>
-    <string name="agent_clear_chat">Clear chat</string>
     <string name="agent_new_chat">New chat</string>
     <string name="agent_already_new_chat">Already in a brand-new chat</string>
     <string name="agent_chat_history">Chat history</string>
@@ -691,7 +690,6 @@
     <string name="agent_chat_history_load_failed">Failed to load chat history</string>
     <string name="agent_delete_chat_confirm">Delete “%1$s”?</string>
     <string name="agent_delete_all_chats_confirm">Delete all chat history?</string>
-    <string name="agent_clear_chat_confirm">Delete the current chat?</string>
     <string name="ai_source_select_use">Use provider and model</string>
     <string name="ai_source_no_models">Configure a model or fetch the model list first</string>
     <string name="agent_manage_persona">Persona management</string>
