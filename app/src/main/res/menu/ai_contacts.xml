@@ -38,4 +38,9 @@
         android:title="@string/ai_tts_config"
         app:showAsAction="never" />
 
+    <item
+        android:id="@+id/menu_call_config"
+        android:title="@string/agent_call_settings"
+        app:showAsAction="never" />
+
 </menu>

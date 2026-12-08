@@ -88,7 +88,8 @@ class AgentContactsNavigationTest {
             it.copy(messagesJson = AgentConversationCodec.encodeMessages(listOf(AgentMessage(true, it.title))))
         }
         val configurationTitles = listOf(
-            R.string.ai_source_manage, R.string.ai_image_source_manage, R.string.ai_search_source_manage
+            R.string.ai_source_manage, R.string.ai_image_source_manage, R.string.ai_search_source_manage,
+            R.string.agent_call_settings
         )
         lateinit var activity: MainActivity
         val contactsOverflowBounds = Rect()

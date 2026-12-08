@@ -750,7 +750,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
             menu.findItem(R.id.menu_new_chat).isVisible = viewModel.contactReady.value && contactAvailable
             menu.findItem(R.id.menu_manage_tools).isVisible = contactKey.hermesId == null
             menu.findItem(R.id.menu_manage_presets).isVisible = contactKey.hermesId == null
-            menu.findItem(R.id.menu_call_config).isVisible = contactKey.hermesId == null
             menu.findItem(R.id.menu_voice_reply).isChecked = viewModel.voiceRepliesEnabled
             menu.applyTint(requireContext())
             setOnMenuItemClickListener {
@@ -785,7 +784,6 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 AiToolManageActivity.intent(requireContext(), contactKey.personaId, viewModel.currentPersonaName.value)
             )
             R.id.menu_voice_reply -> toggleVoiceReplies()
-            R.id.menu_call_config -> showDialogFragment<AgentCallSettingsDialog>()
             R.id.menu_voice_config -> showDialogFragment<AgentTtsConfigDialog> {
                 putLong("personaId", contactKey.personaId)
                 putString("hermesId", contactKey.hermesId)

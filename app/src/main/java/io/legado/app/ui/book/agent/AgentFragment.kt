@@ -161,6 +161,7 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
             R.id.menu_manage_image_source -> startActivity<AiImageSourceManageActivity>()
             R.id.menu_manage_search_source -> startActivity<AiSearchSourceManageActivity>()
             R.id.menu_manage_tts -> startActivity<AiTtsManageActivity>()
+            R.id.menu_call_config -> showDialogFragment<AgentCallSettingsDialog>()
         }
     }
 
