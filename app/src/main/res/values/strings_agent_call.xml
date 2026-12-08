@@ -1,6 +1,6 @@
 <resources>
     <string name="agent_call_title">Voice call</string>
-    <string name="agent_call_settings">Call transcription</string>
+    <string name="agent_call_settings">STT configuration</string>
     <string name="agent_call_settings_message">Enter your Realtime transcription endpoint and API key. Speech from calls is sent to this provider for transcription.</string>
     <string name="agent_call_endpoint">Secure WebSocket endpoint (wss://)</string>
     <string name="agent_call_asr_model">Transcription model</string>
