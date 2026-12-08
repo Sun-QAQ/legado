@@ -31,6 +31,46 @@ internal class AgentCallTranscriptionConfig(
 
 internal class AgentSttProfile(val id: String, val name: String, val config: AgentCallTranscriptionConfig)
 
+internal data class AgentSttPreset(
+    val name: String,
+    val url: String,
+    val model: String,
+    val displayName: String = name
+)
+
+internal object AgentSttPresets {
+    private const val DASHSCOPE_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime"
+    private const val DASHSCOPE_MODEL = "qwen3-asr-flash-realtime"
+    private const val TOGETHER_URL = "wss://api.together.ai/v1/realtime?intent=transcription"
+    private const val TOGETHER_MODEL = "openai/whisper-large-v3"
+    private const val VULTR_URL = "wss://api.vultrinference.com/v1/realtime?intent=transcription"
+    private const val VULTR_MODEL = "voxtral-mini-4b-realtime"
+
+    fun list(dashScopeLabel: String, customLabel: String): List<AgentSttPreset> = listOf(
+        AgentSttPreset("OpenAI", AgentCallTranscriptionConfig.DEFAULT_URL, AgentCallTranscriptionConfig.DEFAULT_MODEL),
+        AgentSttPreset(dashScopeLabel, DASHSCOPE_URL, DASHSCOPE_MODEL),
+        AgentSttPreset("Together AI", TOGETHER_URL, TOGETHER_MODEL),
+        AgentSttPreset("Vultr", VULTR_URL, VULTR_MODEL),
+        AgentSttPreset("", "", "", customLabel)
+    )
+
+    fun detectIndex(presets: List<AgentSttPreset>, config: AgentCallTranscriptionConfig, profileName: String): Int {
+        val targetHost = hostOf(config.url)
+        val index = presets.indexOfFirst { preset ->
+            if (preset.url.isEmpty()) return@indexOfFirst false
+            val presetHost = hostOf(preset.url)
+            (targetHost != null && targetHost.equals(presetHost, ignoreCase = true)) ||
+                profileName.equals(preset.name, ignoreCase = true)
+        }
+        return if (index >= 0) index else presets.lastIndex
+    }
+
+    private fun hostOf(url: String): String? {
+        if (!url.startsWith("wss://", ignoreCase = true)) return null
+        return ("https://" + url.substring(6)).toHttpUrlOrNull()?.host
+    }
+}
+
 internal data class AgentSttProfiles(
     val profiles: List<AgentSttProfile> = emptyList(),
     val selectedId: String? = null

@@ -3,6 +3,7 @@
     <string name="agent_call_settings">STT configuration</string>
     <string name="agent_stt_add">Add STT configuration</string>
     <string name="agent_stt_edit">Edit STT configuration</string>
+    <string name="agent_stt_provider_dashscope">Alibaba Cloud DashScope</string>
     <string name="agent_stt_empty">Tap + to add an STT configuration.</string>
     <string name="agent_stt_default_profile">Default configuration</string>
     <string name="agent_stt_name_required">Enter a name for this configuration.</string>

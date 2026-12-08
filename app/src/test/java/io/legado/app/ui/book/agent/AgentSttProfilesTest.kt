@@ -52,4 +52,43 @@ class AgentSttProfilesTest {
         assertNull(restored.active)
         assertTrue(restored.profiles.isEmpty())
     }
+
+    @Test
+    fun `built-in presets are valid transcription configs and custom is last`() {
+        val presets = AgentSttPresets.list("阿里云百炼", "自定义")
+        assertTrue(presets.size >= 4)
+        assertEquals("自定义", presets.last().displayName)
+        assertEquals("", presets.last().url)
+
+        presets.dropLast(1).forEach { preset ->
+            val config = AgentCallTranscriptionConfig(preset.url, preset.model, "test-api-key")
+            assertTrue("Preset ${preset.displayName} should be valid", config.valid())
+        }
+    }
+
+    @Test
+    fun `preset detection matches provider by host or name and falls back to custom`() {
+        val presets = AgentSttPresets.list("阿里云百炼", "自定义")
+
+        val openAiIndex = AgentSttPresets.detectIndex(
+            presets,
+            AgentCallTranscriptionConfig(key = "key"),
+            "OpenAI 备用"
+        )
+        assertEquals("OpenAI", presets[openAiIndex].name)
+
+        val dashScopeIndex = AgentSttPresets.detectIndex(
+            presets,
+            AgentCallTranscriptionConfig("wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime", "qwen3-asr-flash-realtime", "key"),
+            "自定义名"
+        )
+        assertEquals("阿里云百炼", presets[dashScopeIndex].name)
+
+        val customIndex = AgentSttPresets.detectIndex(
+            presets,
+            AgentCallTranscriptionConfig("wss://speech.example/v1/realtime", "custom-asr", "key"),
+            "自建服务"
+        )
+        assertEquals(presets.lastIndex, customIndex)
+    }
 }

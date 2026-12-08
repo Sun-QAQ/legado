@@ -3,6 +3,7 @@
     <string name="agent_call_settings">STT配置</string>
     <string name="agent_stt_add">添加STT配置</string>
     <string name="agent_stt_edit">编辑STT配置</string>
+    <string name="agent_stt_provider_dashscope">阿里云百炼</string>
     <string name="agent_stt_empty">点击右上角的＋添加STT配置。</string>
     <string name="agent_stt_default_profile">默认配置</string>
     <string name="agent_stt_name_required">请输入配置名称。</string>

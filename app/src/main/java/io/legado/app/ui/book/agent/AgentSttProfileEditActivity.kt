@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.databinding.ActivityAgentSttProfileEditBinding
+import io.legado.app.lib.dialogs.selector
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -19,6 +20,12 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
     override val binding by viewBinding(ActivityAgentSttProfileEditBinding::inflate)
     private val draft by viewModels<AgentCallSettingsDraft>()
     private val profileId by lazy { intent.getStringExtra(EXTRA_PROFILE_ID) }
+    private val presets by lazy {
+        AgentSttPresets.list(
+            getString(R.string.agent_stt_provider_dashscope),
+            getString(R.string.ai_source_custom)
+        )
+    }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         val profile = profileId?.let { id ->
@@ -30,10 +37,23 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
                 }
         }
         binding.titleBar.setTitle(if (profile == null) R.string.agent_stt_add else R.string.agent_stt_edit)
-        binding.sttName.setText(profile?.name.orEmpty())
+        binding.sttProvider.setOnClickListener {
+            selector(getString(R.string.ai_source_supplier), presets.map { it.displayName }) { _, index ->
+                applyPreset(index)
+            }
+        }
         val config = profile?.config ?: AgentCallTranscriptionConfig()
-        binding.sttEndpoint.setText(config.url)
-        binding.sttModel.setText(config.model)
+        if (savedInstanceState == null) {
+            if (profile == null) {
+                applyPreset(0)
+            } else {
+                binding.sttName.setText(profile.name)
+                binding.sttEndpoint.setText(config.url)
+                binding.sttModel.setText(config.model)
+                val index = AgentSttPresets.detectIndex(presets, config, profile.name)
+                binding.sttProvider.setText(presets[index].displayName)
+            }
+        }
         binding.sttKey.setText(draft.key ?: config.key)
         binding.sttKey.doAfterTextChanged { draft.key = it?.toString().orEmpty() }
 
@@ -42,6 +62,14 @@ class AgentSttProfileEditActivity : BaseActivity<ActivityAgentSttProfileEditBind
             view.updatePadding(bottom = bottom)
             insets
         }
+    }
+
+    private fun applyPreset(index: Int) {
+        val preset = presets[index]
+        binding.sttProvider.setText(preset.displayName)
+        binding.sttName.setText(preset.name)
+        binding.sttEndpoint.setText(preset.url)
+        binding.sttModel.setText(preset.model)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
