@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="video_play">播放视频</string>
     <string name="video_play_t">正在播放视频</string>
     <string name="video_play_s">点击打开播放界面</string>
-    <string name="video_pause">暂停</string>
     <string name="video">视频</string>
     <string name="episode_list">剧集列表</string>
     <string name="agent_book_url_empty">书籍链接为空</string>
@@ -15,11 +13,8 @@
     <string name="play_mode">播放模式</string>
     <string name="user_nickname_default">书海漫游者</string>
     <string name="my_reading_time">累计阅读时长</string>
-    <string name="my_reading_time_unit">小时</string>
     <string name="my_finished">读完书籍</string>
     <string name="my_shelf_count">加入书架</string>
-    <string name="my_key_settings">关键设置</string>
-    <string name="my_all_settings">全部设置</string>
     <string name="my_edit_nickname">修改昵称</string>
     <string name="my_nickname_hint">请输入昵称</string>
     <string name="my_avatar">选择头像</string>

@@ -19,11 +19,9 @@
     <string name="eye_page_calibrate_top">请保持头部不动，注视顶部圆点约 3 秒\n请勿看此说明，正在校准视线…</string>
     <string name="eye_page_calibrate_bottom">请保持头部不动，注视底部圆点约 3 秒\n请勿看此说明，正在校准视线…</string>
     <string name="eye_page_calibrate_midpoint">请保持头部不动，\n注视中间圆点约 3 秒。\n请勿看下方说明，正在校验…</string>
-    <string name="eye_page_calibration_failed">未能完成视线校准，请在光线充足时保持头部稳定，重新开启</string>
     <string name="eye_page_ready">眼动翻页已开启：读到底部后向上看即可翻页</string>
     <string name="eye_page_camera_starting">正在启动前置摄像头…</string>
     <string name="eye_page_sampling">正在采集视线：%1$d%%</string>
-    <string name="eye_page_target_changed">顶部校准完成，请将视线移到下方圆点</string>
     <string name="eye_page_no_face">未识别到人脸，请正对前置摄像头并保持光线充足</string>
     <string name="eye_page_multiple_faces">检测到多个人脸，请保持摄像头中只有您一人</string>
     <string name="eye_page_eyes_closed">暂未识别到睁开的双眼，眨眼后会继续采集</string>
@@ -35,6 +33,5 @@
     <string name="eye_page_pose_changed">校准时头部位置变化较大，请保持头部和手机稳定，只移动视线</string>
     <string name="eye_page_midpoint_failed">中间视线校验未通过，可能被识别为顶部或底部，请保持姿势稳定并只注视圆点，重新校准</string>
     <string name="eye_page_gaze_too_close">上下视线区分不明显，请注视圆点并保持头部稳定</string>
-    <string name="eye_page_retrying">正在重新校准，请先注视顶部圆点</string>
     <string name="eye_page_calibration_detail">视线校准未完成：%1$s</string>
 </resources>

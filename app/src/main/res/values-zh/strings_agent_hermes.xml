@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_switch_backend">切换 Agent，当前为 %1$s</string>
-    <string name="agent_local">Local Agent</string>
     <string name="agent_cloud_hermes">Cloud Hermes</string>
     <string name="agent_hermes_connection">Hermes 连接</string>
     <string name="agent_hermes_add_connection">新增连接</string>
