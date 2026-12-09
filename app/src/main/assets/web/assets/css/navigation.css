@@ -167,20 +167,21 @@ main {
 }
 .shortcuts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin-top: 24px;
 }
 .shortcut {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   transition: background-color 150ms ease;
 }
 .shortcut:hover {
