@@ -52,6 +52,7 @@ jobs:
         working-directory: modules/web
         run: |
           pnpm install --frozen-lockfile
+          pnpm lint
           pnpm test
           pnpm build
           version="v$(date -d "8 hour" -u +3.%y.%m%d%H)"

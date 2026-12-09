@@ -30,17 +30,32 @@ class AssetsWeb(rootPath: String) {
         ).apply { addHeader("Referrer-Policy", "no-referrer") }
     }
 
-    private fun getMimeType(path: String): String {
-        val suffix = path.substring(path.lastIndexOf("."))
-        return when {
-            suffix.equals(".html", ignoreCase = true)
-                    || suffix.equals(".htm", ignoreCase = true) -> "text/html"
-            suffix.equals(".js", ignoreCase = true) -> "text/javascript"
-            suffix.equals(".css", ignoreCase = true) -> "text/css"
-            suffix.equals(".ico", ignoreCase = true) -> "image/x-icon"
-            suffix.equals(".svg", ignoreCase = true) -> "image/svg+xml"
-            suffix.equals(".jpg", ignoreCase = true) -> "image/jpg"
-            else -> "text/html"
+    private fun getMimeType(path: String): String = resolveMimeType(path)
+
+    companion object {
+        internal fun resolveMimeType(path: String): String {
+            val dotIndex = path.lastIndexOf(".")
+            if (dotIndex < 0) return "application/octet-stream"
+            val suffix = path.substring(dotIndex)
+            return when {
+                suffix.equals(".html", ignoreCase = true)
+                        || suffix.equals(".htm", ignoreCase = true) -> "text/html"
+                suffix.equals(".js", ignoreCase = true)
+                        || suffix.equals(".mjs", ignoreCase = true) -> "text/javascript"
+                suffix.equals(".css", ignoreCase = true) -> "text/css"
+                suffix.equals(".json", ignoreCase = true) -> "application/json"
+                suffix.equals(".ico", ignoreCase = true) -> "image/x-icon"
+                suffix.equals(".svg", ignoreCase = true) -> "image/svg+xml"
+                suffix.equals(".png", ignoreCase = true) -> "image/png"
+                suffix.equals(".jpg", ignoreCase = true)
+                        || suffix.equals(".jpeg", ignoreCase = true) -> "image/jpeg"
+                suffix.equals(".webp", ignoreCase = true) -> "image/webp"
+                suffix.equals(".woff", ignoreCase = true) -> "font/woff"
+                suffix.equals(".woff2", ignoreCase = true) -> "font/woff2"
+                suffix.equals(".ttf", ignoreCase = true) -> "font/ttf"
+                suffix.equals(".md", ignoreCase = true) -> "text/markdown; charset=utf-8"
+                else -> "application/octet-stream"
+            }
         }
     }
 }

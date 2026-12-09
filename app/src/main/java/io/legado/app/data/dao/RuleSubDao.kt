@@ -13,7 +13,7 @@ interface RuleSubDao {
     @Query("select * from ruleSubs order by customOrder")
     fun flowAll(): Flow<List<RuleSub>>
 
-    @get:Query("select customOrder from ruleSubs order by customOrder limit 0,1")
+    @get:Query("select customOrder from ruleSubs order by customOrder desc limit 0,1")
     val maxOrder: Int
 
     @Query("select * from ruleSubs where url = :url")

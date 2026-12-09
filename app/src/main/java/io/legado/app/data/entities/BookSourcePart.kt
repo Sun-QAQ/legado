@@ -77,5 +77,12 @@ data class BookSourcePart(
 }
 
 fun List<BookSourcePart>.toBookSource(): List<BookSource> {
-    return mapNotNull { it.getBookSource() }
+    if (isEmpty()) return emptyList()
+    val byUrl = HashMap<String, BookSource>(size)
+    map { it.bookSourceUrl }.distinct().chunked(500).forEach { chunk ->
+        appDb.bookSourceDao.getBookSources(chunk).forEach { source ->
+            byUrl[source.bookSourceUrl] = source
+        }
+    }
+    return mapNotNull { byUrl[it.bookSourceUrl] }
 }

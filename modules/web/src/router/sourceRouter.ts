@@ -1,23 +1,12 @@
-import sourceEditor from '../views/SourceEditor.vue'
-import { createWebHashHistory, createRouter } from 'vue-router'
-
 export const sourceRoutes = [
   {
     path: '/bookSource',
     name: 'book-home',
-    component: sourceEditor,
+    component: () => import('../views/SourceEditor.vue'),
   },
   {
     path: '/rssSource',
     name: 'rss-home',
-    component: sourceEditor,
+    component: () => import('../views/SourceEditor.vue'),
   },
 ]
-
-const router = createRouter({
-  //   history: createWebHistory(process.env.BASE_URL),
-  history: createWebHashHistory(),
-  routes: sourceRoutes,
-})
-
-export default router

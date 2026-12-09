@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "caches", indices = [(Index(value = ["key"], unique = true))])
+@Entity(tableName = "caches", indices = [Index(value = ["deadline"], unique = false)])
 data class Cache(
     @PrimaryKey
     val key: String = "",

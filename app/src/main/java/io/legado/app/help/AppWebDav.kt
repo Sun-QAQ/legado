@@ -53,7 +53,7 @@ object AppWebDav {
     val isJianGuoYun get() = rootWebDavUrl.startsWith(defaultWebDavUrl, true)
 
     init {
-        runBlocking {
+        io.legado.app.help.coroutine.Coroutine.async {
             upConfig()
         }
     }

@@ -21,7 +21,14 @@ static def releaseTime() {
 
 def name = "legado"
 def version = "3." + releaseTime()
-def gitCommits = Integer.parseInt('git rev-list HEAD --count'.execute().text.trim())
+def gitCommits = {
+    try {
+        def count = 'git rev-list HEAD --count'.execute().text.trim()
+        count ? Integer.parseInt(count) : 1
+    } catch (Exception ignored) {
+        1
+    }
+}()
 
 android {
     compileSdk = compile_sdk_version
@@ -57,16 +64,6 @@ android {
 
         buildConfigField "String", "Cronet_Version", "\"$CronetVersion\""
         buildConfigField "String", "Cronet_Main_Version", "\"$CronetMainVersion\""
-
-        javaCompileOptions {
-            annotationProcessorOptions {
-                arguments += [
-                        "room.incremental"     : "true",
-                        "room.expandProjection": "true",
-                        "room.schemaLocation"  : "$projectDir/schemas".toString()
-                ]
-            }
-        }
     }
     buildFeatures {
         buildConfig = true
@@ -97,7 +94,15 @@ android {
             applicationIdSuffix '.debug'
             versionNameSuffix 'debug'
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
+        }
+    }
+    def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+    splits {
+        abi {
+            enable isReleaseTask
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a'
+            universalApk true
         }
     }
     //noinspection GrDeprecatedAPIUsage
@@ -110,9 +115,14 @@ android {
     }
 
     android.applicationVariants.configureEach { variant ->
-        variant.outputs.configureEach {
+        variant.outputs.configureEach { output ->
             def flavor = variant.productFlavors[0].name
-            outputFileName = "${name}_${flavor}_${defaultConfig.versionName}.apk"
+            def abiFilter = output.getFilter(com.android.build.OutputFile.ABI)
+            if (abiFilter != null) {
+                outputFileName = "${name}_${flavor}_${abiFilter}_${defaultConfig.versionName}.apk"
+            } else {
+                outputFileName = "${name}_${flavor}_${defaultConfig.versionName}.apk"
+            }
         }
     }
 
@@ -161,11 +171,8 @@ dependencies {
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     androidTestImplementation(libs.bundles.androidTest)
-    //kotlin
-    //noinspection GradleDependency,DifferentStdlibGradleVersion
-    implementation(libs.kotlin.stdlib)
     // On-device iris landmarks for optional eye-controlled page turning (Android 7+).
-    implementation 'com.google.mediapipe:tasks-vision:0.10.32'
+    implementation(libs.mediapipe.tasks.vision)
     //Kotlin反射
     //noinspection GradleDependency,DifferentStdlibGradleVersion
     //implementation(libs.kotlin.reflect)

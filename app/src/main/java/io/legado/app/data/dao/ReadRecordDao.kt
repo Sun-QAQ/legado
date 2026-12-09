@@ -12,14 +12,21 @@ interface ReadRecordDao {
 
     @get:Query(
         """
-        select bookName, sum(readTime) as readTime, max(lastRead) as lastRead,
-        (select case when customCoverUrl is null or customCoverUrl = '' then coverUrl else customCoverUrl end
-            from books where name = readRecord.bookName limit 1) as coverUrl,
-        (select author from books where name = readRecord.bookName limit 1) as author,
-        (select origin from books where name = readRecord.bookName limit 1) as origin
-        from readRecord 
-        group by bookName 
-        order by bookName collate localized"""
+        select r.bookName, r.readTime, r.lastRead, b.coverUrl, b.author, b.origin
+        from (
+            select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
+            from readRecord
+            group by bookName
+        ) r
+        left join (
+            select name,
+                max(case when customCoverUrl is null or customCoverUrl = '' then coverUrl else customCoverUrl end) as coverUrl,
+                max(author) as author,
+                max(origin) as origin
+            from books
+            group by name
+        ) b on b.name = r.bookName
+        order by r.bookName collate localized"""
     )
     val allShow: List<ReadRecordShow>
 
@@ -28,15 +35,22 @@ interface ReadRecordDao {
 
     @Query(
         """
-        select bookName, sum(readTime) as readTime, max(lastRead) as lastRead,
-        (select case when customCoverUrl is null or customCoverUrl = '' then coverUrl else customCoverUrl end
-            from books where name = readRecord.bookName limit 1) as coverUrl,
-        (select author from books where name = readRecord.bookName limit 1) as author,
-        (select origin from books where name = readRecord.bookName limit 1) as origin
-        from readRecord 
-        where bookName like '%' || :searchKey || '%'
-        group by bookName 
-        order by bookName collate localized"""
+        select r.bookName, r.readTime, r.lastRead, b.coverUrl, b.author, b.origin
+        from (
+            select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
+            from readRecord
+            where bookName like '%' || :searchKey || '%'
+            group by bookName
+        ) r
+        left join (
+            select name,
+                max(case when customCoverUrl is null or customCoverUrl = '' then coverUrl else customCoverUrl end) as coverUrl,
+                max(author) as author,
+                max(origin) as origin
+            from books
+            group by name
+        ) b on b.name = r.bookName
+        order by r.bookName collate localized"""
     )
     fun search(searchKey: String): List<ReadRecordShow>
 

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import io.legado.app.data.entities.BookChapter
 
@@ -42,6 +43,14 @@ interface BookChapterDao {
 
     @Query("delete from chapters where bookUrl = :bookUrl")
     fun delByBook(bookUrl: String)
+
+    @Transaction
+    fun replaceChapters(bookUrl: String, chapters: List<BookChapter>) {
+        delByBook(bookUrl)
+        if (chapters.isNotEmpty()) {
+            insert(*chapters.toTypedArray())
+        }
+    }
 
     @Query("update chapters set wordCount = :wordCount where bookUrl = :bookUrl and url = :url")
     fun upWordCount(bookUrl: String, url: String, wordCount: String)

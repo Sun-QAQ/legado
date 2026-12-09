@@ -123,7 +123,13 @@ class BackstageWebView(
     }
 
     private fun destroy() {
-        mWebView?.destroy()
+        mHandler.removeCallbacksAndMessages(null)
+        callback = null
+        mWebView?.apply {
+            stopLoading()
+            webViewClient = WebViewClient()
+            destroy()
+        }
         mWebView = null
     }
 

@@ -138,8 +138,12 @@ class BookInfoActivity :
             return@registerForActivityResult
         }
         book?.let { book ->
-            viewModel.bookSource = appDb.bookSourceDao.getBookSource(book.origin)
-            viewModel.refreshBook(book)
+            lifecycleScope.launch {
+                viewModel.bookSource = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    appDb.bookSourceDao.getBookSource(book.origin)
+                }
+                viewModel.refreshBook(book)
+            }
         }
     }
     private var chapterChanged = false
@@ -487,12 +491,17 @@ class BookInfoActivity :
         tvOrigin.setOnClickListener {
             viewModel.getBook()?.let { book ->
                 if (book.isLocal) return@let
-                if (!appDb.bookSourceDao.has(book.origin)) {
-                    toastOnUi(R.string.error_no_source)
-                    return@let
-                }
-                editSourceResult.launch {
-                    putExtra("sourceUrl", book.origin)
+                lifecycleScope.launch {
+                    val hasSource = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        appDb.bookSourceDao.has(book.origin)
+                    }
+                    if (!hasSource) {
+                        toastOnUi(R.string.error_no_source)
+                        return@launch
+                    }
+                    editSourceResult.launch {
+                        putExtra("sourceUrl", book.origin)
+                    }
                 }
             }
         }

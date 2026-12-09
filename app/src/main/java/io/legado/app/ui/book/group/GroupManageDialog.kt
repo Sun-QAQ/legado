@@ -95,10 +95,15 @@ class GroupManageDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
     override fun onMenuItemClick(item: MenuItem?): Boolean {
         when (item?.itemId) {
             R.id.menu_add -> {
-                if (appDb.bookGroupDao.canAddGroup) {
-                    showDialogFragment(GroupEditDialog())
-                } else {
-                    toastOnUi("分组已达上限(64个)")
+                lifecycleScope.launch {
+                    val canAdd = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        appDb.bookGroupDao.canAddGroup
+                    }
+                    if (canAdd) {
+                        showDialogFragment(GroupEditDialog())
+                    } else {
+                        toastOnUi("分组已达上限(64个)")
+                    }
                 }
             }
         }

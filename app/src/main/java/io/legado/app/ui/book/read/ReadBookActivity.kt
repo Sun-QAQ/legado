@@ -1803,6 +1803,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         eyePageTurner?.stop()
         eyePageTurner = null
         super.onDestroy()

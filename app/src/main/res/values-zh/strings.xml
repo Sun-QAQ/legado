@@ -1,8 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--App-->
     <string name="receiving_shared_label">阅读S·搜索</string>
     <string name="tip_perm_request_storage">阅读需要访问存储卡权限，请前往“设置”—“应用权限”，打开所需权限</string>
-
     <!--Other-->
     <string name="menu_backup">Home</string>
     <string name="menu_restore">恢复</string>
@@ -15,18 +15,15 @@
     <string name="menu_import_github">导入 Github 数据</string>
     <string name="menu_replace_rule">净化替换</string>
     <string name="menu_send">发送</string>
-
     <string name="dialog_title">提示</string>
     <string name="dialog_cancel">取消</string>
     <string name="dialog_confirm">确定</string>
     <string name="dialog_setting">去设置</string>
     <string name="tip_cannot_jump_setting_page">无法跳转至设置界面</string>
-
     <string name="manual_input">手动输入</string>
     <string name="enter_directory_path">请输入目录路径</string>
     <string name="invalid_directory">目录路径无效</string>
     <string name="empty_directory_input">目录路径不能为空</string>
-
     <string name="dynamic_click_retry">点击重试</string>
     <string name="dynamic_loading">正在加载</string>
     <string name="draw">提醒</string>
@@ -201,7 +198,7 @@
     <string name="replace_rule">替换规则</string>
     <string name="replace_to">替换为</string>
     <string name="img_cover">封面</string>
-   <string name="book">书</string>
+    <string name="book">书</string>
     <string name="volume_key_page">音量键翻页</string>
     <string name="mouse_wheel_page">鼠标滚轮翻页</string>
     <string name="click_turn_page">点击翻页</string>
@@ -397,7 +394,6 @@
     <string name="source_no_login">当前源没有配置登陆地址</string>
     <string name="no_prev_page">没有上一页</string>
     <string name="no_next_page">没有下一页</string>
-
     <!-- source start-->
     <string name="source_name">源名称（sourceName）</string>
     <string name="source_url">源 URL（sourceUrl）</string>
@@ -440,7 +436,6 @@
     <string name="rule_replace_regex">替换规则（replaceRegex）</string>
     <string name="rule_source_regex">资源正则（sourceRegex）</string>
     <string name="rule_pay_action">购买操作（payAction）</string>
-
     <string name="source_icon">图标（sourceIcon）</string>
     <string name="r_articles">列表规则（ruleArticles）</string>
     <string name="r_next">列表下一页规则（ruleNextArticles）</string>
@@ -458,7 +453,6 @@
     <string name="rule_actions">操作（actions）</string>
     <string name="rule_is_pay">购买标识（isPay）</string>
     <!-- source end-->
-
     <!--error string start-->
     <string name="error_no_source">没有源</string>
     <string name="error_get_book_info">书籍信息获取失败</string>
@@ -473,7 +467,6 @@
     <string name="net_error_10002">网络连接超时</string>
     <string name="net_error_10003">数据解析失败</string>
     <!--error string end-->
-
     <string name="source_http_header">请求头（header）</string>
     <string name="debug_source">调试源</string>
     <string name="import_by_qr_code">二维码导入</string>
@@ -541,14 +534,12 @@
     <string name="on_change_source">正在换源请等待…</string>
     <string name="chapter_list_empty">目录列表为空</string>
     <string name="text_letter_spacing">字距</string>
-
     <string name="source_tab_base">基本</string>
     <string name="source_tab_search">搜索</string>
     <string name="source_tab_find">发现</string>
     <string name="source_tab_info">详情</string>
     <string name="source_tab_toc">目录</string>
     <string name="source_tab_content">正文</string>
-
     <string name="e_ink_mode">E-Ink 模式</string>
     <string name="e_ink_mode_detail">去除动画，优化电纸书使用体验</string>
     <string name="web_menu">Web 服务</string>
@@ -737,7 +728,7 @@
     <string name="agent_step_fetching_site_done">已获取 %1$d 字符</string>
     <string name="agent_step_generating_source">AI 生成书源（第 %1$d/%2$d 次）</string>
     <string name="agent_step_generating_source_done">已生成书源：%1$s</string>
-<string name="agent_step_validating_source">校验书源</string>
+    <string name="agent_step_validating_source">校验书源</string>
     <string name="agent_step_validating_source_done">校验通过</string>
     <string name="agent_step_source_draft">创建书源草稿</string>
     <string name="agent_step_source_draft_done">草稿已创建：%1$s</string>
@@ -917,7 +908,6 @@
     <string name="text_font_weight_converter">文章字重切换</string>
     <string name="full_screen_gestures_support">全面屏手势优化</string>
     <string name="disable_return_key">禁用返回键</string>
-
     <!--color-->
     <string name="primary">主色调</string>
     <string name="accent">强调色</string>
@@ -1169,7 +1159,6 @@
     <string name="select_book_folder">选择保存书籍的文件夹</string>
     <string name="user_agent">用户代理</string>
     <string name="bg_alpha">背景透明度</string>
-
     <!-- check source config string -->
     <string name="check_source_config">校验设置</string>
     <string name="check_source_item">校验项目</string>
@@ -1410,7 +1399,7 @@
     <string name="read_aloud_by_media_button_summary">通过耳机按键来启动朗读</string>
     <string name="group_sources_by_domain">按域名分组显示</string>
     <string name="theme_config">主题配置</string>
-    <string name="book_reader_info_bar">页数. %1$d/%2$d  章节. %3$d/%4$d -> %5$s%%</string>
+    <string name="book_reader_info_bar">页数. %1$d/%2$d  章节. %3$d/%4$d -&gt; %5$s%%</string>
     <string name="menu_download_after">下载之后章节</string>
     <string name="menu_download_all">下载全部章节</string>
     <string name="refresh_explore">刷新发现</string>
@@ -1463,7 +1452,6 @@
     <string name="random_recommend_no_matching_sources">没有符合当前筛选条件的书源，请调整搜索词、分组或已选书源筛选。</string>
     <string name="random_recommend_failed_categories">加载失败的发现分类</string>
     <string name="random_recommend_view_failed_categories">查看全部 %1$d 个失败分类</string>
-
     <!-- 帮助中心 -->
     <string name="help_center">帮助中心</string>
     <string name="help_center_search_hint">搜索帮助标题或关键词</string>
@@ -1476,4 +1464,55 @@
     <string name="help_detail_copy_all">复制全文</string>
     <string name="help_detail_scroll_top">回到顶部</string>
     <string name="help_detail_load_error">帮助文档加载失败</string>
+    <string name="book_question_title">AI 问书</string>
+    <string name="book_question_book">《%1$s》</string>
+    <string name="book_question_hint">针对本书提出你的问题</string>
+    <string name="book_question_close">收起问书</string>
+    <string name="book_question_highlights">书籍亮点</string>
+    <string name="book_question_background">背景解读</string>
+    <string name="book_question_concepts">关键概念</string>
+    <string name="book_question_highlights_prompt">这本书有哪些值得关注的亮点？请结合当前阅读进度介绍。</string>
+    <string name="book_question_background_prompt">请解读这本书的时代、社会或创作背景，帮助我理解已读内容。</string>
+    <string name="book_question_concepts_prompt">请解释当前章节中值得理解的关键概念、人物关系或重要设定。</string>
+    <string name="book_question_suggestion_summary">当前章节主要讲了什么？</string>
+    <string name="book_question_suggestion_people">目前有哪些重要人物或核心观点？</string>
+    <string name="book_question_suggestion_details">当前章节有哪些值得留意的细节？</string>
+    <string name="book_question_model">选择模型</string>
+    <string name="eye_page_turn">眼动翻页</string>
+    <string name="eye_page_look_up_hint">上看翻页</string>
+    <string name="eye_page_help">开启后使用前置摄像头识别视线，图像仅在设备本地处理，不会保存或上传。\n\n首次开启时，请保持光线充足、手机与头部稳定，按提示依次注视屏幕顶部、底部和中间的圆点。中点校验通过后才会保存结果，后续开启无需重复校准。旧版两点校准需按新流程重新校准一次。\n\n自然阅读到屏幕底部，短暂停留，页脚出现“上看翻页”后将视线向上移，即可翻到下一页。眨眼或单纯抬头不会触发翻页。\n\n退出阅读或进入后台会关闭眼动翻页，每次重新进入阅读界面需手动开启。识别效果受光线、眼镜反光与握持姿势影响，请尽量保持校准时的握持姿势。\n\n若识别效果不好，可尝试点击“设置 → 其他设置 → 眼动翻页重新校准”，之后重新打开眼动翻页，重新进行校准。</string>
+    <string name="eye_page_enable">开启眼动翻页</string>
+    <string name="eye_page_recalibrate">眼动翻页重新校准</string>
+    <string name="eye_page_recalibrate_summary">清除已保存的校准结果，下次在阅读界面开启眼动翻页时重新校准</string>
+    <string name="eye_page_recalibrate_confirm">是否清除已保存的眼动翻页校准结果？清除后下次在阅读界面开启眼动翻页时将重新校准。</string>
+    <string name="eye_page_recalibrate_ready">校准结果已清除，请返回阅读界面开启眼动翻页进行重新校准</string>
+    <string name="eye_page_permission_required">眼动翻页需要摄像头权限，请允许后重新开启</string>
+    <string name="eye_page_unsupported">眼动翻页需要 Android 7.0 及以上系统和前置摄像头</string>
+    <string name="eye_page_error">眼动翻页已关闭：%1$s</string>
+    <string name="eye_page_target">眼动校准注视点</string>
+    <string name="eye_page_prepare_top">请保持手机与头部稳定。\n请只看屏幕顶部圆点，\n不要看说明或其他地方。</string>
+    <string name="eye_page_prepare_bottom">请保持手机与头部稳定。\n请只看屏幕底部圆点，\n不要看说明或其他地方。</string>
+    <string name="eye_page_prepare_midpoint">上下采样完成，请保持姿势稳定。\n请只看屏幕中间圆点，\n不要看下方说明。</string>
+    <string name="eye_page_calibration_countdown">%1$d 秒后开始校准</string>
+    <string name="eye_page_calibrate_top">请保持头部不动，注视顶部圆点约 3 秒\n请勿看此说明，正在校准视线…</string>
+    <string name="eye_page_calibrate_bottom">请保持头部不动，注视底部圆点约 3 秒\n请勿看此说明，正在校准视线…</string>
+    <string name="eye_page_calibrate_midpoint">请保持头部不动，\n注视中间圆点约 3 秒。\n请勿看下方说明，正在校验…</string>
+    <string name="eye_page_calibration_failed">未能完成视线校准，请在光线充足时保持头部稳定，重新开启</string>
+    <string name="eye_page_ready">眼动翻页已开启：读到底部后向上看即可翻页</string>
+    <string name="eye_page_camera_starting">正在启动前置摄像头…</string>
+    <string name="eye_page_sampling">正在采集视线：%1$d%%</string>
+    <string name="eye_page_target_changed">顶部校准完成，请将视线移到下方圆点</string>
+    <string name="eye_page_no_face">未识别到人脸，请正对前置摄像头并保持光线充足</string>
+    <string name="eye_page_multiple_faces">检测到多个人脸，请保持摄像头中只有您一人</string>
+    <string name="eye_page_eyes_closed">暂未识别到睁开的双眼，眨眼后会继续采集</string>
+    <string name="eye_page_too_far">眼睛距离过远，请将手机稍微靠近</string>
+    <string name="eye_page_eyes_unclear">双眼识别不清，请调整光线并避免眼镜反光</string>
+    <string name="eye_page_gaze_unstable">视线尚未稳定，请持续注视圆点</string>
+    <string name="eye_page_processing_slow">摄像头图像处理延迟较高，请稍后重试</string>
+    <string name="eye_page_calibration_paused">校准已暂停，请关闭菜单或弹窗后继续</string>
+    <string name="eye_page_pose_changed">校准时头部位置变化较大，请保持头部和手机稳定，只移动视线</string>
+    <string name="eye_page_midpoint_failed">中间视线校验未通过，可能被识别为顶部或底部，请保持姿势稳定并只注视圆点，重新校准</string>
+    <string name="eye_page_gaze_too_close">上下视线区分不明显，请注视圆点并保持头部稳定</string>
+    <string name="eye_page_retrying">正在重新校准，请先注视顶部圆点</string>
+    <string name="eye_page_calibration_detail">视线校准未完成：%1$s</string>
 </resources>

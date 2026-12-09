@@ -201,9 +201,10 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         if (book.isLocal && !book.isCreated) {
             kotlin.runCatching {
                 LocalBook.getChapterList(book).let {
-                    appDb.bookChapterDao.delByBook(book.bookUrl)
-                    appDb.bookChapterDao.insert(*it.toTypedArray())
-                    appDb.bookDao.update(book)
+                    appDb.runInTransaction {
+                        appDb.bookChapterDao.replaceChapters(book.bookUrl, it)
+                        appDb.bookDao.update(book)
+                    }
                     ReadBook.onChapterListUpdated(book)
                 }
                 return true
@@ -225,14 +226,17 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
                 val oldBook = book.copy()
                 WebBook.getChapterListAwait(it, book, true)
                     .onSuccess { cList ->
-                        if (oldBook.bookUrl == book.bookUrl) {
-                            appDb.bookDao.update(book)
-                        } else {
-                            appDb.bookDao.replace(oldBook, book)
+                        appDb.runInTransaction {
+                            if (oldBook.bookUrl == book.bookUrl) {
+                                appDb.bookDao.update(book)
+                            } else {
+                                appDb.bookDao.replace(oldBook, book)
+                            }
+                            appDb.bookChapterDao.replaceChapters(oldBook.bookUrl, cList)
+                        }
+                        if (oldBook.bookUrl != book.bookUrl) {
                             BookHelp.updateCacheFolder(oldBook, book)
                         }
-                        appDb.bookChapterDao.delByBook(oldBook.bookUrl)
-                        appDb.bookChapterDao.insert(*cList.toTypedArray())
                         ReadBook.onChapterListUpdated(book)
                         return true
                     }.onFailure {

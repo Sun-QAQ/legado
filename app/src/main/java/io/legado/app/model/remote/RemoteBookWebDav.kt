@@ -15,7 +15,6 @@ import io.legado.app.model.analyzeRule.CustomUrl
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.isContentScheme
-import kotlinx.coroutines.runBlocking
 
 class RemoteBookWebDav(
     val rootBookUrl: String,
@@ -23,16 +22,20 @@ class RemoteBookWebDav(
     val serverID: Long? = null
 ) : RemoteBookManager() {
 
-    init {
-        runBlocking {
-            WebDav(rootBookUrl, authorization).makeAsDir()
-        }
+    @Volatile
+    private var rootDirReady = false
+
+    private suspend fun ensureRootDir() {
+        if (rootDirReady) return
+        WebDav(rootBookUrl, authorization).makeAsDir()
+        rootDirReady = true
     }
 
 
     @Throws(Exception::class)
     override suspend fun getRemoteBookList(path: String): MutableList<RemoteBook> {
         if (!NetworkUtils.isAvailable()) throw NoStackTraceException("网络不可用")
+        ensureRootDir()
         val remoteBooks = mutableListOf<RemoteBook>()
         //读取文件列表
         val remoteWebDavFileList: List<WebDavFile> = WebDav(path, authorization).listFiles()

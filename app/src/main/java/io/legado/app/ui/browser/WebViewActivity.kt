@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -236,8 +237,15 @@ class WebViewActivity : VMBaseActivity<ActivityWebViewBinding, WebViewModel>() {
     }
 
     override fun onDestroy() {
+        binding.webView.apply {
+            stopLoading()
+            webChromeClient = null
+            webViewClient = WebViewClient()
+            (parent as? ViewGroup)?.removeView(this)
+            removeAllViews()
+            destroy()
+        }
         super.onDestroy()
-        binding.webView.destroy()
     }
 
     inner class CustomWebChromeClient : WebChromeClient() {

@@ -28,8 +28,36 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
-            migration_88_89,
+            migration_88_89, migration_93_94,
         )
+    }
+
+    private val migration_93_94 = object : Migration(93, 94) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // 补充高频查询索引
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_searchBooks_name_author` ON `searchBooks` (`name`, `author`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_searchBooks_time` ON `searchBooks` (`time`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_sources_enabled_customOrder` ON `book_sources` (`enabled`, `customOrder`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_sources_enabledExplore_customOrder` ON `book_sources` (`enabledExplore`, `customOrder`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_durChapterTime` ON `books` (`durChapterTime`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_origin` ON `books` (`origin`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_order` ON `books` (`order`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_readRecord_bookName` ON `readRecord` (`bookName`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_readStats_date` ON `readStats` (`date`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_caches_deadline` ON `caches` (`deadline`)")
+            // 移除与单列主键重复的冗余索引
+            db.execSQL("DROP INDEX IF EXISTS `index_book_sources_bookSourceUrl`")
+            db.execSQL("DROP INDEX IF EXISTS `index_searchBooks_bookUrl`")
+            db.execSQL("DROP INDEX IF EXISTS `index_caches_key`")
+            // 历史数据清洗（从每次冷启动 onOpen 迁入一次性迁移）
+            db.execSQL("UPDATE book_sources SET loginUi = NULL WHERE loginUi = 'null'")
+            db.execSQL("UPDATE rssSources SET loginUi = NULL WHERE loginUi = 'null'")
+            db.execSQL("UPDATE httpTTS SET loginUi = NULL WHERE loginUi = 'null'")
+            db.execSQL("UPDATE httpTTS SET concurrentRate = '0' WHERE concurrentRate IS NULL")
+            // 清理早期迁移遗留的孤儿备份表
+            db.execSQL("DROP TABLE IF EXISTS `readRecord1`")
+            db.execSQL("DROP TABLE IF EXISTS `bookmarks_old`")
+        }
     }
 
     private val migration_88_89 = object : Migration(88, 89) {

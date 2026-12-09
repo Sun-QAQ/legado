@@ -24,13 +24,15 @@ interface BookSourceDao {
     fun flowAll(): Flow<List<BookSourcePart>>
 
     @Query(
-        """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-        where b.bookSourceName like '%' || :searchKey || '%'
-        or b.bookSourceGroup like '%' || :searchKey || '%'
-        or b.bookSourceUrl like '%' || :searchKey || '%'
-        or b.bookSourceComment like '%' || :searchKey || '%' 
-        order by b.customOrder asc"""
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
+        (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        from book_sources
+        where bookSourceName like '%' || :searchKey || '%'
+        or bookSourceGroup like '%' || :searchKey || '%'
+        or bookSourceUrl like '%' || :searchKey || '%'
+        or bookSourceComment like '%' || :searchKey || '%'
+        order by customOrder asc"""
     )
     fun flowSearch(searchKey: String): Flow<List<BookSourcePart>>
 
@@ -45,14 +47,16 @@ interface BookSourceDao {
     fun search(searchKey: String): List<BookSource>
 
     @Query(
-        """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-        where b.enabled = 1 
-        and (b.bookSourceName like '%' || :searchKey || '%' 
-        or b.bookSourceGroup like '%' || :searchKey || '%' 
-        or b.bookSourceUrl like '%' || :searchKey || '%'  
-        or b.bookSourceComment like '%' || :searchKey || '%')
-        order by b.customOrder asc"""
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
+        (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        from book_sources
+        where enabled = 1
+        and (bookSourceName like '%' || :searchKey || '%'
+        or bookSourceGroup like '%' || :searchKey || '%'
+        or bookSourceUrl like '%' || :searchKey || '%'
+        or bookSourceComment like '%' || :searchKey || '%')
+        order by customOrder asc"""
     )
     fun flowSearchEnabled(searchKey: String): Flow<List<BookSourcePart>>
 
@@ -189,12 +193,14 @@ interface BookSourceDao {
     fun getBookSourceAddBook(baseUrl: String): BookSource?
 
     @get:Query(
-        """select bp.* 
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl
-        where b.enabled = 1 
-        and trim(b.bookUrlPattern) <> '' 
-        and trim(b.bookUrlPattern) <> 'NONE' 
-        order by b.customOrder"""
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
+        (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        from book_sources
+        where enabled = 1
+        and trim(bookUrlPattern) <> ''
+        and trim(bookUrlPattern) <> 'NONE'
+        order by customOrder"""
     )
     val hasBookUrlPattern: List<BookSourcePart>
 
@@ -232,11 +238,16 @@ interface BookSourceDao {
     val allLogin: List<BookSource>
 
     @get:Query(
-        """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-        where b.enabled = 1 and b.bookSourceType = 0 order by b.customOrder"""
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore,
+        (loginUrl is not null and trim(loginUrl) <> '') as hasLoginUrl, lastUpdateTime, respondTime, weight,
+        (exploreUrl is not null and trim(exploreUrl) <> '') as hasExploreUrl
+        from book_sources
+        where enabled = 1 and bookSourceType = 0 order by customOrder"""
     )
     val allTextEnabledPart: List<BookSourcePart>
+
+    @Query("select * from book_sources where bookSourceUrl in (:urls)")
+    fun getBookSources(urls: List<String>): List<BookSource>
 
     @get:Query(
         """select distinct bookSourceGroup from book_sources 

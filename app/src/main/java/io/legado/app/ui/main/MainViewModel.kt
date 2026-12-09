@@ -167,14 +167,17 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
             val toc = WebBook.getChapterListAwait(source, book).getOrThrow()
             book.sync(oldBook)
             book.removeType(BookType.updateError)
-            if (book.bookUrl == bookUrl) {
-                appDb.bookDao.update(book)
-            } else {
-                appDb.bookDao.replace(oldBook, book)
+            appDb.runInTransaction {
+                if (book.bookUrl == bookUrl) {
+                    appDb.bookDao.update(book)
+                } else {
+                    appDb.bookDao.replace(oldBook, book)
+                }
+                appDb.bookChapterDao.replaceChapters(bookUrl, toc)
+            }
+            if (book.bookUrl != bookUrl) {
                 BookHelp.updateCacheFolder(oldBook, book)
             }
-            appDb.bookChapterDao.delByBook(bookUrl)
-            appDb.bookChapterDao.insert(*toc.toTypedArray())
             ReadBook.onChapterListUpdated(book)
             addDownload(source, book)
         }.onFailure {

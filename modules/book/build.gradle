@@ -13,10 +13,8 @@ android {
     }
     defaultConfig {
         minSdk 21
-        targetSdk 36
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles "consumer-rules.pro"
     }
 
     compileOptions {
@@ -24,7 +22,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     lint {
-        checkDependencies = true
+        targetSdk = 36
+    }
+    testOptions {
+        targetSdk = 36
     }
 }
 

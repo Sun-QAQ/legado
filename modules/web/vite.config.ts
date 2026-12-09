@@ -1,8 +1,6 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import Icons from "unplugin-icons/vite";
-import IconsResolver from "unplugin-icons/resolver";
 import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
@@ -21,9 +19,6 @@ export default defineConfig(({ mode }) => {
         },
         resolvers: [
           ElementPlusResolver(),
-          IconsResolver({
-            prefix: "Icon",
-          }),
         ],
         // 构建与类型检查并行时使用已提交的声明，避免写入同一份源码文件。
         dts: mode === "development" ? "./src/auto-imports.d.ts" : false,
@@ -31,14 +26,8 @@ export default defineConfig(({ mode }) => {
       Components({
         resolvers: [
           ElementPlusResolver(),
-          IconsResolver({
-            enabledCollections: ["ep"],
-          }),
         ],
         dts: mode === "development" ? "./src/components.d.ts" : false,
-      }),
-      Icons({
-        autoInstall: true,
       }),
     ],
     base: mode === "development" ? "/" : "./",
@@ -59,9 +48,10 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: (id) => {
-            if (id.includes("node_modules")) {
-              return "vendor";
-            }
+            if (!id.includes("node_modules")) return;
+            if (id.includes("element-plus")) return "vendor-element-plus";
+            if (id.includes("vue") || id.includes("pinia")) return "vendor-vue";
+            return "vendor-misc";
           },
         },
       },

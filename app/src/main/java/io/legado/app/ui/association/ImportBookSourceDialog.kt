@@ -9,7 +9,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import kotlinx.coroutines.launch
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
@@ -197,31 +199,35 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
     }
 
     private fun alertCustomGroup(item: MenuItem) {
-        alert(R.string.diy_edit_source_group) {
-            val alertBinding = DialogCustomGroupBinding.inflate(layoutInflater).apply {
-                val groups = appDb.bookSourceDao.allGroups()
-                textInputLayout.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
+        lifecycleScope.launch {
+            val groups = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                appDb.bookSourceDao.allGroups().toList()
             }
-            customView {
-                alertBinding.root
-            }
-            okButton {
-                viewModel.isAddGroup = alertBinding.swAddGroup.isChecked
-                viewModel.groupName = alertBinding.editView.text?.toString()
-                if (viewModel.groupName.isNullOrBlank()) {
-                    item.title = getString(R.string.diy_source_group)
-                } else {
-                    val group = getString(R.string.diy_edit_source_group_title, viewModel.groupName)
-                    if (viewModel.isAddGroup) {
-                        item.title = "+$group"
+            alert(R.string.diy_edit_source_group) {
+                val alertBinding = DialogCustomGroupBinding.inflate(layoutInflater).apply {
+                    textInputLayout.setHint(R.string.group_name)
+                    editView.setFilterValues(groups)
+                    editView.dropDownHeight = 180.dpToPx()
+                }
+                customView {
+                    alertBinding.root
+                }
+                okButton {
+                    viewModel.isAddGroup = alertBinding.swAddGroup.isChecked
+                    viewModel.groupName = alertBinding.editView.text?.toString()
+                    if (viewModel.groupName.isNullOrBlank()) {
+                        item.title = getString(R.string.diy_source_group)
                     } else {
-                        item.title = group
+                        val group = getString(R.string.diy_edit_source_group_title, viewModel.groupName)
+                        if (viewModel.isAddGroup) {
+                            item.title = "+$group"
+                        } else {
+                            item.title = group
+                        }
                     }
                 }
+                cancelButton()
             }
-            cancelButton()
         }
     }
 

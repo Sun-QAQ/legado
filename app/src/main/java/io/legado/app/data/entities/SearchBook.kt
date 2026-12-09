@@ -18,8 +18,11 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 @Entity(
     tableName = "searchBooks",
-    indices = [(Index(value = ["bookUrl"], unique = true)),
-        (Index(value = ["origin"], unique = false))],
+    indices = [
+        Index(value = ["origin"], unique = false),
+        Index(value = ["name", "author"], unique = false),
+        Index(value = ["time"], unique = false)
+    ],
     foreignKeys = [(ForeignKey(
         entity = BookSource::class,
         parentColumns = ["bookSourceUrl"],

@@ -94,42 +94,47 @@ class App : Application() {
             LogUtils.init(this@App)
             LogUtils.d("App", "onCreate")
             LogUtils.logDeviceInfo()
-            //预下载Cronet so
-            Cronet.preDownload()
-            createNotificationChannels()
-            DefaultData.upVersion()
+            // 关键初始化并行执行，避免串行互相阻塞
+            launch { createNotificationChannels() }
+            launch { URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient)) }
+            launch { initRhino() }
+            launch { DefaultData.upVersion() }
+            launch { AppConfig.userAgent }
+            launch { Cronet.preDownload() }
+            launch { installGmsTlsProvider(appCtx) }
             AppFreezeMonitor.init(this@App)
             DispatchersMonitor.init()
-            URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
-            launch { installGmsTlsProvider(appCtx) }
-            initRhino()
-            //初始化封面
+            // 初始化封面
             BookCover.toString()
-            //清除过期数据
-            appDb.cacheDao.clearDeadline(System.currentTimeMillis())
-            if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
-                val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
-                appDb.searchBookDao.clearExpired(clearTime)
-            }
-            RuleBigDataHelp.clearInvalid()
-            BookHelp.clearInvalidCache()
-            Backup.clearCache()
-            ReadBookConfig.clearBgAndCache()
-            ThemeConfig.clearBg()
-            //初始化简繁转换引擎
-            when (AppConfig.chineseConverterType) {
-                1 -> {
-                    ChineseUtils.fixT2sDict()
-                    ChineseUtils.preLoad(true, TransType.TRADITIONAL_TO_SIMPLE)
+            // 延迟执行非关键清理与后台同步，避免与首屏争抢 SQLite 锁与磁盘 IO
+            launch {
+                kotlinx.coroutines.delay(2000)
+                // 清除过期数据
+                appDb.cacheDao.clearDeadline(System.currentTimeMillis())
+                if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+                    val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+                    appDb.searchBookDao.clearExpired(clearTime)
                 }
+                RuleBigDataHelp.clearInvalid()
+                BookHelp.clearInvalidCache()
+                Backup.clearCache()
+                ReadBookConfig.clearBgAndCache()
+                ThemeConfig.clearBg()
+                // 初始化简繁转换引擎
+                when (AppConfig.chineseConverterType) {
+                    1 -> {
+                        ChineseUtils.fixT2sDict()
+                        ChineseUtils.preLoad(true, TransType.TRADITIONAL_TO_SIMPLE)
+                    }
 
-                2 -> ChineseUtils.preLoad(true, TransType.SIMPLE_TO_TRADITIONAL)
-            }
-            //调整排序序号
-            SourceHelp.adjustSortNumber()
-            //同步阅读记录
-            if (AppConfig.syncBookProgress) {
-                AppWebDav.downloadAllBookProgress()
+                    2 -> ChineseUtils.preLoad(true, TransType.SIMPLE_TO_TRADITIONAL)
+                }
+                // 调整排序序号
+                SourceHelp.adjustSortNumber()
+                // 同步阅读记录
+                if (AppConfig.syncBookProgress) {
+                    AppWebDav.downloadAllBookProgress()
+                }
             }
         }
     }

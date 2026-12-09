@@ -15,6 +15,7 @@
     "type-check": "vue-tsc --build --force",
     "test": "node --test",
     "test:source-syntax": "node --test tests/sourceSyntax.test.mjs",
+    "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write src/"
   },

@@ -72,4 +72,36 @@ class MigrationTest {
             context.deleteDatabase(databaseName)
         }
     }
+
+    @Test
+    fun migrate93To94CreatesIndexesAndCleansOrphanTables() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databaseName = "migration-93-94-${UUID.randomUUID()}"
+        try {
+            helper.createDatabase(databaseName, 93).use { db ->
+                db.execSQL("CREATE TABLE IF NOT EXISTS readRecord1 (bookName TEXT)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bookmarks_old (bookName TEXT)")
+                db.execSQL("INSERT INTO book_sources (bookSourceUrl, bookSourceName, loginUi) VALUES ('https://example.com', '测试源', 'null')")
+            }
+            helper.runMigrationsAndValidate(
+                databaseName,
+                94,
+                true,
+                *DatabaseMigrations.migrations
+            ).use { db ->
+                db.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('readRecord1', 'bookmarks_old')").use { c ->
+                    assertEquals(0, c.count)
+                }
+                db.query("SELECT loginUi FROM book_sources WHERE bookSourceUrl = 'https://example.com'").use { c ->
+                    assertTrue(c.moveToFirst())
+                    assertTrue(c.isNull(0))
+                }
+                db.query("SELECT name FROM sqlite_master WHERE type='index' AND name = 'index_searchBooks_name_author'").use { c ->
+                    assertEquals(1, c.count)
+                }
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
 }
