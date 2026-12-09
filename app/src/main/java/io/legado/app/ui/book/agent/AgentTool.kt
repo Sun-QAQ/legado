@@ -1,6 +1,18 @@
 package io.legado.app.ui.book.agent
 
+import androidx.annotation.StringRes
 import com.google.gson.JsonObject
+import io.legado.app.R
+
+/**
+ * Agent 工具分组（仅用于工具管理界面的分类展示与按组开关）
+ */
+enum class AgentToolGroup(@get:StringRes val titleRes: Int) {
+    BOOKS_READING(R.string.agent_tool_group_books_reading),
+    BOOK_SOURCES(R.string.agent_tool_group_book_sources),
+    SOURCE_DEBUG(R.string.agent_tool_group_source_debug),
+    WEB_CREATION(R.string.agent_tool_group_web_creation)
+}
 
 /**
  * Agent 工具执行上下文，由 ViewModel 提供运行时能力和状态
@@ -63,7 +75,8 @@ class AgentTool(
     val name: String,
     val description: String,
     val parameters: JsonObject,
-    val execute: suspend AgentToolContext.(JsonObject) -> String
+    val execute: suspend AgentToolContext.(JsonObject) -> String,
+    val group: AgentToolGroup = AgentToolGroup.BOOKS_READING
 ) {
 
     fun toJson(): JsonObject = JsonObject().apply {

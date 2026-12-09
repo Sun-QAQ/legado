@@ -24,6 +24,9 @@ internal object AgentToolPreferences {
     fun setAllEnabled(context: Context, personaId: Long, enabled: Boolean) =
         setEnabled(context, personaId, AgentTools.names, enabled)
 
+    fun setGroupEnabled(context: Context, personaId: Long, group: AgentToolGroup, enabled: Boolean) =
+        setEnabled(context, personaId, AgentTools.infos().filter { it.group == group }.map { it.name }, enabled)
+
     private fun setEnabled(context: Context, personaId: Long, names: Collection<String>, enabled: Boolean) {
         val disabled = disabled(context, personaId).toMutableSet()
         if (enabled) disabled.removeAll(names) else disabled.addAll(names)

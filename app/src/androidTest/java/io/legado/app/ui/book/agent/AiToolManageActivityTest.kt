@@ -33,7 +33,7 @@ class AiToolManageActivityTest {
         val otherKey = "${PreferKey.aiPersonaDisabledTools}.$otherId"
         val defaultTools = AgentToolPreferences.disabled(context, AiPersona.DEFAULT_ID)
         val personaName = "工具设置测试人格"
-        val first = AgentTools.infos().first().name
+        val first = AgentTools.groupedInfos().first().tools.first().name
         val names = AgentTools.names
         val unknown = "unknown-test-tool"
         val legacy = setOf(first, unknown)
@@ -107,7 +107,7 @@ class AiToolManageActivityTest {
     }
 
     private fun firstSwitch(activity: AiToolManageActivity): CompoundButton? =
-        activity.findViewById<RecyclerView>(R.id.recycler_view).findViewHolderForAdapterPosition(0)
+        activity.findViewById<RecyclerView>(R.id.recycler_view).findViewHolderForAdapterPosition(1)
             ?.itemView?.findViewById(R.id.swt_enabled)
 
     private fun awaitFirstSwitch(activity: AiToolManageActivity, checked: Boolean) {

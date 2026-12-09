@@ -42,4 +42,26 @@ class AgentToolsConfigurationTest {
         val report = checkNotNull(AgentTools.find("reading_report"))
         assertTrue(report.parameters.getAsJsonObject("properties").getAsJsonObject("period").has("enum"))
     }
+
+    @Test
+    fun `工具按分组组织且覆盖全部工具无遗漏无重复`() {
+        val groups = AgentTools.groupedInfos()
+        assertEquals(AgentToolGroup.entries, groups.map { it.group })
+
+        val flattened = groups.flatMap { it.tools }.map { it.name }
+        assertEquals(AgentTools.infos().size, flattened.size)
+        assertEquals(AgentTools.names, flattened.toSet())
+        assertTrue(groups.all { it.allEnabled && it.enabledCount == it.tools.size })
+
+        val disabled = setOf("web_search", "read_book_content")
+        val groupedWithDisabled = AgentTools.groupedInfos(disabled).associateBy { it.group }
+        val booksGroup = checkNotNull(groupedWithDisabled[AgentToolGroup.BOOKS_READING])
+        assertFalse(booksGroup.allEnabled)
+        assertEquals(booksGroup.tools.size - 1, booksGroup.enabledCount)
+        val webGroup = checkNotNull(groupedWithDisabled[AgentToolGroup.WEB_CREATION])
+        assertFalse(webGroup.allEnabled)
+        assertEquals(webGroup.tools.size - 1, webGroup.enabledCount)
+        val debugGroup = checkNotNull(groupedWithDisabled[AgentToolGroup.SOURCE_DEBUG])
+        assertTrue(debugGroup.allEnabled)
+    }
 }

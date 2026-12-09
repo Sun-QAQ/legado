@@ -782,6 +782,13 @@
     <string name="agent_tool_disabled">This persona has disabled %1$s</string>
     <string name="agent_tools_all">All tools</string>
     <string name="agent_tools_all_partial">All tools (%1$d/%2$d enabled)</string>
+    <string name="agent_tool_group_books_reading">Books &amp; Reading</string>
+    <string name="agent_tool_group_book_sources">Book Sources</string>
+    <string name="agent_tool_group_source_debug">Source Debugging</string>
+    <string name="agent_tool_group_web_creation">Web &amp; Creation</string>
+    <string name="agent_tool_group_count">%1$d/%2$d</string>
+    <string name="agent_expand_tool_group">Expand %1$s</string>
+    <string name="agent_collapse_tool_group">Collapse %1$s</string>
     <string name="ai_image_source">Image provider</string>
     <string name="ai_image_source_manage">Image generation settings</string>
     <string name="ai_image_source_default">Default</string>
