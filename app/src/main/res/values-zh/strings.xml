@@ -1463,4 +1463,17 @@
     <string name="random_recommend_no_matching_sources">没有符合当前筛选条件的书源，请调整搜索词、分组或已选书源筛选。</string>
     <string name="random_recommend_failed_categories">加载失败的发现分类</string>
     <string name="random_recommend_view_failed_categories">查看全部 %1$d 个失败分类</string>
+
+    <!-- 帮助中心 -->
+    <string name="help_center">帮助中心</string>
+    <string name="help_center_search_hint">搜索帮助标题或关键词</string>
+    <string name="help_center_empty">未找到匹配的帮助文档</string>
+    <string name="help_category_basic">基础使用与同步</string>
+    <string name="help_category_rules">规则与管理</string>
+    <string name="help_category_development">规则编写与进阶参考</string>
+    <string name="help_category_about">更新与声明</string>
+    <string name="help_category_count">%1$d 篇</string>
+    <string name="help_detail_copy_all">复制全文</string>
+    <string name="help_detail_scroll_top">回到顶部</string>
+    <string name="help_detail_load_error">帮助文档加载失败</string>
 </resources>

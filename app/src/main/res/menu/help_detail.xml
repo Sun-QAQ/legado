@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/menu_copy"
+        android:icon="@drawable/ic_copy"
+        android:title="@string/help_detail_copy_all"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/menu_scroll_top"
+        android:title="@string/help_detail_scroll_top"
+        app:showAsAction="never" />
+
+</menu>

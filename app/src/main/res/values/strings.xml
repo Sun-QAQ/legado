@@ -1491,4 +1491,17 @@
     <string name="random_recommend_no_matching_sources">No sources match the current filters. Try changing the search, group, or selected-source filter.</string>
     <string name="random_recommend_failed_categories">Failed discovery categories</string>
     <string name="random_recommend_view_failed_categories">View all %1$d failed categories</string>
+
+    <!-- Help Center -->
+    <string name="help_center">Help Center</string>
+    <string name="help_center_search_hint">Search help docs or keywords</string>
+    <string name="help_center_empty">No matching help documents found</string>
+    <string name="help_category_basic">Basics &amp; Sync</string>
+    <string name="help_category_rules">Rules &amp; Management</string>
+    <string name="help_category_development">Source Writing &amp; Reference</string>
+    <string name="help_category_about">Updates &amp; Notices</string>
+    <string name="help_category_count">%1$d docs</string>
+    <string name="help_detail_copy_all">Copy full text</string>
+    <string name="help_detail_scroll_top">Back to top</string>
+    <string name="help_detail_load_error">Failed to load help document</string>
 </resources>

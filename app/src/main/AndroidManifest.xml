@@ -207,6 +207,16 @@ android:icon="@mipmap/ic_launcher"
             android:name=".ui.about.AboutActivity"
             android:launchMode="singleTask"
             android:screenOrientation="behind" />
+        <!-- 帮助中心 -->
+        <activity
+            android:name=".ui.help.HelpCenterActivity"
+            android:launchMode="singleTask"
+            android:screenOrientation="behind" />
+        <!-- 帮助文档详情 -->
+        <activity
+            android:name=".ui.help.HelpDetailActivity"
+            android:launchMode="standard"
+            android:screenOrientation="behind" />
         <!-- 全部设置（我的页齿轮） -->
         <activity
             android:name=".ui.main.my.SettingsActivity"
