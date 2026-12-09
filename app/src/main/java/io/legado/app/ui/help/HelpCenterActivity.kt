@@ -1,8 +1,10 @@
 package io.legado.app.ui.help
 
 import android.os.Bundle
+import android.view.ViewGroup
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
@@ -50,6 +52,9 @@ class HelpCenterActivity : BaseActivity<ActivityHelpCenterBinding>(),
     }
 
     private fun initSearchView() {
+        searchView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginEnd = resources.getDimensionPixelSize(R.dimen.activity_horizontal_margin)
+        }
         searchView.applyTint(primaryTextColor)
         searchView.queryHint = getString(R.string.help_center_search_hint)
         searchView.setOnQueryTextListener(this)
