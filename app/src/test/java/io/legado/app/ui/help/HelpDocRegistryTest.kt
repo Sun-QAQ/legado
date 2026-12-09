@@ -23,7 +23,7 @@ class HelpDocRegistryTest {
         val ids = HelpDocRegistry.docs.map { it.id }
         val paths = HelpDocRegistry.docs.map { it.assetPath }
 
-        assertEquals(22, HelpDocRegistry.docs.size)
+        assertEquals(23, HelpDocRegistry.docs.size)
         assertEquals(ids.size, ids.toSet().size)
         assertEquals(paths.size, paths.toSet().size)
 
@@ -66,6 +66,7 @@ class HelpDocRegistryTest {
 
     @Test
     fun `按标识查找帮助文档`() {
+        assertNotNull(HelpDocRegistry.findById("aiHelp"))
         assertNotNull(HelpDocRegistry.findById("ngJsSource"))
         assertNotNull(HelpDocRegistry.findById("updateLog"))
         assertNull(HelpDocRegistry.findById("unknownDoc"))

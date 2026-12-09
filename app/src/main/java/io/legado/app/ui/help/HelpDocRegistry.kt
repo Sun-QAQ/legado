@@ -48,6 +48,18 @@ object HelpDocRegistry {
             keywords = listOf("阅读", "菜单", "翻页", "朗读", "排版")
         ),
         HelpDocItem(
+            id = "aiHelp",
+            assetPath = "web/help/md/aiHelp.md",
+            category = HelpCategory.BASIC,
+            title = "AI 功能使用指南",
+            summary = "AI 供应商配置、人格与预设、附件上传、内置工具、生图、联网搜索与语音通话说明",
+            keywords = listOf(
+                "ai", "agent", "对话", "模型", "供应商", "人格", "预设",
+                "附件", "工具", "生图", "comfyui", "civitai", "联网搜索",
+                "语音", "tts", "stt", "创作", "hermes"
+            )
+        ),
+        HelpDocItem(
             id = "webDavHelp",
             assetPath = "web/help/md/webDavHelp.md",
             category = HelpCategory.BASIC,
