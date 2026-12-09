@@ -148,7 +148,7 @@ class AgentSupplierModelSelectionTest {
                     agent = ViewModelProvider(fragment)[AgentViewModel::class.java]
                     label = fragment.requireView().findViewById(R.id.tv_supplier_model)
                 }
-                awaitMain { label.text.toString() == "供应商甲 · model-a" }
+                awaitMain { label.text.toString() == "model-a · 供应商甲" }
                 instrumentation.runOnMainSync {
                     assertTrue(label.isEnabled)
                     val input = fragment.requireView().findViewById<View>(R.id.et_input)
@@ -259,7 +259,7 @@ class AgentSupplierModelSelectionTest {
                 toggleGroup(fragment, second.id)
                 awaitMain { rows(fragment).any { it is AgentModelItem.Model && it.source.id == second.id } }
                 choose(fragment, first.id, "model-b")
-                awaitMain { label.text.toString() == "供应商甲 · model-b" }
+                awaitMain { label.text.toString() == "model-b · 供应商甲" }
                 assertEquals("model-a", appDb.aiSourceDao.get(first.id)!!.model)
                 assertEquals(first.id, context.getPrefLong(PreferKey.aiSupplierId))
                 awaitMain {
@@ -272,11 +272,11 @@ class AgentSupplierModelSelectionTest {
                     assertTrue(modelList(fragment).isVisible)
                     label.performClick()
                     assertFalse(modelList(fragment).isVisible)
-                    assertEquals("供应商甲 · model-b", label.text.toString())
+                    assertEquals("model-b · 供应商甲", label.text.toString())
                     label.performClick()
                 }
                 choose(fragment, second.id, "model-c")
-                awaitMain { label.text.toString() == "供应商乙 · model-c" }
+                awaitMain { label.text.toString() == "model-c · 供应商乙" }
                 assertEquals(first.id, context.getPrefLong(PreferKey.aiSupplierId))
                 @Suppress("UNCHECKED_CAST")
                 val waiting = AgentViewModel::class.java.getDeclaredField("_waiting")
@@ -308,12 +308,12 @@ class AgentSupplierModelSelectionTest {
                     assertEquals(second.id, agent.selectedSource.value?.id)
                     agent.selectModel(first, "model-b")
                 }
-                awaitMain { label.text.toString() == "供应商甲 · model-b" }
+                awaitMain { label.text.toString() == "model-b · 供应商甲" }
                 appDb.aiSourceDao.update(appDb.aiSourceDao.get(first.id)!!.copy(
                     model = "model-updated", lastUpdateTime = now + 4
                 ))
                 awaitMain { agent.selectedSource.value?.lastUpdateTime == now + 4 }
-                instrumentation.runOnMainSync { assertEquals("供应商甲 · model-b", label.text.toString()) }
+                instrumentation.runOnMainSync { assertEquals("model-b · 供应商甲", label.text.toString()) }
                 assertEquals(AiModelThinking("enabled", "high", "thinking"), appDb.aiSourceDao.get(first.id)!!.getModelThinking("model-a"))
                 instrumentation.runOnMainSync {
                     fragment.parentFragmentManager.beginTransaction().detach(fragment).commitNow()
@@ -324,13 +324,13 @@ class AgentSupplierModelSelectionTest {
                     fragment.parentFragmentManager.beginTransaction().attach(fragment).commitNow()
                     label = fragment.requireView().findViewById(R.id.tv_supplier_model)
                 }
-                awaitMain { label.text.toString() == "供应商甲 · model-b" }
+                awaitMain { label.text.toString() == "model-b · 供应商甲" }
                 appDb.aiSourceDao.update(appDb.aiSourceDao.get(first.id)!!.copy(enabled = false))
-                awaitMain { agent.selectedSource.value?.id != first.id && label.text.toString() != "供应商甲 · model-b" }
+                awaitMain { agent.selectedSource.value?.id != first.id && label.text.toString() != "model-b · 供应商甲" }
                 instrumentation.runOnMainSync {
                     agent.selectModel(second, "model-c")
                 }
-                awaitMain { label.text.toString() == "供应商乙 · model-c" }
+                awaitMain { label.text.toString() == "model-c · 供应商乙" }
                 instrumentation.runOnMainSync {
                     label.performClick()
                 }
@@ -373,7 +373,7 @@ class AgentSupplierModelSelectionTest {
             val agent = ViewModelProvider(fragment)[AgentViewModel::class.java]
             val source = appDb.aiSourceDao.get(supplierId)!!
             agent.selectedSource.value?.let { it.id == supplierId && it.model == model } == true &&
-                fragment.requireView().findViewById<TextView>(R.id.tv_supplier_model).text.toString() == "${source.name} · $model"
+                fragment.requireView().findViewById<TextView>(R.id.tv_supplier_model).text.toString() == "$model · ${source.name}"
         }
     }
 

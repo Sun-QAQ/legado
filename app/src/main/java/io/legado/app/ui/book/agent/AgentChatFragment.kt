@@ -470,8 +470,8 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         } else {
             getString(
                 R.string.agent_supplier_model,
-                source.name.ifBlank { getString(R.string.ai_source_supplier) },
-                source.model.ifBlank { getString(R.string.agent_model_not_selected) }
+                source.model.ifBlank { getString(R.string.agent_model_not_selected) },
+                source.name.ifBlank { getString(R.string.ai_source_supplier) }
             )
         }
         binding.tvSupplierModel.contentDescription =
