@@ -110,6 +110,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         binding.tvShelf.setTextColor(accent)
         binding.ivBookSourceIcon.imageTintList = ColorStateList.valueOf(accent)
         binding.ivReadRecordIcon.imageTintList = ColorStateList.valueOf(accent)
+        binding.ivHelpCenterIcon.imageTintList = ColorStateList.valueOf(accent)
         updateProfileCard(accent)
         if (avatarImage != null && File(avatarImage).exists()) {
             showAvatarImage(avatarImage)
@@ -238,6 +239,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         }
         binding.llReplace.setOnClickListener { startActivity<ReplaceRuleActivity>() }
         binding.llReadRecord.setOnClickListener { startActivity<ReadRecordActivity>() }
+        binding.llHelpCenter.setOnClickListener { startActivity<HelpCenterActivity>() }
     }
 
     /**
@@ -278,7 +280,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         when (item.itemId) {
             R.id.menu_settings -> startActivity<SettingsActivity>()
-            R.id.menu_help -> startActivity<HelpCenterActivity>()
         }
     }
 

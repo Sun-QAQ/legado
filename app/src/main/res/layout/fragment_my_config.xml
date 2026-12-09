@@ -504,6 +504,53 @@
                         tools:ignore="RtlHardcoded" />
                 </LinearLayout>
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="16dp"
+                    android:background="@color/bg_divider_line" />
+
+                <LinearLayout
+                    android:id="@+id/ll_help_center"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:foregroundGravity="fill"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingLeft="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingRight="16dp"
+                    android:paddingBottom="14dp">
+
+                    <ImageView
+                        android:id="@+id/iv_help_center_icon"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_mic_primary"
+                        android:contentDescription="@string/help_center"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_help"
+                        app:tint="@color/accent" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:text="@string/help_center"
+                        android:textColor="@color/primaryText"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="@color/tv_text_summary"
+                        android:textSize="18sp"
+                        tools:ignore="RtlHardcoded" />
+                </LinearLayout>
+
             </LinearLayout>
 
         </LinearLayout>
