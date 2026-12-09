@@ -63,10 +63,10 @@ class HermesConnectionTest {
     @Test
     fun `updating profile saves avatar and name and preserves avatar across connection edits`() {
         val original = connection("结衣", "token-one")
-        val updated = original.withProfile(" 结衣酱 ", "hermes-avatar-data")
+        val updated = original.withProfile(" 结衣\n酱 ", "hermes-avatar-data")
         val decoded = decodeHermesConnections(encodeHermesConnections(listOf(updated))).single()
 
-        assertEquals("结衣酱", decoded.name)
+        assertEquals("结衣 酱", decoded.name)
         assertEquals("hermes-avatar-data", decoded.avatar)
         assertEquals(original.id, decoded.id)
         assertEquals(original.credentialId, decoded.credentialId)

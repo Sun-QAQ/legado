@@ -122,16 +122,15 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
         val persona = requireNotNull(current.persona)
         withContext(Dispatchers.IO) {
             if (hermesId != null) {
-                val existing = checkNotNull(HermesConnectionStore.read(context, hermesId)) { "这条 Hermes 连接已删除" }
-                val stored = existing.avatar
-                val avatar = if (current.avatar == persona.avatar) stored else PersonaAvatarFiles.saveDraft(context, current.avatar)
-                try {
-                    HermesConnectionStore.save(context, existing.withProfile(name, avatar), previousId = existing.id)
+                val avatarChanged = current.avatar != persona.avatar
+                val savedAvatar = if (avatarChanged) PersonaAvatarFiles.saveDraft(context, current.avatar) else null
+                val previousAvatar = try {
+                    HermesConnectionStore.updateProfile(context, hermesId, name, savedAvatar, avatarChanged)
                 } catch (e: Exception) {
-                    if (avatar != stored) PersonaAvatarFiles.delete(context, avatar, GifAvatarStorage.FILE)
+                    if (avatarChanged) PersonaAvatarFiles.delete(context, savedAvatar, GifAvatarStorage.FILE)
                     throw e
                 }
-                if (avatar != stored) PersonaAvatarFiles.delete(context, stored, GifAvatarStorage.FILE)
+                PersonaAvatarFiles.delete(context, previousAvatar, GifAvatarStorage.FILE)
                 return@withContext
             }
             val dao = appDb.aiPersonaDao

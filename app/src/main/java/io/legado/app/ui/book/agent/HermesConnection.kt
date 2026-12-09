@@ -36,7 +36,7 @@ internal class HermesConnection(
     val avatar: String? = null
 ) {
     fun withProfile(name: String, avatar: String?): HermesConnection {
-        val alias = name.trim()
+        val alias = sanitizeName(name)
         require(alias.isNotBlank() && alias.length <= MAX_NAME_LENGTH)
         return HermesConnection(url, token, protocol, credentialId, webKey, id, alias, avatar)
     }
@@ -44,6 +44,9 @@ internal class HermesConnection(
     companion object {
         const val DEFAULT_NAME = "Cloud Hermes"
         const val MAX_NAME_LENGTH = 60
+
+        private fun sanitizeName(name: String): String =
+            name.replace(Regex("[\\r\\n]+"), " ").trim()
 
         fun create(
             address: String,
@@ -54,7 +57,7 @@ internal class HermesConnection(
             name: String = existing?.name ?: DEFAULT_NAME,
             avatar: String? = existing?.avatar
         ): HermesConnection {
-            val alias = name.trim()
+            val alias = sanitizeName(name)
             require(alias.isNotBlank() && alias.length <= MAX_NAME_LENGTH)
             val parsed = address.trim().toHttpUrlOrNull()
             require(parsed != null && parsed.isHttps && parsed.username.isEmpty() &&
@@ -78,8 +81,6 @@ internal class HermesConnection(
 
 /** Private to the installation and excluded from the App's exported preferences. */
 internal object HermesConnectionStore {
-    private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
-    val names = _names.asStateFlow()
     private val _profiles = MutableStateFlow<Map<String, HermesContactProfile>>(emptyMap())
     val profiles = _profiles.asStateFlow()
 
@@ -111,6 +112,25 @@ internal object HermesConnectionStore {
     }
 
     @Synchronized
+    fun updateProfile(
+        context: Context,
+        id: String,
+        name: String,
+        avatar: String?,
+        avatarChanged: Boolean
+    ): String? {
+        val connections = readAll(context).toMutableList()
+        val index = connections.indexOfFirst { it.id == id }
+        check(index >= 0) { "这条 Hermes 连接已删除" }
+        val existing = connections[index]
+        val previousAvatar = existing.avatar
+        val nextAvatar = if (avatarChanged) avatar else previousAvatar
+        connections[index] = existing.withProfile(name, nextAvatar)
+        write(context, connections)
+        return previousAvatar.takeIf { nextAvatar != previousAvatar }
+    }
+
+    @Synchronized
     fun delete(context: Context, id: String) {
         val connections = readAll(context)
         val removed = connections.firstOrNull { it.id == id }
@@ -133,7 +153,6 @@ internal object HermesConnectionStore {
     }
 
     private fun publish(connections: List<HermesConnection>) {
-        _names.value = connections.associate { it.id to it.name }
         _profiles.value = connections.associate { it.id to HermesContactProfile(it.name, it.avatar) }
     }
 
