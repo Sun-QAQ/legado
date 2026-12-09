@@ -1,326 +1,463 @@
 <template>
-  <section class="ai-chat" aria-label="AI 对话" :aria-busy="loading">
-    <header class="chat-toolbar">
-      <el-select
-        class="agent-select"
-        :model-value="state.agent || 'local'"
-        aria-label="切换 Agent"
-        :disabled="locked"
-        @change="selectAgent"
-      >
-        <el-option value="local" label="Local Agent" />
-        <el-option value="hermes" label="Cloud Hermes" />
-      </el-select>
-      <el-select
-        v-if="!isHermes"
-        :model-value="selectedModelKey"
-        filterable
-        aria-label="AI 供应商与模型"
-        :disabled="locked"
-        placeholder="默认模型"
-        @change="selectSupplier"
-      >
-        <el-option
-          v-for="option in modelOptions"
-          :key="option.value"
-          :value="option.value"
-          :label="option.label"
-        />
-      </el-select>
-      <span v-else-if="state.hermesProtocol" class="muted">{{
-        state.hermesProtocol
-      }}</span>
-      <div class="chat-actions">
-        <el-select
-          v-if="!isHermes"
-          :model-value="state.personaId"
-          aria-label="AI 角色"
-          :disabled="locked"
-          @change="selectPersona"
-        >
-          <el-option value="0" label="默认角色" />
-          <el-option
-            v-for="persona in config.personas"
-            :key="persona.id"
-            :value="persona.id"
-            :label="persona.name"
-          />
-        </el-select>
+  <section
+    class="ai-chat"
+    :class="{ 'history-collapsed': !historySidebarOpen }"
+    aria-label="AI 对话"
+    :aria-busy="loading"
+  >
+    <aside
+      v-if="historySidebarOpen"
+      class="chat-sidebar"
+      aria-label="对话历史侧栏"
+    >
+      <div class="sidebar-head">
         <el-button
-          :icon="Clock"
-          aria-label="对话历史"
-          title="对话历史"
-          :disabled="loading || commandBusy || (isHermes && state.waiting)"
-          @click="openHistory"
-        />
-        <el-button
+          class="new-chat-btn"
           :icon="Plus"
-          aria-label="新对话"
-          title="新对话"
           :disabled="locked"
           @click="newChat"
-        />
-      </div>
-    </header>
-    <div v-if="error" class="chat-error" role="alert">
-      <span>{{ error }}</span
-      ><el-button size="small" @click="initialize">重新连接</el-button>
-    </div>
-    <div
-      class="conversation-stack"
-      :class="{ 'is-empty': !state.messages.length }"
-      ref="conversation"
-      @scroll="onScroll"
-    >
-      <div v-if="!state.messages.length" class="chat-welcome">
-        <h1>今天想聊点什么？</h1>
-        <p>
-          {{
-            loading
-              ? '正在读取 App 中的 AI 配置…'
-              : !canSendToAgent
-                ? '请先在 App 中配置并启用 AI 供应商和默认模型。'
-                : '聊聊书里的世界，也聊聊你的想法。'
-          }}
-        </p>
-      </div>
-      <div
-        v-else
-        class="message-list"
-        aria-live="polite"
-        aria-relevant="additions text"
-      >
-        <article
-          v-for="(message, index) in state.messages"
-          :key="message.id || index"
-          class="chat-message"
-          :class="{ 'from-user': message.isUser }"
-          :aria-label="message.isUser ? '我的消息' : 'AI 回复'"
         >
-          <span v-if="!message.isUser" class="assistant-avatar"
-            ><el-icon><ChatDotRound /></el-icon
-          ></span>
-          <div class="message-body">
-            <div
-              v-if="message.attachments?.length"
-              class="attachment-list sent-attachments"
-            >
-              <div
-                v-for="(file, fileIndex) in message.attachments"
-                :key="fileIndex"
-                class="attachment-card"
-              >
-                <img
-                  v-if="file.imagePath"
-                  :src="API.getProxyCoverUrl(file.imagePath)"
-                  :alt="file.name"
-                  loading="lazy"
-                />
-                <el-icon v-else><Document /></el-icon>
-                <span :title="file.name"
-                  >{{ file.name
-                  }}<small>{{ formatSize(file.size) }}</small></span
-                >
-              </div>
-            </div>
-            <details
-              v-if="message.steps.length"
-              class="tool-steps"
-              :open="message.streaming || state.waiting"
-            >
-              <summary>处理过程 · {{ message.steps.length }} 步</summary>
-              <p
-                v-for="step in message.steps"
-                :key="step.id"
-                :class="{ 'step-failed': step.state === 'FAILED' }"
-              >
-                <span>{{
-                  step.state === 'RUNNING'
-                    ? '◌'
-                    : step.state === 'FAILED'
-                      ? '!'
-                      : '✓'
-                }}</span
-                >{{ step.title
-                }}<small v-if="step.summary">{{ step.summary }}</small>
-              </p>
-            </details>
-            <template
-              v-for="(part, partIndex) in chatMessageParts(message.text)"
-              :key="partIndex"
-            >
-              <pre
-                v-if="part.code"
-                class="message-code"
-              ><code>{{ part.text }}</code></pre>
-              <div v-else-if="part.imageUrl" class="message-image">
-                <img
-                  v-if="!failedImages.has(part.imageUrl)"
-                  :src="API.getProxyCoverUrl(part.imageUrl)"
-                  :alt="part.text || 'AI 回复图片'"
-                  loading="lazy"
-                  @error="failedImages.add(part.imageUrl)"
-                />
-                <a
-                  v-else
-                  :href="part.imageUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {{ part.text || '图片' }}（图片加载失败，查看原图）
-                </a>
-              </div>
-              <div v-else class="message-text">{{ part.text }}</div>
-            </template>
-            <span v-if="message.streaming && !message.text" class="reply-status"
-              >正在思考…</span
-            >
-            <span
-              v-if="message.streaming"
-              class="streaming-dot"
-              aria-label="正在生成"
-            />
-            <ul v-if="message.books.length" class="chat-books">
-              <li v-for="(book, bookIndex) in message.books" :key="bookIndex">
-                <strong>{{ book.name }}</strong
-                ><span>{{ book.author }} · {{ book.originName }}</span>
-              </li>
-            </ul>
-            <img
-              v-for="(image, imageIndex) in message.images"
-              :key="imageIndex"
-              class="generated-image"
-              :src="API.getProxyCoverUrl(image.path)"
-              :alt="image.prompt"
-              loading="lazy"
-            />
-            <el-button
-              v-if="message.canLoadMore"
-              size="small"
-              :disabled="locked"
-              @click="runAction('more')"
-              >继续搜索</el-button
-            >
-          </div>
-        </article>
+          新对话
+        </el-button>
       </div>
-      <form
-        class="chat-composer"
-        :class="{ 'composer-bottom': state.messages.length }"
-        @submit.prevent="send"
-        @dragover.prevent
-        @drop.prevent="onDrop"
-      >
-        <input
-          ref="fileInput"
-          class="attachment-input"
-          type="file"
-          multiple
-          :accept="attachmentAccept"
-          aria-label="选择要上传的图片或文本文件"
-          @change="onFilesSelected"
+      <div class="sidebar-section">
+        <span>历史对话</span>
+        <el-button
+          class="ghost-icon-btn"
+          :icon="Refresh"
+          aria-label="刷新对话历史"
+          title="刷新对话历史"
+          :loading="historyLoading"
+          :disabled="loading || commandBusy || (isHermes && state.waiting)"
+          @click="loadHistory(false)"
         />
+      </div>
+      <div class="sidebar-list">
+        <p v-if="historyLoading && !history.length" class="sidebar-empty">
+          正在加载历史…
+        </p>
+        <p v-else-if="!history.length" class="sidebar-empty">还没有对话记录</p>
+        <button
+          v-for="item in history"
+          :key="item.id"
+          class="history-item"
+          :class="{ selected: item.id === state.conversationId }"
+          :disabled="commandBusy"
+          @click="selectHistory(item.id)"
+        >
+          <strong :title="item.title">{{ item.title }}</strong>
+          <small>{{ formatHistoryTime(item.updatedAt) }}</small>
+        </button>
+      </div>
+    </aside>
+
+    <div class="chat-main-area">
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <el-button
+            class="ghost-icon-btn desktop-history-toggle"
+            :icon="historySidebarOpen ? Fold : Expand"
+            :aria-label="historySidebarOpen ? '收起对话历史' : '展开对话历史'"
+            :title="historySidebarOpen ? '收起对话历史' : '展开对话历史'"
+            @click="toggleHistorySidebar"
+          />
+          <el-button
+            class="ghost-icon-btn mobile-history-toggle"
+            :icon="Clock"
+            aria-label="对话历史"
+            title="对话历史"
+            :disabled="loading || commandBusy || (isHermes && state.waiting)"
+            @click="openHistoryDrawer"
+          />
+          <el-button
+            v-if="!historySidebarOpen"
+            class="ghost-icon-btn desktop-new-chat"
+            :icon="Plus"
+            aria-label="新对话"
+            title="新对话"
+            :disabled="locked"
+            @click="newChat"
+          />
+          <el-button
+            class="ghost-icon-btn mobile-new-chat"
+            :icon="Plus"
+            aria-label="新对话"
+            title="新对话"
+            :disabled="locked"
+            @click="newChat"
+          />
+          <span class="chat-title" :title="activeTitle">{{ activeTitle }}</span>
+        </div>
+        <div class="chat-header-right">
+          <el-select
+            class="agent-select"
+            size="small"
+            :model-value="state.agent || 'local'"
+            aria-label="切换 Agent"
+            :disabled="locked"
+            @change="selectAgent"
+          >
+            <el-option value="local" label="Local Agent" />
+            <el-option value="hermes" label="Cloud Hermes" />
+          </el-select>
+          <el-select
+            v-if="!isHermes"
+            class="persona-select"
+            size="small"
+            :model-value="state.personaId"
+            aria-label="AI 角色"
+            :disabled="locked"
+            @change="selectPersona"
+          >
+            <el-option value="0" label="默认角色" />
+            <el-option
+              v-for="persona in config.personas"
+              :key="persona.id"
+              :value="persona.id"
+              :label="persona.name"
+            />
+          </el-select>
+        </div>
+      </header>
+
+      <div v-if="error" class="chat-error" role="alert">
+        <span>{{ error }}</span>
+        <el-button size="small" @click="initialize">重新连接</el-button>
+      </div>
+
+      <div class="chat-stage" :class="{ 'is-empty': !state.messages.length }">
         <div
-          v-if="attachments.length"
-          class="attachment-list"
-          aria-label="待发送附件"
+          v-if="state.messages.length"
+          ref="conversation"
+          class="conversation-stack"
+          @scroll="onScroll"
         >
           <div
-            v-for="file in attachments"
-            :key="file.id"
-            class="attachment-card"
+            class="message-list"
+            aria-live="polite"
+            aria-relevant="additions text"
           >
-            <img v-if="file.image" :src="file.dataUrl" :alt="file.name" />
-            <el-icon v-else><Document /></el-icon>
-            <span :title="file.name"
-              >{{ file.name }}<small>{{ formatSize(file.size) }}</small></span
+            <article
+              v-for="(message, index) in state.messages"
+              :key="message.id || index"
+              class="chat-message"
+              :class="{ 'from-user': message.isUser }"
+              :aria-label="message.isUser ? '我的消息' : 'AI 回复'"
             >
-            <el-button
-              :icon="Close"
-              circle
-              size="small"
-              :aria-label="`移除附件 ${file.name}`"
-              :disabled="commandBusy || attachmentBusy"
-              @click="removeAttachment(file.id)"
-            />
+              <span v-if="!message.isUser" class="assistant-avatar">
+                <el-icon><ChatDotRound /></el-icon>
+              </span>
+              <div class="message-body">
+                <div
+                  v-if="message.attachments?.length"
+                  class="attachment-list sent-attachments"
+                >
+                  <div
+                    v-for="(file, fileIndex) in message.attachments"
+                    :key="fileIndex"
+                    class="attachment-card"
+                  >
+                    <img
+                      v-if="file.imagePath"
+                      :src="API.getProxyCoverUrl(file.imagePath)"
+                      :alt="file.name"
+                      loading="lazy"
+                    />
+                    <el-icon v-else><Document /></el-icon>
+                    <span :title="file.name">
+                      {{ file.name }}
+                      <small>{{ formatSize(file.size) }}</small>
+                    </span>
+                  </div>
+                </div>
+                <details
+                  v-if="message.steps.length"
+                  class="tool-steps"
+                  :open="message.streaming || state.waiting"
+                >
+                  <summary>处理过程 · {{ message.steps.length }} 步</summary>
+                  <p
+                    v-for="step in message.steps"
+                    :key="step.id"
+                    :class="{ 'step-failed': step.state === 'FAILED' }"
+                  >
+                    <span>{{
+                      step.state === 'RUNNING'
+                        ? '◌'
+                        : step.state === 'FAILED'
+                          ? '!'
+                          : '✓'
+                    }}</span>
+                    {{ step.title }}
+                    <small v-if="step.summary">{{ step.summary }}</small>
+                  </p>
+                </details>
+                <template
+                  v-for="(part, partIndex) in chatMessageParts(message.text)"
+                  :key="partIndex"
+                >
+                  <pre
+                    v-if="part.code"
+                    class="message-code"
+                  ><code>{{ part.text }}</code></pre>
+                  <div v-else-if="part.imageUrl" class="message-image">
+                    <img
+                      v-if="!failedImages.has(part.imageUrl)"
+                      :src="API.getProxyCoverUrl(part.imageUrl)"
+                      :alt="part.text || 'AI 回复图片'"
+                      loading="lazy"
+                      @error="failedImages.add(part.imageUrl)"
+                    />
+                    <a
+                      v-else
+                      :href="part.imageUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ part.text || '图片' }}（图片加载失败，查看原图）
+                    </a>
+                  </div>
+                  <div v-else class="message-text">{{ part.text }}</div>
+                </template>
+                <span
+                  v-if="message.streaming && !message.text"
+                  class="reply-status"
+                >
+                  正在思考…
+                </span>
+                <span
+                  v-if="message.streaming"
+                  class="streaming-dot"
+                  aria-label="正在生成"
+                />
+                <ul v-if="message.books.length" class="chat-books">
+                  <li
+                    v-for="(book, bookIndex) in message.books"
+                    :key="bookIndex"
+                  >
+                    <strong>{{ book.name }}</strong>
+                    <span>{{ book.author }} · {{ book.originName }}</span>
+                  </li>
+                </ul>
+                <img
+                  v-for="(image, imageIndex) in message.images"
+                  :key="imageIndex"
+                  class="generated-image"
+                  :src="API.getProxyCoverUrl(image.path)"
+                  :alt="image.prompt"
+                  loading="lazy"
+                />
+                <el-button
+                  v-if="message.canLoadMore"
+                  size="small"
+                  :disabled="locked"
+                  @click="runAction('more')"
+                >
+                  继续搜索
+                </el-button>
+              </div>
+            </article>
           </div>
         </div>
-        <textarea
-          v-model="draft"
-          ref="input"
-          aria-label="消息内容"
-          placeholder="想问什么都可以"
-          rows="3"
-          maxlength="32000"
-          :disabled="loading || commandBusy || attachmentBusy"
-          @keydown="onInputKeydown"
-          @paste="onPaste"
-        />
-        <div class="composer-actions">
-          <span>{{
-            attachmentBusy
-              ? '正在读取附件…'
-              : state.hermesStopping
-                ? '正在停止云端任务…'
-                : state.waiting
-                  ? '正在生成回复'
-                  : 'Enter 发送 · Shift + Enter 换行'
-          }}</span>
-          <el-button
-            v-if="!isHermes"
-            class="upload-button"
-            :icon="Paperclip"
-            aria-label="上传文件"
-            title="上传图片或文本文件（最多4个，图片5MB，文本256KB，总大小10MB）"
-            :disabled="locked || attachments.length >= 4"
-            @click="fileInput?.click()"
-          >
-            上传文件
-          </el-button>
-          <el-button
-            v-if="state.waiting"
-            :icon="Close"
-            circle
-            :aria-label="stopLabel"
-            :title="stopLabel"
-            :disabled="commandBusy || state.hermesStopping"
-            @click="runAction('cancel')"
-          />
-          <el-button
-            v-else-if="state.hermesPending"
-            :disabled="locked"
-            @click="runAction('resumeHermes')"
-          >
-            恢复回复
-          </el-button>
-          <el-button
-            v-else
-            :icon="Top"
-            type="primary"
-            circle
-            native-type="submit"
-            aria-label="发送消息"
-            title="发送消息"
-            :disabled="
-              loading ||
-              commandBusy ||
-              attachmentBusy ||
-              !canSendToAgent ||
-              (!draft.trim() && !attachments.length) ||
-              !!error
-            "
-          />
+
+        <div v-else class="chat-welcome">
+          <div class="welcome-mark">
+            <el-icon><ChatDotRound /></el-icon>
+          </div>
+          <h1>今天想聊点什么？</h1>
+          <p>
+            {{
+              loading
+                ? '正在读取 App 中的 AI 配置…'
+                : !canSendToAgent
+                  ? '请先在 App 中配置并启用 AI 供应商和默认模型。'
+                  : '聊聊书里的世界，搜索书源，或让 AI 整理你的阅读想法。'
+            }}
+          </p>
         </div>
-        <p v-if="state.hermesNotice" class="hermes-notice" role="status">
-          {{ state.hermesNotice }}
-        </p>
-      </form>
+
+        <div
+          class="chat-dock"
+          :class="{ 'is-pinned': state.messages.length > 0 }"
+        >
+          <form
+            class="chat-composer"
+            @submit.prevent="send"
+            @dragover.prevent
+            @drop.prevent="onDrop"
+          >
+            <input
+              ref="fileInput"
+              class="attachment-input"
+              type="file"
+              multiple
+              :accept="attachmentAccept"
+              aria-label="选择要上传的图片或文本文件"
+              @change="onFilesSelected"
+            />
+            <div
+              v-if="attachments.length"
+              class="attachment-list"
+              aria-label="待发送附件"
+            >
+              <div
+                v-for="file in attachments"
+                :key="file.id"
+                class="attachment-card"
+              >
+                <img v-if="file.image" :src="file.dataUrl" :alt="file.name" />
+                <el-icon v-else><Document /></el-icon>
+                <span :title="file.name">
+                  {{ file.name }}
+                  <small>{{ formatSize(file.size) }}</small>
+                </span>
+                <el-button
+                  :icon="Close"
+                  circle
+                  size="small"
+                  :aria-label="`移除附件 ${file.name}`"
+                  :disabled="commandBusy || attachmentBusy"
+                  @click="removeAttachment(file.id)"
+                />
+              </div>
+            </div>
+            <textarea
+              ref="input"
+              v-model="draft"
+              aria-label="消息内容"
+              placeholder="输入消息，Enter 发送，Shift + Enter 换行"
+              rows="3"
+              maxlength="32000"
+              :disabled="loading || commandBusy || attachmentBusy"
+              @keydown="onInputKeydown"
+              @paste="onPaste"
+            />
+            <div class="composer-actions">
+              <div class="composer-tools">
+                <el-button
+                  v-if="!isHermes"
+                  class="upload-button"
+                  size="small"
+                  :icon="Paperclip"
+                  aria-label="上传文件"
+                  title="上传图片或文本文件（最多4个，图片5MB，文本256KB，总大小10MB）"
+                  :disabled="locked || attachments.length >= 4"
+                  @click="fileInput?.click()"
+                >
+                  上传文件
+                </el-button>
+                <el-select
+                  v-if="!isHermes"
+                  class="model-select"
+                  size="small"
+                  :model-value="selectedModelKey"
+                  filterable
+                  aria-label="AI 供应商与模型"
+                  :disabled="locked"
+                  placeholder="默认模型"
+                  @change="selectSupplier"
+                >
+                  <el-option
+                    v-for="option in modelOptions"
+                    :key="option.value"
+                    :value="option.value"
+                    :label="option.label"
+                  />
+                </el-select>
+                <span v-else-if="state.hermesProtocol" class="protocol-badge">
+                  {{ state.hermesProtocol }}
+                </span>
+              </div>
+              <div class="composer-submit">
+                <span class="composer-hint">{{
+                  attachmentBusy
+                    ? '正在读取附件…'
+                    : state.hermesStopping
+                      ? '正在停止…'
+                      : state.waiting
+                        ? '正在生成回复'
+                        : 'Enter 发送'
+                }}</span>
+                <el-button
+                  v-if="state.waiting"
+                  :icon="Close"
+                  circle
+                  size="small"
+                  :aria-label="stopLabel"
+                  :title="stopLabel"
+                  :disabled="commandBusy || state.hermesStopping"
+                  @click="runAction('cancel')"
+                />
+                <el-button
+                  v-else-if="state.hermesPending"
+                  size="small"
+                  :disabled="locked"
+                  @click="runAction('resumeHermes')"
+                >
+                  恢复回复
+                </el-button>
+                <el-button
+                  v-else
+                  :icon="Top"
+                  type="primary"
+                  circle
+                  size="small"
+                  native-type="submit"
+                  aria-label="发送消息"
+                  title="发送消息"
+                  :disabled="
+                    loading ||
+                    commandBusy ||
+                    attachmentBusy ||
+                    !canSendToAgent ||
+                    (!draft.trim() && !attachments.length) ||
+                    !!error
+                  "
+                />
+              </div>
+            </div>
+          </form>
+
+          <div
+            v-if="!state.messages.length"
+            class="quick-prompts"
+            aria-label="快捷提问示例"
+          >
+            <button
+              v-for="prompt in quickPrompts"
+              :key="prompt"
+              type="button"
+              class="quick-prompt"
+              :disabled="loading || commandBusy || attachmentBusy"
+              @click="applyQuickPrompt(prompt)"
+            >
+              {{ prompt }}
+            </button>
+          </div>
+
+          <p v-if="state.hermesNotice" class="hermes-notice" role="status">
+            {{ state.hermesNotice }}
+          </p>
+        </div>
+      </div>
     </div>
+
     <el-drawer
       v-model="historyVisible"
       title="对话历史"
-      :size="'min(420px, 92vw)'"
+      direction="ltr"
+      :size="'min(320px, 88vw)'"
     >
+      <div class="drawer-actions">
+        <el-button
+          class="new-chat-btn"
+          :icon="Plus"
+          :disabled="locked"
+          @click="newChatFromDrawer"
+        >
+          新对话
+        </el-button>
+      </div>
       <p v-if="historyLoading" class="muted">正在加载…</p>
       <p v-else-if="!history.length" class="muted">还没有对话记录</p>
       <button
@@ -331,8 +468,8 @@
         :disabled="commandBusy"
         @click="selectHistory(item.id)"
       >
-        <strong>{{ item.title }}</strong
-        ><small>{{ new Date(item.updatedAt).toLocaleString() }}</small>
+        <strong>{{ item.title }}</strong>
+        <small>{{ formatHistoryTime(item.updatedAt) }}</small>
       </button>
     </el-drawer>
   </section>
@@ -343,10 +480,13 @@ import {
   ChatDotRound,
   Clock,
   Close,
-  Plus,
-  Top,
-  Paperclip,
   Document,
+  Expand,
+  Fold,
+  Paperclip,
+  Plus,
+  Refresh,
+  Top,
 } from '@element-plus/icons-vue'
 import API from '@api'
 import {
@@ -383,9 +523,19 @@ const failedImages = ref(new Set<string>())
 const history = ref<ChatHistory[]>([])
 const historyVisible = ref(false)
 const historyLoading = ref(false)
+const historySidebarOpen = ref(
+  localStorage.getItem('web-ai-history-sidebar') !== 'closed',
+)
 const conversation = ref<HTMLDivElement>()
 const input = ref<HTMLTextAreaElement>()
 const fileInput = ref<HTMLInputElement>()
+
+const quickPrompts = [
+  '帮我推荐几本近期值得看的小说',
+  '整理一下我书架里正在读的书',
+  '帮我搜索一本好看的科幻作品',
+]
+
 interface DraftAttachment {
   id: number
   name: string
@@ -423,6 +573,36 @@ const formatSize = (size: number) =>
   size >= 1024 * 1024
     ? `${(size / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.max(1, Math.ceil(size / 1024))} KB`
+const formatHistoryTime = (timestamp: number) => {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return ''
+  const now = new Date()
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  if (sameDay) {
+    return date.toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+  return date.toLocaleDateString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+  })
+}
+const toggleHistorySidebar = () => {
+  historySidebarOpen.value = !historySidebarOpen.value
+  localStorage.setItem(
+    'web-ai-history-sidebar',
+    historySidebarOpen.value ? 'open' : 'closed',
+  )
+}
+const applyQuickPrompt = (prompt: string) => {
+  draft.value = prompt
+  nextTick(() => input.value?.focus())
+}
 const readFile = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -510,6 +690,17 @@ const canSendToAgent = computed(() => isHermes.value || !!selectedModel.value)
 const stopLabel = computed(() =>
   state.value.hermesProtocol === 'Responses' ? '停止接收' : '停止生成',
 )
+const activeTitle = computed(() => {
+  const current = history.value.find(
+    item => item.id === state.value.conversationId,
+  )
+  if (current?.title) return current.title
+  const firstUser = state.value.messages.find(
+    item => item.isUser && item.text.trim(),
+  )
+  if (firstUser) return firstUser.text.trim().slice(0, 32)
+  return '新对话'
+})
 const selectedModelKey = computed(() =>
   state.value.supplierId === '0' || !selectedModel.value
     ? undefined
@@ -550,6 +741,18 @@ const stopPolling = () => {
   polling = undefined
   revision++
 }
+const loadHistory = async (silent = false) => {
+  if (isHermes.value && state.value.waiting) return
+  historyLoading.value = true
+  try {
+    history.value = await getChatHistory(lifetime.signal)
+  } catch (e) {
+    if (!silent && !isCancel(e))
+      ElMessage.error(e instanceof Error ? e.message : '读取历史失败')
+  } finally {
+    historyLoading.value = false
+  }
+}
 const schedulePoll = () => {
   clearTimeout(timer)
   if (!state.value.waiting || lifetime.signal.aborted || error.value) return
@@ -588,6 +791,7 @@ const initialize = async () => {
       )
     await applyState(await getChatState(lifetime.signal))
     schedulePoll()
+    void loadHistory(true)
   } catch (e) {
     if (!isCancel(e))
       error.value = e instanceof Error ? e.message : '读取 AI 配置失败'
@@ -634,9 +838,10 @@ const send = async () => {
       text,
       attachments: files.map(({ name, dataUrl }) => ({ name, dataUrl })),
     })
-  )
+  ) {
     attachments.value = []
-  else draft.value = text
+    void loadHistory(true)
+  } else draft.value = text
   await nextTick()
   input.value?.focus()
 }
@@ -679,6 +884,7 @@ const selectAgent = async (backend: 'local' | 'hermes') => {
     draft.value = ''
     attachments.value = []
     followReply = true
+    void loadHistory(true)
   }
 }
 const newChat = async () => {
@@ -686,20 +892,17 @@ const newChat = async () => {
     draft.value = ''
     attachments.value = []
     followReply = true
+    void loadHistory(true)
     input.value?.focus()
   }
 }
-const openHistory = async () => {
+const newChatFromDrawer = async () => {
+  historyVisible.value = false
+  await newChat()
+}
+const openHistoryDrawer = async () => {
   historyVisible.value = true
-  historyLoading.value = true
-  try {
-    history.value = await getChatHistory(lifetime.signal)
-  } catch (e) {
-    if (!isCancel(e))
-      ElMessage.error(e instanceof Error ? e.message : '读取历史失败')
-  } finally {
-    historyLoading.value = false
-  }
+  await loadHistory(false)
 }
 const selectHistory = async (id: string) => {
   followReply = true
@@ -719,65 +922,154 @@ onBeforeUnmount(() => {
 .ai-chat {
   height: 100%;
   display: flex;
-  flex-direction: column;
   min-width: 0;
   background: var(--web-surface);
 }
-.chat-toolbar {
+
+/* Left Session Sidebar */
+.chat-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--web-bg);
+  border-right: 1px solid var(--web-line);
+}
+.sidebar-head {
+  padding: 12px 12px 8px;
+}
+.new-chat-btn {
+  width: 100%;
+  justify-content: flex-start;
+  background: var(--web-surface);
+}
+.sidebar-section {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--web-line);
-}
-.chat-toolbar > .el-select {
-  width: min(360px, 45%);
-}
-.chat-toolbar > .agent-select {
-  width: 142px;
-  flex: 0 0 auto;
-}
-.hermes-notice {
-  margin: 8px 0 0;
-  font-size: 12px;
+  padding: 6px 10px 4px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--web-muted);
 }
-.chat-toolbar :deep(.el-select__input:focus-visible) {
-  outline: none;
-}
-.chat-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.chat-actions .el-select {
-  width: 136px;
-}
-.chat-actions .el-button {
-  margin: 0;
-}
-.conversation-stack {
+.sidebar-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+.sidebar-empty {
+  margin: 0;
+  padding: 16px 8px;
+  font-size: 12px;
+  color: var(--web-muted);
+}
+
+/* Main Chat Column */
+.chat-main-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 20px 24px 20px;
 }
-.conversation-stack.is-empty {
+.chat-header {
+  height: 46px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--web-line);
+  background: var(--web-surface);
+}
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.chat-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--web-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-left: 4px;
+}
+.chat-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.agent-select {
+  width: 132px;
+}
+.persona-select {
+  width: 124px;
+}
+.ghost-icon-btn.el-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-base, 4px);
+  background: transparent;
+  color: var(--web-muted);
+}
+.ghost-icon-btn.el-button:hover {
+  background: var(--web-hover);
+  color: var(--web-text);
+}
+.mobile-history-toggle,
+.mobile-new-chat {
+  display: none;
+}
+.chat-header :deep(.el-select__input:focus-visible),
+.composer-tools :deep(.el-select__input:focus-visible) {
+  outline: none;
+}
+
+/* Stage: Empty centered vs Active scrollable + fixed bottom dock */
+.chat-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-stage.is-empty {
   justify-content: center;
-  padding-bottom: clamp(24px, 12vh, 110px);
+  padding: 24px 20px clamp(24px, 10vh, 96px);
+  overflow-y: auto;
 }
 .chat-welcome {
   width: min(100%, 740px);
   margin: 0 auto 20px;
-  text-align: left;
+  text-align: center;
+}
+.welcome-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-base, 4px);
+  border: 1px solid var(--web-line);
+  background: var(--web-bg);
+  color: var(--web-text);
+  font-size: 18px;
 }
 .chat-welcome h1 {
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(22px, 2.8vw, 28px);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   letter-spacing: -0.01em;
   margin: 0 0 8px;
 }
@@ -786,20 +1078,43 @@ onBeforeUnmount(() => {
   color: var(--web-muted);
   margin: 0;
 }
+
+.conversation-stack {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 24px 12px;
+}
+.message-list {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding-bottom: 16px;
+}
+
+/* Fixed Bottom Composer Dock */
+.chat-dock {
+  width: 100%;
+  flex-shrink: 0;
+  padding: 0 24px;
+}
+.chat-dock.is-pinned {
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--web-line);
+  background: var(--web-surface);
+}
 .chat-composer {
-  width: min(100%, 740px);
+  width: min(100%, 760px);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-self: center;
-  flex-shrink: 0;
   resize: vertical;
   overflow: hidden;
-  min-height: 124px;
-  max-height: min(60vh, 480px);
+  min-height: 118px;
+  max-height: min(55vh, 420px);
   border: 1px solid var(--web-line);
   background: var(--web-surface);
   border-radius: var(--radius-base, 4px);
-  padding: 12px 14px;
+  padding: 12px 14px 10px;
   box-sizing: border-box;
   transition: border-color var(--transition-fast, 150ms ease);
 }
@@ -814,7 +1129,7 @@ onBeforeUnmount(() => {
   border: 0;
   outline: none;
   resize: none;
-  min-height: 60px;
+  min-height: 54px;
   font: inherit;
   font-size: 14px;
   line-height: 1.6;
@@ -830,11 +1145,37 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   padding-top: 8px;
   border-top: 1px solid var(--web-line);
 }
-.composer-actions > span {
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   flex: 1;
+  flex-wrap: wrap;
+}
+.model-select {
+  width: min(260px, 100%);
+}
+.protocol-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--web-muted);
+  background: var(--web-bg);
+  border: 1px solid var(--web-line);
+  border-radius: var(--radius-sm, 3px);
+  padding: 2px 6px;
+}
+.composer-submit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.composer-hint {
   font-size: 12px;
   color: var(--web-muted);
 }
@@ -844,11 +1185,48 @@ onBeforeUnmount(() => {
 .upload-button {
   flex-shrink: 0;
 }
+
+.quick-prompts {
+  width: min(100%, 760px);
+  margin: 14px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.quick-prompt {
+  border: 1px solid var(--web-line);
+  border-radius: var(--radius-base, 4px);
+  background: var(--web-bg);
+  color: var(--web-text);
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+.quick-prompt:hover:not(:disabled) {
+  background: var(--web-hover);
+}
+.quick-prompt:active:not(:disabled) {
+  background: var(--web-active);
+}
+.quick-prompt:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.hermes-notice {
+  width: min(100%, 760px);
+  margin: 8px auto 0;
+  font-size: 12px;
+  color: var(--web-muted);
+}
+
+/* Attachments */
 .attachment-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  max-height: 180px;
+  max-height: 160px;
   overflow-y: auto;
   margin-bottom: 10px;
 }
@@ -865,13 +1243,13 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 }
 .attachment-card img {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   object-fit: cover;
   border-radius: var(--radius-sm, 3px);
 }
 .attachment-card > .el-icon {
-  font-size: 20px;
+  font-size: 18px;
   color: var(--web-muted);
 }
 .attachment-card > span {
@@ -894,17 +1272,8 @@ onBeforeUnmount(() => {
 .sent-attachments {
   max-height: none;
 }
-.composer-bottom {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
-}
-.message-list {
-  width: min(100%, 740px);
-  margin: 0 auto;
-  flex: 1;
-  padding-bottom: 24px;
-}
+
+/* Messages */
 .chat-message {
   display: flex;
   align-items: flex-start;
@@ -957,7 +1326,7 @@ onBeforeUnmount(() => {
 .from-user .message-body {
   flex: 0 1 auto;
   padding: 10px 14px;
-  max-width: 85%;
+  max-width: 82%;
   border-radius: var(--radius-base, 4px);
   border: 1px solid var(--web-line);
   background: var(--web-bg);
@@ -1035,8 +1404,8 @@ onBeforeUnmount(() => {
   margin: 10px 0;
 }
 .chat-error {
-  margin: 10px 24px 0;
-  padding: 10px 14px;
+  margin: 10px 18px 0;
+  padding: 8px 12px;
   border-radius: var(--radius-base, 4px);
   border: 1px solid var(--el-color-danger);
   display: flex;
@@ -1047,15 +1416,22 @@ onBeforeUnmount(() => {
   color: var(--el-color-danger);
   font-size: 13px;
 }
+
+/* History List Items (Sidebar & Drawer) */
+.drawer-actions {
+  margin-bottom: 12px;
+}
 .history-item {
   width: 100%;
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--web-line);
   background: transparent;
   border-radius: var(--radius-base, 4px);
-  padding: 10px 12px;
+  padding: 7px 8px;
   margin-bottom: 2px;
   color: var(--web-text);
   cursor: pointer;
@@ -1069,49 +1445,72 @@ onBeforeUnmount(() => {
 }
 .history-item.selected {
   background: var(--web-hover);
-  font-weight: 600;
 }
 .history-item strong {
-  display: block;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 400;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 500;
 }
 .history-item.selected strong {
   font-weight: 600;
 }
 .history-item small {
-  display: block;
-  margin-top: 4px;
+  flex-shrink: 0;
   color: var(--web-muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 11px;
 }
+
+@media (max-width: 900px) {
+  .chat-sidebar,
+  .desktop-history-toggle,
+  .desktop-new-chat {
+    display: none;
+  }
+  .mobile-history-toggle,
+  .mobile-new-chat {
+    display: inline-flex;
+  }
+}
+
 @media (max-width: 600px) {
-  .chat-toolbar {
-    padding: 10px 12px;
-    gap: 8px;
+  .chat-header {
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
     flex-wrap: wrap;
+    gap: 8px;
   }
-  .chat-toolbar > .el-select {
-    width: calc(100% - 90px);
+  .chat-header-right {
+    width: 100%;
+  }
+  .agent-select,
+  .persona-select {
     flex: 1;
-  }
-  .chat-actions {
-    gap: 4px;
-  }
-  .chat-actions .el-select {
-    width: 100px;
+    width: auto;
   }
   .conversation-stack {
-    padding: 12px;
+    padding: 14px 12px 8px;
+  }
+  .chat-stage.is-empty {
+    padding: 16px 12px 24px;
+  }
+  .chat-dock,
+  .chat-dock.is-pinned {
+    padding: 10px 12px 12px;
   }
   .chat-error {
     margin: 8px 12px 0;
   }
-  .message-body {
-    font-size: 14px;
+  .model-select {
+    flex: 1;
+    min-width: 140px;
+  }
+  .composer-hint {
+    display: none;
   }
   .assistant-avatar {
     width: 24px;
