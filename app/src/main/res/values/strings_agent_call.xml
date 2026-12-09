@@ -30,4 +30,6 @@
     <string name="agent_call_playback_failed">Voice playback failed</string>
     <string name="agent_call_reply_failed">The assistant could not reply. You can continue speaking or return to the chat for details.</string>
     <string name="agent_call_interrupted">Interrupted</string>
+    <string name="agent_call_caption_user">You</string>
+    <string name="agent_call_caption_jump_latest">Jump to latest</string>
 </resources>

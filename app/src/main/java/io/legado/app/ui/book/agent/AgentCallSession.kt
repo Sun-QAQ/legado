@@ -21,18 +21,22 @@ internal class AgentCallSession(
     private val voice: AiTtsSource,
     private val agent: AgentViewModel,
     private val connected: () -> Unit,
-    private val showCaption: (String) -> Unit,
+    private val renderCaptions: (List<AgentCallCaptionItem>) -> Unit,
     private val renderControls: (muted: Boolean, speaker: Boolean) -> Unit,
     private val onProblem: (Int, Boolean) -> Unit
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val transcript = AgentCallTranscript()
     private val audio = AgentCallAudio(context, {
         scope.launch { fail(R.string.agent_call_audio_lost) }
     }) { speaker -> renderControls(muted.value, speaker) }
-    private val transcriber = AgentCallTranscriber(scope, config, showCaption, ::submit) {
+    private val transcriber = AgentCallTranscriber(scope, config, { partial ->
+        if (!closed) renderCaptions(transcript.updateUserPartial(partial))
+    }, ::submit) {
         fail(R.string.agent_call_connection_failed)
     }
     private val muted = MutableStateFlow(false)
+    private var assistantTurnId = 0L
     private var request: Job? = null
     private var submission: Job? = null
     private var recognitionTimeout: Job? = null
@@ -82,7 +86,7 @@ internal class AgentCallSession(
         when (event) {
             is AgentCallSpeech.Event.Started -> {
                 interrupt()
-                showCaption("")
+                renderCaptions(transcript.onUserSpeechStarted())
                 transcriber.begin()
                 event.frames.forEach(transcriber::audio)
             }
@@ -98,26 +102,41 @@ internal class AgentCallSession(
         }
     }
 
-    private fun submit(transcript: String) {
+    private fun submit(text: String) {
         recognitionTimeout?.cancel()
         recognitionTimeout = null
         if (closed) return
-        showCaption(transcript)
-        if (transcript.isBlank()) return
+        renderCaptions(transcript.commitUser(text))
+        if (text.isBlank()) return
         val previous = request
+        val turnId = ++assistantTurnId
         submission = scope.launch {
             previous?.join()
-            request = agent.startCallTurn(transcript, AgentCallReply(voice, play = { bytes, caption ->
-                audio.play(bytes) { showCaption(caption) }
+            val job = agent.startCallTurn(text, AgentCallReply(voice, play = { bytes, caption ->
+                audio.play(bytes) {
+                    if (!closed) renderCaptions(transcript.appendAssistantSentence(turnId, caption))
+                }
             }, onFailure = { message -> onProblem(message, false) }))
-            if (request == null) onProblem(R.string.agent_message_busy, false)
+            request = job
+            if (job == null) {
+                onProblem(R.string.agent_message_busy, false)
+            } else {
+                job.invokeOnCompletion {
+                    scope.launch {
+                        if (!closed) renderCaptions(transcript.finishAssistant(turnId))
+                    }
+                }
+            }
         }
     }
 
     fun toggleMute() {
         if (!active || closed) return
         muted.value = !muted.value
-        if (muted.value) transcriber.clearRecording()
+        if (muted.value) {
+            transcriber.clearRecording()
+            renderCaptions(transcript.cancelUserDraft())
+        }
         renderControls(muted.value, audio.speaker)
     }
 

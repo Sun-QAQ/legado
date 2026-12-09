@@ -30,4 +30,6 @@
     <string name="agent_call_playback_failed">语音播放失败</string>
     <string name="agent_call_reply_failed">助手回复失败。可以继续说话，或返回聊天查看详情。</string>
     <string name="agent_call_interrupted">已打断</string>
+    <string name="agent_call_caption_user">我</string>
+    <string name="agent_call_caption_jump_latest">回到最新字幕</string>
 </resources>

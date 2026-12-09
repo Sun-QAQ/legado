@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/caption_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingVertical="5dp">
+
+    <TextView
+        android:id="@+id/caption_speaker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="3dp"
+        android:paddingHorizontal="4dp"
+        android:textSize="12sp"
+        tools:text="阅读助手" />
+
+    <TextView
+        android:id="@+id/caption_body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:lineSpacingMultiplier="1.3"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:textSize="15sp"
+        tools:text="要是通勤时读，我会先推荐几篇短篇小说。" />
+</LinearLayout>
