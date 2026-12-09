@@ -37,17 +37,59 @@
           正在加载历史…
         </p>
         <p v-else-if="!history.length" class="sidebar-empty">还没有对话记录</p>
-        <button
+        <div
           v-for="item in history"
           :key="item.id"
-          class="history-item"
-          :class="{ selected: item.id === state.conversationId }"
-          :disabled="commandBusy"
-          @click="selectHistory(item.id)"
+          class="history-row"
+          :class="{
+            selected: item.id === state.conversationId,
+            'menu-open': openMenuId === item.id,
+          }"
         >
-          <strong :title="item.title">{{ item.title }}</strong>
-          <small>{{ formatHistoryTime(item.updatedAt) }}</small>
-        </button>
+          <button
+            class="history-item"
+            :disabled="commandBusy"
+            @click="selectHistory(item.id)"
+          >
+            <strong :title="item.title">{{ item.title }}</strong>
+            <small class="history-time">{{
+              formatHistoryTime(item.updatedAt)
+            }}</small>
+          </button>
+          <el-dropdown
+            trigger="click"
+            placement="bottom-end"
+            @command="(cmd: string) => onHistoryCommand(cmd, item)"
+            @visible-change="
+              (visible: boolean) => onMenuVisibleChange(item.id, visible)
+            "
+          >
+            <button
+              type="button"
+              class="history-more"
+              :aria-label="`更多操作：${item.title}`"
+              title="更多操作"
+              :disabled="commandBusy"
+              @click.stop
+            >
+              <el-icon><MoreFilled /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="rename" :icon="EditPen">
+                  重命名
+                </el-dropdown-item>
+                <el-dropdown-item
+                  command="delete"
+                  :icon="Delete"
+                  class="history-delete-item"
+                >
+                  删除
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </div>
     </aside>
 
@@ -460,17 +502,59 @@
       </div>
       <p v-if="historyLoading" class="muted">正在加载…</p>
       <p v-else-if="!history.length" class="muted">还没有对话记录</p>
-      <button
+      <div
         v-for="item in history"
         :key="item.id"
-        class="history-item"
-        :class="{ selected: item.id === state.conversationId }"
-        :disabled="commandBusy"
-        @click="selectHistory(item.id)"
+        class="history-row"
+        :class="{
+          selected: item.id === state.conversationId,
+          'menu-open': openMenuId === item.id,
+        }"
       >
-        <strong>{{ item.title }}</strong>
-        <small>{{ formatHistoryTime(item.updatedAt) }}</small>
-      </button>
+        <button
+          class="history-item"
+          :disabled="commandBusy"
+          @click="selectHistory(item.id)"
+        >
+          <strong :title="item.title">{{ item.title }}</strong>
+          <small class="history-time">{{
+            formatHistoryTime(item.updatedAt)
+          }}</small>
+        </button>
+        <el-dropdown
+          trigger="click"
+          placement="bottom-end"
+          @command="(cmd: string) => onHistoryCommand(cmd, item)"
+          @visible-change="
+            (visible: boolean) => onMenuVisibleChange(item.id, visible)
+          "
+        >
+          <button
+            type="button"
+            class="history-more"
+            :aria-label="`更多操作：${item.title}`"
+            title="更多操作"
+            :disabled="commandBusy"
+            @click.stop
+          >
+            <el-icon><MoreFilled /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="rename" :icon="EditPen">
+                重命名
+              </el-dropdown-item>
+              <el-dropdown-item
+                command="delete"
+                :icon="Delete"
+                class="history-delete-item"
+              >
+                删除
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
     </el-drawer>
   </section>
 </template>
@@ -480,9 +564,12 @@ import {
   ChatDotRound,
   Clock,
   Close,
+  Delete,
   Document,
+  EditPen,
   Expand,
   Fold,
+  MoreFilled,
   Paperclip,
   Plus,
   Refresh,
@@ -523,6 +610,7 @@ const failedImages = ref(new Set<string>())
 const history = ref<ChatHistory[]>([])
 const historyVisible = ref(false)
 const historyLoading = ref(false)
+const openMenuId = ref<string | null>(null)
 const historySidebarOpen = ref(
   localStorage.getItem('web-ai-history-sidebar') !== 'closed',
 )
@@ -954,6 +1042,61 @@ const selectHistory = async (id: string) => {
     draft.value = ''
     attachments.value = []
   }
+}
+const onMenuVisibleChange = (id: string, visible: boolean) => {
+  if (visible) openMenuId.value = id
+  else if (openMenuId.value === id) openMenuId.value = null
+}
+const renameHistoryItem = async (item: ChatHistory) => {
+  const result = await ElMessageBox.prompt('输入新的对话标题', '重命名对话', {
+    inputValue: item.title,
+    confirmButtonText: '保存',
+    cancelButtonText: '取消',
+    inputValidator: value => {
+      const trimmed = value?.trim()
+      if (!trimmed) return '标题不能为空'
+      if (trimmed.length > 80) return '标题不能超过 80 个字符'
+      return true
+    },
+  }).catch(() => null)
+  if (!result) return
+  const nextTitle = result.value.trim()
+  if (nextTitle === item.title) return
+  if (await runAction('rename', { id: item.id, title: nextTitle })) {
+    history.value = history.value.map(entry =>
+      entry.id === item.id ? { ...entry, title: nextTitle } : entry,
+    )
+    void loadHistory(true)
+    ElMessage.success('已重命名')
+  }
+}
+const deleteHistoryItem = async (item: ChatHistory) => {
+  const confirmed = await ElMessageBox.confirm(
+    `确定删除对话「${item.title}」吗？删除后无法恢复。`,
+    '删除对话',
+    {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    },
+  )
+    .then(() => true)
+    .catch(() => false)
+  if (!confirmed) return
+  const deletingCurrent = item.id === state.value.conversationId
+  if (await runAction('delete', { id: item.id })) {
+    history.value = history.value.filter(entry => entry.id !== item.id)
+    if (deletingCurrent) {
+      draft.value = ''
+      attachments.value = []
+    }
+    void loadHistory(true)
+    ElMessage.success('已删除对话')
+  }
+}
+const onHistoryCommand = (command: string, item: ChatHistory) => {
+  if (command === 'rename') void renameHistoryItem(item)
+  else if (command === 'delete') void deleteHistoryItem(item)
 }
 onMounted(initialize)
 onBeforeUnmount(() => {
@@ -1465,8 +1608,22 @@ onBeforeUnmount(() => {
 .drawer-actions {
   margin-bottom: 12px;
 }
+.history-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-base, 4px);
+  margin-bottom: 2px;
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+.history-row:hover,
+.history-row.selected,
+.history-row.menu-open {
+  background: var(--web-hover);
+}
 .history-item {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1476,19 +1633,8 @@ onBeforeUnmount(() => {
   background: transparent;
   border-radius: var(--radius-base, 4px);
   padding: 7px 8px;
-  margin-bottom: 2px;
   color: var(--web-text);
   cursor: pointer;
-  transition: background-color var(--transition-fast, 150ms ease);
-}
-.history-item:hover {
-  background: var(--web-hover);
-}
-.history-item:active {
-  background: var(--web-active);
-}
-.history-item.selected {
-  background: var(--web-hover);
 }
 .history-item strong {
   min-width: 0;
@@ -1499,13 +1645,60 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.history-item.selected strong {
+.history-row.selected .history-item strong {
   font-weight: 600;
 }
-.history-item small {
+.history-time {
   flex-shrink: 0;
   color: var(--web-muted);
   font-size: 11px;
+  transition: opacity var(--transition-fast, 150ms ease);
+}
+.history-row :deep(.el-dropdown) {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.history-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-base, 4px);
+  background: transparent;
+  color: var(--web-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease);
+}
+.history-row:hover .history-more,
+.history-row:focus-within .history-more,
+.history-row.menu-open .history-more {
+  opacity: 1;
+  pointer-events: auto;
+}
+.history-row:hover .history-time,
+.history-row:focus-within .history-time,
+.history-row.menu-open .history-time {
+  opacity: 0;
+}
+.history-more:hover {
+  background: var(--web-active);
+  color: var(--web-text);
+}
+:global(.el-dropdown-menu__item.history-delete-item) {
+  color: var(--el-color-danger);
+}
+:global(.el-dropdown-menu__item.history-delete-item:hover) {
+  color: var(--el-color-danger);
 }
 
 @media (max-width: 900px) {
@@ -1517,6 +1710,13 @@ onBeforeUnmount(() => {
   .mobile-history-toggle,
   .mobile-new-chat {
     display: inline-flex;
+  }
+  .history-item {
+    padding-right: 32px;
+  }
+  .history-more {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 

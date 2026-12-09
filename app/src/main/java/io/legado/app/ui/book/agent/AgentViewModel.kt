@@ -557,9 +557,9 @@ class AgentViewModel @JvmOverloads constructor(
         }
     }
 
-    fun deleteConversation(id: String) {
-        if (id in activeHermesConversations) return
-        launchConversationChange {
+    fun deleteConversation(id: String): Job? {
+        if (id in activeHermesConversations) return null
+        return launchConversationChange {
             if (contactKey != null && !withContext(Dispatchers.IO) {
                     appDb.aiConversationDao.summary(id)?.let(::matchesContact) == true
                 }) return@launchConversationChange

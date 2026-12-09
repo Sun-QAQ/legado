@@ -9,6 +9,7 @@ import io.legado.app.data.appDb
 import io.legado.app.ui.book.agent.AgentViewModel
 import io.legado.app.ui.book.agent.AgentAttachments
 import io.legado.app.ui.book.agent.AgentAttachmentUpload
+import io.legado.app.ui.book.agent.AgentConversationCodec
 import io.legado.app.ui.book.agent.AiSourceHelper
 import io.legado.app.ui.book.agent.canAccessHermesConversation
 import kotlinx.coroutines.async
@@ -167,6 +168,29 @@ class AiChatController(private val hermesConnectionId: String? = null) {
                     "对话不存在"
                 }
                 agent.openConversation(id)?.join()
+            }
+            "rename" -> {
+                val id = text("id")
+                val title = AgentConversationCodec.customTitle(text("title"))
+                require(id.isNotBlank() && title != null) { "请输入 1 至 80 字的对话标题" }
+                val summary = withContext(Dispatchers.IO) { appDb.aiConversationDao.summary(id) }
+                check(summary != null && canAccessHermesConversation(summary.hermesStateJson, hermesConnectionId)) {
+                    "对话不存在"
+                }
+                var renamed = false
+                agent.renameConversation(id, title) { renamed = it }.join()
+                check(renamed) { "重命名失败" }
+            }
+            "delete" -> {
+                check(agent.canChangeConversation()) { "请等待当前回复完成或停止生成" }
+                val id = text("id")
+                val summary = withContext(Dispatchers.IO) { appDb.aiConversationDao.summary(id) }
+                check(summary != null && canAccessHermesConversation(summary.hermesStateJson, hermesConnectionId)) {
+                    "对话不存在"
+                }
+                val job = agent.deleteConversation(id)
+                check(job != null) { "当前对话正在运行，暂无法删除" }
+                job.join()
             }
             "supplier" -> {
                 check(!agent.waiting.value) { "生成时不能切换供应商" }
