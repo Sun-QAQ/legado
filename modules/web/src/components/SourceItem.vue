@@ -58,6 +58,13 @@ const isSaveError = computed(() => {
 <style lang="scss" scoped>
 .el-checkbox.is-bordered.el-checkbox--large {
   padding-right: 4px;
+  border-radius: var(--radius-base, 4px);
+  border-color: var(--web-line);
+  background: var(--web-surface);
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+.el-checkbox.is-bordered.el-checkbox--large:hover {
+  background: var(--web-hover);
 }
 :deep(.el-checkbox__label) {
   flex: 1;
@@ -89,6 +96,7 @@ const isSaveError = computed(() => {
   --el-checkbox-checked-input-border-color: var(--el-color-error);
 }
 .edit {
-  border-color: var(--el-color-dark) !important;
+  border-color: var(--web-text) !important;
+  background: var(--web-hover) !important;
 }
 </style>

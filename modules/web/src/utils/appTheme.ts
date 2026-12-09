@@ -13,7 +13,7 @@ export function appAccentTokens(accent: string | undefined, night: boolean) {
           .padStart(2, '0'),
       )
       .join('')
-  const background = night ? [30, 28, 38] : [255, 255, 255]
+  const background = night ? [25, 25, 25] : [255, 255, 255]
   const luminance = rgb.reduce((total, channel, index) => {
     const value = channel / 255
     const linear =

@@ -154,10 +154,7 @@ textarea {
   margin: 0;
   padding: 9px 12px;
   border: 1px solid transparent;
-  font:
-    13px/1.8 Consolas,
-    'Courier New',
-    monospace;
+  font: 13px/1.7 var(--font-mono, Consolas, 'Courier New', monospace);
   letter-spacing: normal;
   tab-size: 4;
   white-space: pre-wrap;
@@ -200,7 +197,7 @@ textarea::placeholder {
   -webkit-text-fill-color: var(--el-text-color-placeholder);
 }
 textarea::selection {
-  background: rgb(108 92 231 / 25%);
+  background: rgba(46, 170, 220, 0.22);
 }
 .composing textarea {
   color: var(--web-text, var(--el-text-color-primary));

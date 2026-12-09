@@ -10,6 +10,7 @@
         @click="$emit('bookClick', book)"
         :aria-label="`查看《${book.name}》详情`"
       >
+        <span v-if="list" class="row-handle" aria-hidden="true">⋮⋮</span>
         <book-cover :book="book" />
         <div class="book-info">
           <h3 :title="book.name">{{ book.name }}</h3>
@@ -67,8 +68,8 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
 <style scoped>
 .book-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 28px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 16px 14px;
 }
 .book-item {
   min-width: 0;
@@ -76,35 +77,41 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
 .book-open {
   background: transparent;
   border: 0;
+  border-radius: var(--radius-base, 4px);
   color: var(--web-text);
-  padding: 0;
+  padding: 10px;
   text-align: left;
   width: 100%;
   cursor: pointer;
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+.book-open:hover {
+  background: var(--web-hover);
+}
+.book-open:active {
+  background: var(--web-active);
 }
 .book-open :deep(.book-cover) {
   max-width: 140px;
-  margin-bottom: 16px;
-  transition: transform 0.2s;
-}
-.book-open:hover :deep(.book-cover) {
-  transform: translateY(-4px);
+  margin-bottom: 12px;
 }
 .book-info h3 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 15px;
-  line-height: 1.6;
-  min-height: 3.2em;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  min-height: 3em;
   margin: 0 0 4px;
   overflow-wrap: anywhere;
+  color: var(--web-text);
 }
 .book-info p {
   font-size: 12px;
   color: var(--web-muted);
-  margin: 4px 0;
+  margin: 3px 0;
   overflow-wrap: anywhere;
 }
 .book-chapter {
@@ -122,13 +129,14 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 .update-tag {
   background: var(--web-tint);
   color: var(--web-primary);
-  padding: 2px 5px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm, 3px);
+  font-weight: 500;
 }
 .book-intro {
   display: -webkit-box;
@@ -136,21 +144,37 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.row-handle {
+  width: 16px;
+  flex-shrink: 0;
+  color: var(--web-placeholder);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -1px;
+  opacity: 0;
+  user-select: none;
+  transition: opacity var(--transition-fast, 150ms ease);
+}
+.book-open:hover .row-handle,
+.book-open:focus-visible .row-handle {
+  opacity: 1;
+}
 .book-list {
   grid-template-columns: 1fr;
   gap: 0;
 }
 .book-list .book-item {
-  padding: 18px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--web-line);
 }
 .book-list .book-open {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 14px;
+  padding: 10px 8px;
 }
 .book-list .book-open :deep(.book-cover) {
-  width: 74px;
+  width: 64px;
   flex-shrink: 0;
   margin: 0;
 }
@@ -158,13 +182,19 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
   min-width: 0;
   flex: 1;
 }
+.book-list .book-info h3 {
+  min-height: 0;
+}
 .book-list :deep(.el-progress) {
-  max-width: 250px;
+  max-width: 240px;
 }
 @media (max-width: 600px) {
   .book-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 20px;
+    gap: 12px 10px;
+  }
+  .book-open {
+    padding: 8px;
   }
   .book-open :deep(.book-cover) {
     max-width: none;
@@ -173,12 +203,10 @@ defineEmits<{ bookClick: [book: Book | SeachBook] }>()
     grid-template-columns: 1fr;
   }
   .book-list .book-open :deep(.book-cover) {
-    width: 65px;
+    width: 58px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .book-open :deep(.book-cover) {
-    transition: none;
+  .row-handle {
+    display: none;
   }
 }
 </style>

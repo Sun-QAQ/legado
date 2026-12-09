@@ -215,7 +215,8 @@ onBeforeUnmount(() => controller?.abort())
 </script>
 <style scoped>
 .upload-panel {
-  padding: 24px;
+  padding: 20px;
+  max-width: 820px;
 }
 .upload-drop {
   position: relative;
@@ -223,23 +224,23 @@ onBeforeUnmount(() => controller?.abort())
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 240px;
-  padding: 28px 20px;
-  border: 1px dashed var(--el-color-primary-light-5);
-  border-radius: 12px;
-  background: var(--el-color-primary-light-9);
+  gap: 8px;
+  min-height: 200px;
+  padding: 24px 20px;
+  border: 1px dashed var(--web-line-strong);
+  border-radius: var(--radius-base, 4px);
+  background: var(--web-bg);
   text-align: center;
   cursor: pointer;
   transition:
-    border-color 0.2s,
-    background 0.2s;
+    border-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
 }
 .upload-drop:hover,
 .upload-drop:focus-within,
 .upload-drop.is-dragging {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-8);
+  border-color: var(--web-primary);
+  background: var(--web-hover);
 }
 .upload-drop input {
   position: absolute;
@@ -254,22 +255,24 @@ onBeforeUnmount(() => controller?.abort())
   cursor: wait;
 }
 .upload-symbol {
-  font-size: 48px;
-  color: var(--el-color-primary);
+  font-size: 36px;
+  color: var(--web-muted);
 }
 .upload-drop strong {
-  font-size: 18px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .upload-formats {
   font-size: 12px;
   color: var(--web-muted);
+  font-family: var(--font-mono);
 }
 .upload-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0;
+  gap: 14px;
+  padding: 18px 0 14px;
   flex-wrap: wrap;
 }
 .upload-list {
@@ -280,13 +283,18 @@ onBeforeUnmount(() => controller?.abort())
 .upload-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 18px 0;
+  gap: 12px;
+  padding: 12px 10px;
   border-top: 1px solid var(--web-line);
+  border-radius: var(--radius-base, 4px);
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+.upload-row:hover {
+  background: var(--web-hover);
 }
 .file-symbol {
   flex-shrink: 0;
-  font-size: 24px;
+  font-size: 20px;
   color: var(--web-muted);
 }
 .upload-file {
@@ -302,7 +310,7 @@ onBeforeUnmount(() => controller?.abort())
 }
 .upload-file small {
   display: block;
-  margin: 6px 0;
+  margin: 4px 0;
 }
 .upload-state {
   flex-shrink: 0;
@@ -317,40 +325,44 @@ onBeforeUnmount(() => controller?.abort())
   color: var(--el-color-danger);
 }
 .upload-error {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .upload-empty {
   margin: 0;
-  padding: 24px;
+  padding: 20px;
   border-top: 1px solid var(--web-line);
   text-align: center;
   color: var(--web-muted);
+  font-size: 13px;
 }
 .upload-note {
+  max-width: 820px;
   font-size: 12px;
-  line-height: 1.8;
+  line-height: 1.6;
+  margin-top: 12px;
 }
 @media (max-width: 600px) {
   .upload-panel {
     padding: 16px;
   }
   .upload-drop {
-    min-height: 220px;
-    padding: 24px 12px;
+    min-height: 180px;
+    padding: 20px 12px;
   }
   .upload-drop strong {
-    font-size: 16px;
+    font-size: 15px;
   }
   .upload-row {
     gap: 8px;
+    padding: 10px 6px;
   }
   .file-symbol {
     display: none;
   }
   .upload-row :deep(.el-button) {
-    padding: 8px;
+    padding: 6px 8px;
   }
 }
 </style>

@@ -1,9 +1,17 @@
 code {
-  border-radius: 4px;
-  padding: 0.15rem 0.5rem;
-  background-color: var(--el-fill-color-light);
-  transition:
-    color 0.25s,
-    background-color 0.5s;
-  font-size: 14px;
+  font-family: var(
+    --font-mono,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    'PT Mono',
+    'Liberation Mono',
+    Courier,
+    monospace
+  );
+  font-size: 85%;
+  border-radius: 3px;
+  padding: 0.15em 0.4em;
+  background-color: rgba(135, 131, 120, 0.15);
+  color: var(--web-text, #37352f);
 }

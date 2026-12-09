@@ -82,31 +82,36 @@ watchEffect(() => {
 <style scoped>
 .source-workspace {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 .source-status {
-  color: var(--web-primary);
+  color: var(--web-muted);
   font-size: 12px;
-  background: var(--web-tint);
-  padding: 6px 10px;
-  border-radius: 6px;
+  font-weight: 500;
+  background: var(--web-bg);
+  border: 1px solid var(--web-line);
+  padding: 4px 10px;
+  border-radius: var(--radius-base, 4px);
 }
 .source-rail {
-  padding: 18px;
+  padding: 16px;
   position: sticky;
-  top: 20px;
+  top: 62px;
+  background: var(--web-bg);
 }
 .source-rail h2 {
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .source-rail h2 small {
   font-size: 12px;
+  font-weight: 400;
   color: var(--web-muted);
 }
 .source-editor {
-  padding: 22px;
+  padding: 20px;
 }
 .source-title {
   display: flex;
@@ -114,13 +119,14 @@ watchEffect(() => {
   gap: 14px;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 .source-title h2 {
   overflow-wrap: anywhere;
+  margin: 0;
 }
 .new-source {
-  margin-top: 14px;
+  margin-top: 12px;
   width: 100%;
 }
 @media (max-width: 1100px) {
@@ -136,7 +142,7 @@ watchEffect(() => {
     position: static;
   }
   .source-editor {
-    padding: 18px;
+    padding: 16px;
   }
 }
 </style>

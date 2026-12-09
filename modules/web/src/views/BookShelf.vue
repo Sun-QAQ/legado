@@ -395,27 +395,27 @@ onUnmounted(() => {
 <style scoped>
 .continue-card {
   display: grid;
-  grid-template-columns: 115px minmax(0, 1fr) auto;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 30px;
-  margin-bottom: 30px;
-  padding: 28px 32px;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  background: var(--web-bg);
 }
 .recent-cover {
-  width: 104px;
-  transform: rotate(-4deg);
+  width: 88px;
 }
 .continue-info h2 {
-  font:
-    25px/1.5 SimSun,
-    serif;
-  margin: 6px 0;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 4px 0;
 }
 .continue-info {
   min-width: 0;
 }
 .recent-title {
-  min-height: 3em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -423,21 +423,26 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 .continue-info p {
-  margin: 4px 0 12px;
+  margin: 4px 0 10px;
+  font-size: 13px;
 }
 .continue-info .el-progress {
   max-width: 240px;
 }
 .continue-info small {
+  display: inline-block;
+  margin-top: 4px;
   font-size: 12px;
 }
 .shelf-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 0 0 22px;
+  padding-bottom: 12px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--web-line);
 }
 .shelf-tabs {
   display: flex;
@@ -448,28 +453,41 @@ onUnmounted(() => {
   border: 0;
   background: transparent;
   color: var(--web-muted);
-  border-radius: 8px;
-  padding: 9px 12px;
+  border-radius: var(--radius-base, 4px);
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease);
+}
+.shelf-tabs button:hover {
+  background: var(--web-hover);
+  color: var(--web-text);
+}
+.shelf-tabs button:active {
+  background: var(--web-active);
 }
 .shelf-tabs button.active {
-  background: var(--web-tint);
-  color: var(--web-primary);
+  background: var(--web-hover);
+  color: var(--web-text);
+  font-weight: 600;
 }
 .shelf-tools {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
 }
 .shelf-tools .el-input {
-  width: 180px;
+  width: 176px;
 }
 .shelf-tools .el-select {
-  width: 130px;
+  width: 124px;
 }
 .shelf-tools .shelf-group {
-  width: 180px;
+  width: 172px;
 }
 .shelf-content {
   min-height: 200px;
@@ -481,12 +499,15 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--web-line);
   font-size: 12px;
 }
 .search-box {
   display: flex;
-  gap: 12px;
-  padding: 18px;
+  gap: 10px;
+  padding: 14px;
+  background: var(--web-bg);
 }
 .search-box .el-input {
   flex: 1;
@@ -502,19 +523,19 @@ onUnmounted(() => {
 }
 .search-hint {
   font-size: 12px;
-  margin: 15px 0 28px;
+  margin: 12px 0 24px;
 }
 .web-empty h2 {
-  font-size: 20px;
+  font-size: 18px;
 }
 .web-empty .el-button {
   margin-top: 12px;
 }
 @media (max-width: 1000px) {
   .continue-card {
-    grid-template-columns: 95px minmax(0, 1fr);
-    gap: 18px;
-    padding: 24px;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px;
   }
   .continue-card > .el-button {
     grid-column: 2;
@@ -522,20 +543,20 @@ onUnmounted(() => {
   }
   .recent-cover {
     grid-row: 1/3;
-    width: 85px;
+    width: 80px;
   }
 }
 @media (max-width: 600px) {
   .continue-card {
-    grid-template-columns: 80px minmax(0, 1fr);
-    padding: 20px;
-    gap: 16px;
+    grid-template-columns: 72px minmax(0, 1fr);
+    padding: 16px;
+    gap: 14px;
   }
   .recent-cover {
-    width: 73px;
+    width: 68px;
   }
   .continue-info h2 {
-    font-size: 21px;
+    font-size: 18px;
   }
   .continue-info p {
     font-size: 12px;
@@ -552,11 +573,11 @@ onUnmounted(() => {
   }
   .shelf-tabs button {
     font-size: 12px;
-    padding: 8px 10px;
+    padding: 6px 8px;
   }
   .search-box {
     flex-wrap: wrap;
-    padding: 14px;
+    padding: 12px;
   }
   .search-box .el-input {
     flex-basis: 100%;

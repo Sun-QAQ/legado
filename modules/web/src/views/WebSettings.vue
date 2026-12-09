@@ -99,21 +99,28 @@ const connect = async () => {
 <style scoped>
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  max-width: 920px;
 }
 .web-panel > p {
-  margin: 10px 0 24px;
+  margin: 6px 0 18px;
+  font-size: 13px;
 }
 .web-panel label {
   display: block;
-  margin: 20px 0 8px;
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .connection-notice {
-  padding: 14px;
-  background: var(--web-tint);
-  color: var(--web-primary);
-  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 14px 0 16px;
+  background: var(--web-bg);
+  border: 1px solid var(--web-line);
+  color: var(--web-text);
+  border-radius: var(--radius-base, 4px);
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .setting-row {
@@ -122,8 +129,9 @@ const connect = async () => {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 16px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--web-line);
+  font-size: 14px;
 }
 @media (max-width: 900px) {
   .settings-grid {

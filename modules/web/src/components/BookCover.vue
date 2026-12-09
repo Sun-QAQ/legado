@@ -54,10 +54,10 @@ const color = computed(() => {
 .book-cover {
   width: 100%;
   aspect-ratio: 0.72;
-  border-radius: 8px;
+  border-radius: var(--radius-base, 4px);
   overflow: hidden;
   background: var(--cover-color);
-  box-shadow: 4px 7px 12px #17131f17;
+  border: 1px solid var(--web-line);
 }
 .book-cover img {
   width: 100%;
@@ -68,8 +68,8 @@ const color = computed(() => {
 .cover-fallback {
   height: 100%;
   position: relative;
-  padding: 16px;
-  border-left: 5px solid #ffffff29;
+  padding: 14px;
+  border-left: 4px solid rgba(255, 255, 255, 0.18);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -78,25 +78,23 @@ const color = computed(() => {
 .cover-fallback:before {
   content: '';
   position: absolute;
-  inset: 10px;
-  border: 1px solid #ffffff36;
+  inset: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
   pointer-events: none;
 }
 .cover-fallback span {
   writing-mode: vertical-rl;
-  font:
-    24px/1.5 SimSun,
-    serif;
-  letter-spacing: 3px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 2px;
   max-height: 80%;
   overflow: hidden;
 }
 .cover-fallback small {
   font-size: 11px;
-  color: #ffffffce;
+  color: rgba(255, 255, 255, 0.85);
   position: relative;
-}
-.book-cover:hover {
-  box-shadow: 4px 9px 16px #17131f24;
 }
 </style>

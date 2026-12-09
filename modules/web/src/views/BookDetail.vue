@@ -312,47 +312,57 @@ onBeforeUnmount(() => {
 <style scoped>
 .book-detail {
   min-height: 240px;
+  max-width: 860px;
 }
 .detail-summary {
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 36px;
-  padding: 32px;
-  margin-bottom: 24px;
+  grid-template-columns: 144px minmax(0, 1fr);
+  gap: 28px;
+  padding: 24px;
+  margin-bottom: 20px;
+  background: var(--web-bg);
 }
 .detail-info {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .detail-info h2 {
-  margin: 8px 0;
-  font-size: 28px;
-  line-height: 1.5;
+  margin: 4px 0 6px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .detail-author {
-  margin: 8px 0 18px;
+  margin: 4px 0 14px;
+  color: var(--web-muted);
+  font-size: 14px;
 }
 .detail-info > .muted,
 .detail-hint {
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.6;
+  margin: 6px 0;
 }
 .detail-tags,
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+.detail-tags {
+  margin-bottom: 12px;
 }
 .detail-tags span {
-  color: var(--web-primary);
-  background: var(--web-tint);
-  border-radius: 6px;
-  padding: 5px 9px;
+  color: var(--web-text);
+  background: var(--web-hover);
+  border: 1px solid var(--web-line);
+  border-radius: var(--radius-base, 4px);
+  padding: 2px 8px;
   font-size: 12px;
 }
 .detail-actions {
-  margin-top: 24px;
+  margin-top: 18px;
 }
 .detail-actions .el-button {
   margin: 0;
@@ -361,23 +371,24 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .detail-section {
-  margin-top: 24px;
-  padding: 28px 32px;
+  margin-top: 16px;
+  padding: 20px 24px;
 }
 .detail-section h2 {
-  font-size: 18px;
-  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 12px;
 }
 .group-heading,
 .group-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 .group-heading {
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 .group-heading h2 {
   margin: 0;
@@ -385,7 +396,7 @@ onBeforeUnmount(() => {
 .group-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: 4px 20px;
 }
 .group-options :deep(.el-checkbox) {
   margin: 0;
@@ -399,7 +410,8 @@ onBeforeUnmount(() => {
 }
 .detail-section p {
   font-size: 14px;
-  line-height: 1.9;
+  line-height: 1.7;
+  margin: 6px 0;
 }
 .detail-intro {
   white-space: pre-wrap;
@@ -410,15 +422,15 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 600px) {
   .detail-summary {
-    grid-template-columns: 90px minmax(0, 1fr);
-    gap: 18px;
-    padding: 20px;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
   }
   .detail-info h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
   .detail-section {
-    padding: 20px;
+    padding: 16px;
   }
 }
 </style>

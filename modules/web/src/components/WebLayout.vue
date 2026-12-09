@@ -12,7 +12,6 @@
       <el-button
         class="sidebar-toggle"
         :icon="sidebarCollapsed ? Expand : Fold"
-        circle
         :aria-label="sidebarCollapsed ? '展开菜单' : '收起菜单'"
         :title="sidebarCollapsed ? '展开菜单' : '收起菜单'"
         :aria-expanded="!sidebarCollapsed"
@@ -24,8 +23,8 @@
           class="brand-mark"
           :src="brandIcon"
           alt="阅读 icon5"
-          width="43"
-          height="43"
+          width="26"
+          height="26"
         />
         <span>阅读<small>LEGADO / WEB</small></span>
       </a>
@@ -128,8 +127,8 @@
         <div class="inline-actions">
           <span class="desktop-label muted">让阅读回到内容本身</span
           ><el-button
+            class="topbar-icon-btn"
             :icon="bookStore.isNight ? Sunny : Moon"
-            circle
             aria-label="切换深浅主题"
             @click="toggleTheme"
           />
