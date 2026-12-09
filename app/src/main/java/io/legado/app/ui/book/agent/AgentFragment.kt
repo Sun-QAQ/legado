@@ -96,13 +96,16 @@ class AgentFragment() : BaseFragment(R.layout.fragment_agent_contacts), MainFrag
                 }
                 combine(
                     appDb.aiPersonaDao.observeAll(),
-                    HermesConnectionStore.names,
+                    HermesConnectionStore.profiles,
                     appDb.aiConversationDao.observeAll(),
                     AgentContactPreferences.observe(appContext)
-                ) { personas, names, conversations, preferences ->
+                ) { personas, profiles, conversations, preferences ->
                     agentContacts(
-                        defaultName, hermesName, personas, names, conversations,
-                        preferences.currentIds, preferences.pinnedPersonaIds
+                        defaultName, hermesName, personas,
+                        profiles.mapValues { it.value.name },
+                        conversations,
+                        preferences.currentIds, preferences.pinnedPersonaIds,
+                        hermesAvatars = profiles.mapValues { it.value.avatar }
                     )
                         .map { contact ->
                             val current = contact.current

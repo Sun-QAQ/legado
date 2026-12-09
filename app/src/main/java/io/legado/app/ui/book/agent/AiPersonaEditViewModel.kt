@@ -33,10 +33,13 @@ internal data class AiPersonaEditorState(
 class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedStateHandle) :
     BaseViewModel(app) {
 
+    private val hermesId = stateHandle.get<String>("hermesId")
     private val existingId = stateHandle.get<Long>("id")
     private val personaId = existingId ?: stateHandle.get<Long>("newPersonaId")
         ?: System.currentTimeMillis().also { stateHandle["newPersonaId"] = it }
-    internal val isDefault = personaId == AiPersona.DEFAULT_ID
+    internal val isHermes = hermesId != null
+    internal val isDefault = !isHermes && personaId == AiPersona.DEFAULT_ID
+    internal val contactKey = if (hermesId != null) AgentContactKey(hermesId = hermesId) else AgentContactKey(personaId)
     private val _state = MutableStateFlow(AiPersonaEditorState())
     internal val state = _state.asStateFlow()
     private val draftFileName = stateHandle.get<String>("draftAvatarFile")
@@ -51,6 +54,9 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
                 val inlineDraft = stateHandle.get<String>("draftAvatar")
                 val (persona, draft) = withContext(Dispatchers.IO) {
                     val persona = when {
+                        hermesId != null -> checkNotNull(HermesConnectionStore.read(context, hermesId)).let {
+                            AiPersona(id = AiPersona.DEFAULT_ID, name = it.name, avatar = it.avatar)
+                        }
                         existingId == null -> AiPersona(id = personaId)
                         isDefault -> appDb.aiPersonaDao.get(personaId) ?: AiPersona(id = personaId)
                         else -> checkNotNull(appDb.aiPersonaDao.get(personaId))
@@ -115,6 +121,19 @@ class AiPersonaEditViewModel(app: Application, private val stateHandle: SavedSta
     internal fun save(name: String, prompt: String) = edit(R.string.ai_persona_save_error) { current ->
         val persona = requireNotNull(current.persona)
         withContext(Dispatchers.IO) {
+            if (hermesId != null) {
+                val existing = checkNotNull(HermesConnectionStore.read(context, hermesId)) { "这条 Hermes 连接已删除" }
+                val stored = existing.avatar
+                val avatar = if (current.avatar == persona.avatar) stored else PersonaAvatarFiles.saveDraft(context, current.avatar)
+                try {
+                    HermesConnectionStore.save(context, existing.withProfile(name, avatar), previousId = existing.id)
+                } catch (e: Exception) {
+                    if (avatar != stored) PersonaAvatarFiles.delete(context, avatar, GifAvatarStorage.FILE)
+                    throw e
+                }
+                if (avatar != stored) PersonaAvatarFiles.delete(context, stored, GifAvatarStorage.FILE)
+                return@withContext
+            }
             val dao = appDb.aiPersonaDao
             val stored = dao.get(persona.id)?.avatar
             val avatar = if (current.avatar == persona.avatar) stored else PersonaAvatarFiles.saveDraft(context, current.avatar)

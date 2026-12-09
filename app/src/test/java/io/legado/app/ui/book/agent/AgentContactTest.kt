@@ -99,6 +99,20 @@ class AgentContactTest {
         assertEquals(listOf(true, true, false, false), contacts.map { it.pinned })
     }
 
+    @Test
+    fun `applies stored avatars to active Hermes contacts`() {
+        val contacts = agentContacts(
+            "Default", "Hermes", emptyList(),
+            mapOf("h1" to "结衣", "h2" to "助手"),
+            emptyList(),
+            hermesAvatars = mapOf("h1" to "hermes-avatar")
+        )
+
+        val byId = contacts.associateBy { it.key.hermesId }
+        assertEquals("hermes-avatar", byId["h1"]?.avatar)
+        assertNull(byId["h2"]?.avatar)
+    }
+
     private fun conversation(id: String, personaId: Long, updatedAt: Long, hermesState: String? = null) =
         AiConversationSummary(id, id, 0, personaId, "Persona $personaId", 0, updatedAt, hermesState != null, hermesState,
             AiConversationPreview(AiConversationPreview.Kind.TEXT, "Message from $id"))

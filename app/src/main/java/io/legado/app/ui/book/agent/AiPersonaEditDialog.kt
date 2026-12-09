@@ -3,6 +3,7 @@ package io.legado.app.ui.book.agent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputFilter
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.PickVisualMediaRequest
@@ -58,8 +59,11 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
             true
         }
         binding.personaName.isVisible = !viewModel.isDefault
-        binding.personaPrompt.isVisible = !viewModel.isDefault
+        binding.personaPrompt.isVisible = !viewModel.isDefault && !viewModel.isHermes
         if (viewModel.isDefault) binding.toolBar.setTitle(R.string.agent_persona_default)
+        if (viewModel.isHermes) {
+            binding.tvName.filters = arrayOf(InputFilter.LengthFilter(HermesConnection.MAX_NAME_LENGTH))
+        }
         childFragmentManager.setFragmentResultListener(
             AiPersonaAvatarCropDialog.REQUEST_KEY, viewLifecycleOwner
         ) { _, result ->
@@ -111,10 +115,10 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
     }
 
     private fun renderAvatar(state: AiPersonaEditorState) {
-        val persona = state.persona ?: return
+        if (state.persona == null) return
         val name = if (viewModel.isDefault) getString(R.string.agent_persona_default)
         else binding.tvName.text?.toString().orEmpty()
-        binding.avatarPreview.bind(AgentContactKey(persona.id), name, state.avatar)
+        binding.avatarPreview.bind(viewModel.contactKey, name, state.avatar)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -125,6 +129,14 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
     private fun save() {
         val name = binding.tvName.text?.toString()?.trim().orEmpty()
         val prompt = binding.tvPrompt.text?.toString()?.trim().orEmpty()
+        if (viewModel.isHermes) {
+            if (name.isEmpty()) {
+                toastOnUi(R.string.agent_hermes_name_required)
+                return
+            }
+            viewModel.save(name, "")
+            return
+        }
         if (!viewModel.isDefault && name.isEmpty()) {
             toastOnUi(R.string.ai_persona_name)
             return
@@ -134,6 +146,14 @@ class AiPersonaEditDialog() : BaseDialogFragment(R.layout.dialog_ai_persona_edit
             return
         }
         viewModel.save(name, prompt)
+    }
+
+    companion object {
+        fun forHermes(hermesId: String) = AiPersonaEditDialog().apply {
+            arguments = Bundle().apply {
+                putString("hermesId", hermesId)
+            }
+        }
     }
 
 }

@@ -20,6 +20,11 @@ internal enum class HermesProtocol(val label: String) {
     RUNS("Runs"), RESPONSES("Responses")
 }
 
+internal data class HermesContactProfile(
+    val name: String,
+    val avatar: String? = null
+)
+
 internal class HermesConnection(
     val url: HttpUrl,
     val token: String,
@@ -27,8 +32,15 @@ internal class HermesConnection(
     val credentialId: String,
     val webKey: String?,
     val id: String,
-    val name: String
+    val name: String,
+    val avatar: String? = null
 ) {
+    fun withProfile(name: String, avatar: String?): HermesConnection {
+        val alias = name.trim()
+        require(alias.isNotBlank() && alias.length <= MAX_NAME_LENGTH)
+        return HermesConnection(url, token, protocol, credentialId, webKey, id, alias, avatar)
+    }
+
     companion object {
         const val DEFAULT_NAME = "Cloud Hermes"
         const val MAX_NAME_LENGTH = 60
@@ -39,7 +51,8 @@ internal class HermesConnection(
             protocol: HermesProtocol,
             existing: HermesConnection?,
             allowWeb: Boolean = false,
-            name: String = existing?.name ?: DEFAULT_NAME
+            name: String = existing?.name ?: DEFAULT_NAME,
+            avatar: String? = existing?.avatar
         ): HermesConnection {
             val alias = name.trim()
             require(alias.isNotBlank() && alias.length <= MAX_NAME_LENGTH)
@@ -57,7 +70,7 @@ internal class HermesConnection(
                 existing?.takeIf { it.credentialId == credentialId }?.webKey ?: UUID.randomUUID().toString()
             } else null
             return HermesConnection(
-                url, token, protocol, credentialId, webKey, sameEndpoint?.id ?: UUID.randomUUID().toString(), alias
+                url, token, protocol, credentialId, webKey, sameEndpoint?.id ?: UUID.randomUUID().toString(), alias, avatar
             )
         }
     }
@@ -67,6 +80,8 @@ internal class HermesConnection(
 internal object HermesConnectionStore {
     private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
     val names = _names.asStateFlow()
+    private val _profiles = MutableStateFlow<Map<String, HermesContactProfile>>(emptyMap())
+    val profiles = _profiles.asStateFlow()
 
     @Synchronized
     fun readAll(context: Context): List<HermesConnection> {
@@ -75,7 +90,7 @@ internal object HermesConnectionStore {
         } catch (_: FileNotFoundException) {
             emptyList()
         }
-        _names.value = connections.associate { it.id to it.name }
+        publish(connections)
         return connections
     }
 
@@ -97,7 +112,10 @@ internal object HermesConnectionStore {
 
     @Synchronized
     fun delete(context: Context, id: String) {
-        write(context, readAll(context).filterNot { it.id == id })
+        val connections = readAll(context)
+        val removed = connections.firstOrNull { it.id == id }
+        write(context, connections.filterNot { it.id == id })
+        PersonaAvatarFiles.delete(context, removed?.avatar, GifAvatarStorage.FILE)
     }
 
     private fun write(context: Context, connections: List<HermesConnection>) {
@@ -111,7 +129,12 @@ internal object HermesConnectionStore {
             file.failWrite(output)
             throw e
         }
+        publish(connections)
+    }
+
+    private fun publish(connections: List<HermesConnection>) {
         _names.value = connections.associate { it.id to it.name }
+        _profiles.value = connections.associate { it.id to HermesContactProfile(it.name, it.avatar) }
     }
 
     fun webConnectionId(context: Context, key: String?): String? {
@@ -136,7 +159,8 @@ internal fun decodeHermesConnections(json: String): List<HermesConnection> {
             checkNotNull(data.string("credentialId")),
             data.string("webKey"),
             if (legacy) url.toString() else checkNotNull(data.string("id")),
-            if (legacy) HermesConnection.DEFAULT_NAME else checkNotNull(data.string("name"))
+            if (legacy) HermesConnection.DEFAULT_NAME else checkNotNull(data.string("name")),
+            data.string("avatar")
         )
     }
 }
@@ -151,6 +175,7 @@ internal fun encodeHermesConnections(connections: List<HermesConnection>): Strin
             addProperty("protocol", connection.protocol.name)
             addProperty("credentialId", connection.credentialId)
             connection.webKey?.let { addProperty("webKey", it) }
+            connection.avatar?.let { addProperty("avatar", it) }
         })
     }
 }.toString()

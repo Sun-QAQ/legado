@@ -60,6 +60,27 @@ class HermesConnectionTest {
         assertTrue(canAccessHermesConversation(null, null))
     }
 
+    @Test
+    fun `updating profile saves avatar and name and preserves avatar across connection edits`() {
+        val original = connection("结衣", "token-one")
+        val updated = original.withProfile(" 结衣酱 ", "hermes-avatar-data")
+        val decoded = decodeHermesConnections(encodeHermesConnections(listOf(updated))).single()
+
+        assertEquals("结衣酱", decoded.name)
+        assertEquals("hermes-avatar-data", decoded.avatar)
+        assertEquals(original.id, decoded.id)
+        assertEquals(original.credentialId, decoded.credentialId)
+
+        val edited = HermesConnection.create(
+            decoded.url.toString(), decoded.token, HermesProtocol.RESPONSES, decoded, true, "结衣2"
+        )
+        assertEquals("hermes-avatar-data", edited.avatar)
+
+        val cleared = edited.withProfile("结衣2", null)
+        val decodedCleared = decodeHermesConnections(encodeHermesConnections(listOf(cleared))).single()
+        assertNull(decodedCleared.avatar)
+    }
+
     private fun connection(name: String, token: String) =
         HermesConnection.create("https://hermes.example/", token, HermesProtocol.RUNS, null, true, name)
 

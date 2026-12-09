@@ -358,10 +358,11 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
                 }
                 val hermesId = contactKey.hermesId
                 when {
-                    hermesId != null -> HermesConnectionStore.names.collect { names ->
-                        val name = names[hermesId]
-                        contactAvailable = name != null
-                        renderContact(name ?: contactName)
+                    hermesId != null -> HermesConnectionStore.profiles.collect { profiles ->
+                        val profile = profiles[hermesId]
+                        contactAvailable = profile != null
+                        contactAvatar = profile?.avatar
+                        renderContact(profile?.name ?: contactName)
                         updateAttachmentControls()
                         updateEmptyState()
                     }
@@ -421,13 +422,15 @@ class AgentChatFragment : BaseFragment(R.layout.fragment_agent) {
         binding.agentChatHeader.agentTitleAvatar.setVoiceReplyIndicator(viewModel.voiceRepliesEnabled)
     }
 
-    private fun canEditContactPersona(): Boolean = contactKey.hermesId == null && contactAvailable
+    private fun canEditContactPersona(): Boolean = contactAvailable
 
     private fun editContactPersona() {
         if (!canEditContactPersona() || childFragmentManager.isStateSaved) return
         val tag = AiPersonaEditDialog::class.simpleName
         if (childFragmentManager.findFragmentByTag(tag) == null) {
-            AiPersonaEditDialog(contactKey.personaId).showNow(childFragmentManager, tag)
+            val dialog = contactKey.hermesId?.let(AiPersonaEditDialog::forHermes)
+                ?: AiPersonaEditDialog(contactKey.personaId)
+            dialog.showNow(childFragmentManager, tag)
         }
     }
 

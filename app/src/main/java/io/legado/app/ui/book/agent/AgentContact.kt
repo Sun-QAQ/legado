@@ -35,7 +35,8 @@ internal fun agentContacts(
     hermesNames: Map<String, String>,
     conversations: List<AiConversationSummary>,
     currentIds: Map<String, String> = emptyMap(),
-    pinnedPersonaIds: List<Long> = emptyList()
+    pinnedPersonaIds: List<Long> = emptyList(),
+    hermesAvatars: Map<String, String?> = emptyMap()
 ): List<AgentContact> {
     val defaultKey = AgentContactKey()
     val contacts = linkedMapOf(defaultKey to AgentContact(defaultKey, defaultName))
@@ -46,7 +47,7 @@ internal fun agentContacts(
     }
     hermesNames.forEach { (id, name) ->
         val key = AgentContactKey(hermesId = id)
-        contacts[key] = AgentContact(key, name)
+        contacts[key] = AgentContact(key, name, avatar = hermesAvatars[id])
     }
     conversations.forEach { conversation ->
         val key = conversation.contactKey() ?: return@forEach
