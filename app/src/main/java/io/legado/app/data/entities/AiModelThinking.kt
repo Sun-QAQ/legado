@@ -42,6 +42,17 @@ data class AiModelThinking(
         }
     }
 
+    /** 语音通话优先低延迟：关闭已开启的思考模式，以及默认可能启用思考的 Qwen/DeepSeek/GLM 等模型。 */
+    fun forVoiceCall(baseUrl: String, model: String): AiModelThinking {
+        if (mode == "disabled") return this
+        val resolvedFormat = resolveFormat(baseUrl, model)
+        return if (mode == "enabled" || resolvedFormat == "qwen" || resolvedFormat == "thinking") {
+            copy(mode = "disabled", effort = "")
+        } else {
+            this
+        }
+    }
+
     fun resolveFormat(baseUrl: String, model: String): String {
         if (format != "auto") return format
         val host = runCatching { URI(baseUrl).host.orEmpty().lowercase(Locale.ROOT) }

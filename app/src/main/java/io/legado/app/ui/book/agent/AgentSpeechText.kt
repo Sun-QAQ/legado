@@ -21,6 +21,10 @@ internal object AgentSpeechText {
     private val whitespace = Regex("""\s+""")
     private val parser = Parser.builder().build()
 
+    val voiceCallInstructions = """
+        当前处于实时语音通话模式。请用自然口语直接回答，尽量简短精炼（通常一到三句话），不要使用 Markdown 标题、列表、表格或代码块，第一句话尽量简短以便尽快播报。
+    """.trimIndent()
+
     val fishInstructions = """
         这轮回复会交给 Fish Audio 朗读。保持正常的回答、语言和 Markdown 排版。
         仅在自然段落确实需要语气变化时，把下列括号标签放在相应口播文字之前：${tags.joinToString(" ")}。

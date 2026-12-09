@@ -45,9 +45,13 @@ class AgentCallSpeechTest {
         val detector = AgentCallSpeech()
         repeat(2) { assertNull(detector.accept(voiced, playing = false)) }
         assertNotNull(detector.accept(voiced, playing = false) as? AgentCallSpeech.Event.Started)
-        repeat(27) { assertTrue(detector.accept(quiet, playing = false) is AgentCallSpeech.Event.Audio) }
+        repeat(AgentCallSpeech.END_SILENCE_FRAMES - 2) {
+            assertTrue(detector.accept(quiet, playing = false) is AgentCallSpeech.Event.Audio)
+        }
         assertTrue(detector.accept(voiced, playing = false) is AgentCallSpeech.Event.Audio)
-        repeat(31) { assertTrue(detector.accept(quiet, playing = false) is AgentCallSpeech.Event.Audio) }
+        repeat(AgentCallSpeech.END_SILENCE_FRAMES - 1) {
+            assertTrue(detector.accept(quiet, playing = false) is AgentCallSpeech.Event.Audio)
+        }
         assertTrue(detector.accept(quiet, playing = false) is AgentCallSpeech.Event.Ended)
         assertNull(detector.accept(quiet, playing = false))
     }

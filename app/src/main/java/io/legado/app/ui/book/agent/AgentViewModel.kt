@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.withLock
@@ -1494,25 +1495,44 @@ class AgentViewModel @JvmOverloads constructor(
             currentSupplier = supplier
             val fishVoice = call?.fishVoice ?: (voiceSource?.isFish == true)
             val summaryAttempts = mutableSetOf<Int>()
-            val result = AgentToolLoop.run(
-                maxRounds = DEFAULT_MAX_ROUNDS,
-                request = { round -> requestLocalRound(supplier, replyId, round, summaryAttempts, fishVoice) },
-                execute = { name, arguments -> executeTool(name, arguments) },
-                record = { turns ->
-                    history.addAll(turns.map { turn ->
-                        if (turn.role != ROLE_ASSISTANT) turn
-                        else if (call != null) turn.copy(content = "")
-                        else if (fishVoice) turn.copy(content = AgentSpeechText.display(turn.content))
-                        else turn
-                    })
-                },
-                invalidResponse = { invalidResponseException() }
-            )
+            var audioFailed = false
+            val result = supervisorScope {
+                call?.startStreaming(this)
+                try {
+                    val loopResult = AgentToolLoop.run(
+                        maxRounds = DEFAULT_MAX_ROUNDS,
+                        request = { round -> requestLocalRound(supplier, replyId, round, summaryAttempts, fishVoice, call) },
+                        execute = { name, arguments -> executeTool(name, arguments) },
+                        record = { turns ->
+                            history.addAll(turns.map { turn ->
+                                if (turn.role != ROLE_ASSISTANT) turn
+                                else if (call != null) turn.copy(content = "")
+                                else if (fishVoice) turn.copy(content = AgentSpeechText.display(turn.content))
+                                else turn
+                            })
+                        },
+                        invalidResponse = { invalidResponseException() }
+                    )
+                    if (call != null) {
+                        if (loopResult.reachedRoundLimit) {
+                            call.cancelStreaming()
+                        } else {
+                            audioFailed = !call.finishStreaming(loopResult.text)
+                        }
+                    }
+                    loopResult
+                } catch (e: CancellationException) {
+                    call?.cancelStreaming()
+                    throw e
+                } catch (e: Exception) {
+                    call?.cancelStreaming()
+                    throw e
+                }
+            }
             val text = if (fishVoice) AgentSpeechText.display(result.text) else result.text
             val voice = if (result.reachedRoundLimit || call != null) null else {
                 synthesizeVoice(voiceSource, result.text, text, result.reasoningContent)
             }
-            val audioFailed = call != null && !result.reachedRoundLimit && !call.speak(result.text)
             val finalText = if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text
             val saveJob = finalizeLive(
                 finalText,
@@ -1556,17 +1576,22 @@ class AgentViewModel @JvmOverloads constructor(
         replyId: String,
         round: Int,
         summaryAttempts: MutableSet<Int>,
-        fishVoice: Boolean
+        fishVoice: Boolean,
+        call: AgentCallReply? = null
     ): AgentChatTurn {
         val stepId = startStep(
             getString(if (round == 0) R.string.agent_step_requesting else R.string.agent_step_generating),
             "model=${supplier.model}"
         )
         val requestTurns = prepareChatContext(supplier, summaryAttempts)
-        val request = withContext(Dispatchers.IO) { buildChatRequest(supplier, requestTurns, fishVoice) }
-        val message = chatCompletionStream(supplier, request) { delta ->
-            if (liveReply?.id == replyId) appendLiveText(delta)
+        val request = withContext(Dispatchers.IO) {
+            buildChatRequest(supplier, requestTurns, fishVoice, voiceCall = call != null)
         }
+        val message = chatCompletionStream(supplier, request, voiceCall = call != null) { delta ->
+            if (liveReply?.id == replyId) appendLiveText(delta)
+            call?.appendDelta(delta)
+        }
+        call?.flushRound()
         val calls = message.get("tool_calls")?.takeIf { it.isJsonArray }?.asJsonArray
             ?.takeIf { it.size() > 0 }
         if (calls != null) awaitLiveText()
@@ -2874,7 +2899,7 @@ class AgentViewModel @JvmOverloads constructor(
     }
 
     private fun buildChatRequest(
-        supplier: AiSource, requestTurns: List<AgentChatTurn>, fishVoice: Boolean
+        supplier: AiSource, requestTurns: List<AgentChatTurn>, fishVoice: Boolean, voiceCall: Boolean = false
     ): JsonObject {
         val disabledTools = BookSourceAgent.mainDisabledTools(disabledPersonaTools())
         val currentChapterTool = bookQuestionContext?.currentChapterTool(disabledTools)
@@ -2888,6 +2913,7 @@ class AgentViewModel @JvmOverloads constructor(
             AgentPresetPreferences.selectedPrompt(context, _currentPersonaId.value),
             toolOverview
         ) + bookQuestionContext?.let { "\n\n${it.prompt(currentChapterTool != null)}" }.orEmpty() +
+            (if (voiceCall) "\n\n" + AgentSpeechText.voiceCallInstructions else "") +
             if (fishVoice) "\n\n" + AgentSpeechText.fishInstructions else ""
         return buildAgentRequest(supplier, requestTurns, systemPrompt, disabledTools, currentChapterTool)
     }
@@ -2934,8 +2960,8 @@ class AgentViewModel @JvmOverloads constructor(
         return root
     }
 
-    private suspend fun chatCompletion(supplier: AiSource, body: JsonObject): JsonObject =
-        readChatResponse(supplier, body) { response ->
+    private suspend fun chatCompletion(supplier: AiSource, body: JsonObject, voiceCall: Boolean = false): JsonObject =
+        readChatResponse(supplier, body, voiceCall) { response ->
             if (!response.isSuccessful) throw AiApiException(response.code)
             val json = response.body.text().takeIf { it.isNotBlank() }?.let {
                 runCatching { JsonParser.parseString(it) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
@@ -2954,15 +2980,16 @@ class AgentViewModel @JvmOverloads constructor(
     private suspend fun chatCompletionStream(
         supplier: AiSource,
         body: JsonObject,
+        voiceCall: Boolean = false,
         onDelta: (String) -> Unit
     ): JsonObject {
         val streamingBody = body.deepCopy().apply { addProperty("stream", true) }
         return try {
-            doChatCompletionStream(supplier, streamingBody, onDelta)
+            doChatCompletionStream(supplier, streamingBody, voiceCall, onDelta)
         } catch (e: AiApiException) {
             if (e.isAccessError) throw e
             try {
-                chatCompletion(supplier, body.deepCopy().apply { remove("stream") })
+                chatCompletion(supplier, body.deepCopy().apply { remove("stream") }, voiceCall)
             } catch (e2: AiApiException) {
                 if (isModelError(e2.message ?: "")) {
                     // 部分网关拒绝携带 tools 的请求并返回误导性的模型错误，尝试去掉 tools 后重试
@@ -2971,7 +2998,8 @@ class AgentViewModel @JvmOverloads constructor(
                         body.deepCopy().apply {
                             remove("stream")
                             remove("tools")
-                        }
+                        },
+                        voiceCall
                     )
                 } else {
                     throw e2
@@ -2983,6 +3011,7 @@ class AgentViewModel @JvmOverloads constructor(
     private suspend fun doChatCompletionStream(
         supplier: AiSource,
         body: JsonObject,
+        voiceCall: Boolean = false,
         onDelta: (String) -> Unit
     ): JsonObject = coroutineScope {
         val deltas = Channel<String>(Channel.BUFFERED)
@@ -2991,7 +3020,7 @@ class AgentViewModel @JvmOverloads constructor(
             for (delta in deltas) onDelta(delta)
         }
         try {
-            readChatResponse(supplier, body) { response ->
+            readChatResponse(supplier, body, voiceCall) { response ->
                 readChatStream(response) { deltas.trySendBlocking(it).isSuccess }
             }
         } finally {
@@ -3039,9 +3068,13 @@ class AgentViewModel @JvmOverloads constructor(
     private suspend fun <T> readChatResponse(
         supplier: AiSource,
         body: JsonObject,
+        voiceCall: Boolean = false,
         readResponse: (Response) -> T
     ): T {
-        supplier.getModelThinking().applyTo(body, supplier.baseUrl, supplier.model)
+        val thinking = supplier.getModelThinking().let {
+            if (voiceCall) it.forVoiceCall(supplier.baseUrl, supplier.model) else it
+        }
+        thinking.applyTo(body, supplier.baseUrl, supplier.model)
         val openCodeGo = OpenCodeGo.matches(supplier.baseUrl)
         val headers = AiSourceHelper.requestHeaders(
             supplier, _currentConversationId.value ?: openCodeGoSessionId

@@ -63,7 +63,8 @@ internal class AgentCallAudio(
     var speaker = false
         private set
 
-    val playing: Boolean get() = player != null
+    var playing = false
+        private set
 
     fun start() {
         if (AudioManagerCompat.requestAudioFocus(manager, focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
@@ -157,20 +158,31 @@ internal class AgentCallAudio(
         return null
     }
 
-    suspend fun play(bytes: ByteArray, onStarted: () -> Unit) {
-        val playback = ExoPlayer.Builder(context).build()
+    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(context).build().also { playback ->
+        playback.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_VOICE_COMMUNICATION)
+                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                .build(),
+            false
+        )
         player = playback
+    }
+
+    suspend fun play(bytes: ByteArray, onStarted: () -> Unit) {
+        val playback = ensurePlayer()
+        playing = true
+        var listener: Player.Listener? = null
         try {
-            playback.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_VOICE_COMMUNICATION)
-                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), false)
+            playback.stop()
             playback.setMediaSource(ProgressiveMediaSource.Factory { ByteArrayDataSource(bytes) }
                 .createMediaSource(MediaItem.fromUri(Uri.parse("memory://call-reply"))))
             suspendCancellableCoroutine<Unit> { continuation ->
-                playback.addListener(object : Player.Listener {
+                val activeListener = object : Player.Listener {
                     private var started = false
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        if (isPlaying && !started && player === playback) {
+                        if (isPlaying && !started && playing && player === playback) {
                             started = true
                             onStarted()
                         }
@@ -183,25 +195,34 @@ internal class AgentCallAudio(
                     override fun onPlayerError(error: PlaybackException) {
                         if (continuation.isActive) continuation.resumeWithException(error)
                     }
-                })
+                }
+                listener = activeListener
+                playback.addListener(activeListener)
                 playback.prepare()
                 playback.play()
             }
         } finally {
-            if (player === playback) stopPlayback()
+            listener?.let(playback::removeListener)
+            playing = false
+            if (player === playback) {
+                playback.stop()
+                playback.clearMediaItems()
+            }
         }
     }
 
     fun stopPlayback() {
+        playing = false
         val playback = player ?: return
-        player = null
-        playback.pause()
-        playback.release()
+        playback.stop()
+        playback.clearMediaItems()
     }
 
     @Suppress("DEPRECATION")
     fun close() {
         stopPlayback()
+        player?.release()
+        player = null
         if (!ownsFocus) return
         ownsFocus = false
         try {

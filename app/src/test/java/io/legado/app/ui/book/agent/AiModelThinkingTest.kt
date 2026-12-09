@@ -67,4 +67,30 @@ class AiModelThinkingTest {
         assertEquals(listOf("default"), selected.map { it.mode })
         assertEquals(1, AgentThinkingOptions.selectedIndex(legacy))
     }
+
+    @Test fun voiceCallDisablesThinkingWhenEnabledOrNative() {
+        val enabledOpenAi = AiModelThinking(mode = "enabled", effort = "high")
+            .forVoiceCall("https://api.openai.com/v1", "gpt-5")
+        val openAiBody = JsonObject()
+        enabledOpenAi.applyTo(openAiBody, "https://api.openai.com/v1", "gpt-5")
+        assertEquals("none", openAiBody.get("reasoning_effort").asString)
+
+        val defaultQwen = AiModelThinking()
+            .forVoiceCall("https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3")
+        val qwenBody = JsonObject()
+        defaultQwen.applyTo(qwenBody, "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3")
+        assertFalse(qwenBody.get("enable_thinking").asBoolean)
+
+        val defaultDeepSeek = AiModelThinking()
+            .forVoiceCall("https://api.deepseek.com/v1", "deepseek-chat")
+        val deepSeekBody = JsonObject()
+        defaultDeepSeek.applyTo(deepSeekBody, "https://api.deepseek.com/v1", "deepseek-chat")
+        assertEquals("disabled", deepSeekBody.getAsJsonObject("thinking").get("type").asString)
+
+        val defaultGeneric = AiModelThinking()
+            .forVoiceCall("https://custom.example/v1", "custom-model")
+        val genericBody = JsonObject()
+        defaultGeneric.applyTo(genericBody, "https://custom.example/v1", "custom-model")
+        assertEquals(0, genericBody.size())
+    }
 }

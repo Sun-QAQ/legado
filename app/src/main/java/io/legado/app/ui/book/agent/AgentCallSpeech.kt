@@ -22,7 +22,7 @@ internal class AgentCallSpeech {
         if (length > 0) {
             length++
             silence = if (loud) 0 else silence + 1
-            if (silence >= 32 || length >= 1_500) {
+            if (silence >= END_SILENCE_FRAMES || length >= 1_500) {
                 length = 0
                 silence = 0
                 return Event.Ended(frame)
@@ -62,5 +62,6 @@ internal class AgentCallSpeech {
     companion object {
         const val SAMPLE_RATE = 24_000
         const val FRAME_SAMPLES = SAMPLE_RATE / 50
+        const val END_SILENCE_FRAMES = 22
     }
 }
