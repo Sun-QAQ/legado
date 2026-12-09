@@ -234,6 +234,9 @@ class AgentViewModel @JvmOverloads constructor(
 
     private val _currentConversationId = MutableStateFlow<String?>(null)
     val currentConversationId: StateFlow<String?> = _currentConversationId
+    private val _currentConversationTitle = MutableStateFlow<String?>(null)
+    val currentConversationTitle: StateFlow<String?> = _currentConversationTitle
+    private val autoTitledConversations = ConcurrentHashMap.newKeySet<String>()
     private var openCodeGoSessionId = UUID.randomUUID().toString()
 
     private val _hermes = MutableStateFlow<HermesConversation?>(null)
@@ -606,6 +609,12 @@ class AgentViewModel @JvmOverloads constructor(
                 AppLog.put("修改AI对话名称失败", e)
                 false
             }
+            if (renamed) {
+                autoTitledConversations.add(id)
+                if (_currentConversationId.value == id) {
+                    _currentConversationTitle.value = name
+                }
+            }
             onResult(renamed)
         }
     }
@@ -683,6 +692,7 @@ class AgentViewModel @JvmOverloads constructor(
         editingSource = null
         savedSourceResult = null
         _currentConversationId.value = null
+        _currentConversationTitle.value = null
         openCodeGoSessionId = UUID.randomUUID().toString()
         conversationCreatedAt = 0L
         if (rememberEmpty) rememberConversationId(null)
@@ -702,6 +712,7 @@ class AgentViewModel @JvmOverloads constructor(
             rememberEmpty = false
         )
         _currentConversationId.value = conversation.id
+        _currentConversationTitle.value = conversation.title
         conversationCreatedAt = conversation.createdAt
         rememberConversationId(conversation.id)
         _messages.value = restored.content.messages
@@ -738,12 +749,16 @@ class AgentViewModel @JvmOverloads constructor(
         val now = System.currentTimeMillis()
         val id = ensureConversationId()
         val firstQuestion = messages.firstOrNull { it.isUser }?.text.orEmpty()
+        val fallbackTitle = AgentConversationCodec.titleFrom(
+            firstQuestion,
+            getString(R.string.agent_new_chat)
+        )
+        if (_currentConversationTitle.value == null) {
+            _currentConversationTitle.value = fallbackTitle
+        }
         val metadata = AiConversation(
             id = id,
-            title = AgentConversationCodec.titleFrom(
-                firstQuestion,
-                getString(R.string.agent_new_chat)
-            ),
+            title = fallbackTitle,
             messagesJson = "",
             turnsJson = "",
             supplierId = _selectedSource.value?.id ?: 0L,
@@ -1305,8 +1320,8 @@ class AgentViewModel @JvmOverloads constructor(
         voice: AgentVoiceMessage? = null,
         displayText: String = text,
         recordText: Boolean = true
-    ) {
-        val reply = liveReply ?: return
+    ): Job? {
+        val reply = liveReply ?: return null
         if (recordText) saveReplyTurn(reply.id, text, reasoningContent)
         _messages.value = _messages.value.filterNot { it.streaming } +
             reply.copy(
@@ -1322,7 +1337,47 @@ class AgentViewModel @JvmOverloads constructor(
         _streamingText.value = null
         liveReply = null
         fishStream = null
-        scheduleConversationSave()
+        return scheduleConversationSave()
+    }
+
+    private fun scheduleAutoTitle(
+        conversationId: String,
+        initialTitle: String,
+        supplier: AiSource,
+        userMessage: String,
+        assistantReply: String,
+        saveJob: Job?
+    ) {
+        if (!conversationHistoryEnabled || isHermes) return
+        if (!autoTitledConversations.add(conversationId)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val request = AgentConversationTitleGenerator.buildRequest(
+                    supplier.model,
+                    userMessage,
+                    assistantReply
+                )
+                val response = withTimeout(15_000) { chatCompletion(supplier, request) }
+                val raw = response.get("content")?.takeUnless { it.isJsonNull }?.asString
+                val generated = AgentConversationTitleGenerator.sanitize(raw) ?: return@launch
+                if (generated == initialTitle) return@launch
+                saveJob?.join()
+                val updated = persistenceMutex.withLock {
+                    appDb.aiConversationDao.renameIfUnchanged(conversationId, initialTitle, generated) > 0
+                }
+                if (updated && _currentConversationId.value == conversationId) {
+                    _currentConversationTitle.value = generated
+                }
+            } catch (e: CancellationException) {
+                if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                    AppLog.put("自动生成 AI 对话标题超时", e)
+                } else {
+                    throw e
+                }
+            } catch (e: Exception) {
+                AppLog.put("自动生成 AI 对话标题失败", e)
+            }
+        }
     }
 
     private fun saveReplyTurn(replyId: String?, text: String, reasoningContent: String?) {
@@ -1459,7 +1514,7 @@ class AgentViewModel @JvmOverloads constructor(
             }
             val audioFailed = call != null && !result.reachedRoundLimit && !call.speak(result.text)
             val finalText = if (result.reachedRoundLimit) text.ifBlank { getString(R.string.agent_round_limit) } else text
-            finalizeLive(
+            val saveJob = finalizeLive(
                 finalText,
                 if (hasBooks) lastBooks else emptyList(),
                 hasBooks && canLoadMoreSearch,
@@ -1467,6 +1522,18 @@ class AgentViewModel @JvmOverloads constructor(
                 voice = voice,
                 displayText = if (audioFailed) "$finalText\n\n${getString(R.string.agent_call_playback_failed)}" else finalText
             )
+            if (!result.reachedRoundLimit && AgentConversationTitleGenerator.shouldGenerate(_messages.value)) {
+                val settled = _messages.value.filterNot { it.placeholder || it.streaming }
+                val userText = settled.firstOrNull { it.isUser }?.text.orEmpty()
+                val conversationId = _currentConversationId.value
+                if (conversationId != null) {
+                    val initialTitle = AgentConversationCodec.titleFrom(
+                        userText,
+                        getString(R.string.agent_new_chat)
+                    )
+                    scheduleAutoTitle(conversationId, initialTitle, supplier, userText, finalText, saveJob)
+                }
+            }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             AppLog.put("Agent 对话出错", e)

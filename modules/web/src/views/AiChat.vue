@@ -691,6 +691,8 @@ const stopLabel = computed(() =>
   state.value.hermesProtocol === 'Responses' ? '停止接收' : '停止生成',
 )
 const activeTitle = computed(() => {
+  if (state.value.conversationTitle?.trim())
+    return state.value.conversationTitle.trim()
   const current = history.value.find(
     item => item.id === state.value.conversationId,
   )
@@ -719,8 +721,49 @@ const modelOptions = computed(() =>
 const lifetime = new AbortController()
 let polling: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
+let titleRefreshTimer: ReturnType<typeof setTimeout> | undefined
 let revision = 0
 let followReply = true
+
+const clearTitleRefresh = () => {
+  clearTimeout(titleRefreshTimer)
+  titleRefreshTimer = undefined
+}
+const scheduleTitleRefresh = (conversationId: string | null) => {
+  clearTitleRefresh()
+  if (!conversationId || isHermes.value || lifetime.signal.aborted) return
+  titleRefreshTimer = setTimeout(async () => {
+    if (
+      lifetime.signal.aborted ||
+      state.value.conversationId !== conversationId ||
+      state.value.waiting
+    )
+      return
+    try {
+      const value = await getChatState(lifetime.signal, state.value.revision)
+      if (!lifetime.signal.aborted) await applyState(value)
+      await loadHistory(true)
+    } catch {
+      /* 静默忽略后台标题刷新失败。 */
+    }
+  }, 3500)
+}
+watch(
+  () => state.value.waiting,
+  (waiting, wasWaiting) => {
+    if (wasWaiting && !waiting) {
+      void loadHistory(true)
+      if (state.value.messages.length <= 2)
+        scheduleTitleRefresh(state.value.conversationId)
+    }
+  },
+)
+watch(
+  () => state.value.conversationTitle,
+  (title, previous) => {
+    if (title && title !== previous) void loadHistory(true)
+  },
+)
 
 const onScroll = () => {
   const el = conversation.value
@@ -916,6 +959,7 @@ onMounted(initialize)
 onBeforeUnmount(() => {
   lifetime.abort()
   stopPolling()
+  clearTitleRefresh()
 })
 </script>
 <style scoped>

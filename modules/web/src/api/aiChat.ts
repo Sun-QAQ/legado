@@ -22,6 +22,7 @@ export interface ChatState {
   baseRevision?: string | null
   reset?: boolean
   conversationId: string | null
+  conversationTitle?: string | null
   waiting: boolean
   supplierId: string
   model?: string

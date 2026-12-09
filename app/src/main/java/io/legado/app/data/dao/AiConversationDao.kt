@@ -94,6 +94,10 @@ interface AiConversationDao {
     @Query("update aiConversations set title = :title where id = :id")
     fun rename(id: String, title: String): Int
 
+    /** 仅当标题仍为初始默认标题时更新，避免覆盖用户手动重命名。 */
+    @Query("update aiConversations set title = :newTitle where id = :id and title = :expectedTitle")
+    fun renameIfUnchanged(id: String, expectedTitle: String, newTitle: String): Int
+
     @Query("delete from aiConversations where id = :id")
     fun delete(id: String)
 

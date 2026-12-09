@@ -207,6 +207,7 @@ class AiChatController(private val hermesConnectionId: String? = null) {
         val source = agent.restoreSupplier(withContext(Dispatchers.IO) { appDb.aiSourceDao.allEnabled })
         return stateTracker.snapshot(mapOf(
             "conversationId" to agent.currentConversationId.value,
+            "conversationTitle" to agent.currentConversationTitle.value,
             "waiting" to agent.waiting.value,
             "supplierId" to (source?.id ?: 0L).toString(),
             "model" to source?.model.orEmpty(),
