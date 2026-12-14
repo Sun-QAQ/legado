@@ -140,6 +140,20 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_image_sharpen"
+        android:checkable="true"
+        android:checked="false"
+        android:title="@string/image_enhance_sharpen"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_image_ai_sr"
+        android:checkable="true"
+        android:checked="false"
+        android:title="@string/image_enhance_ai_sr"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_update_toc"
         android:title="@string/update_toc"
         app:showAsAction="never" />

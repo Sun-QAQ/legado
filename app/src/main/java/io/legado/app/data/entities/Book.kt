@@ -249,6 +249,27 @@ data class Book(
         return config.imageStyle
     }
 
+    fun setImageEnhanceMode(mode: String?) {
+        config.imageEnhanceMode = mode?.takeIf {
+            it == imgEnhanceSharpen || it == imgEnhanceAiSuperRes
+        }
+    }
+
+    fun getImageEnhanceMode(): String? {
+        return config.imageEnhanceMode?.takeIf {
+            it == imgEnhanceSharpen || it == imgEnhanceAiSuperRes
+        }
+    }
+
+    /**
+     * 切换当前书籍的图片清晰度增强模式（轻量级锐化与 AI 超分辨率互斥，再次点击当前已勾选模式则关闭）
+     */
+    fun toggleImageEnhanceMode(targetMode: String): String? {
+        val nextMode = if (getImageEnhanceMode() == targetMode) null else targetMode
+        setImageEnhanceMode(nextMode)
+        return getImageEnhanceMode()
+    }
+
     fun setTtsEngine(ttsEngine: String?) {
         config.ttsEngine = ttsEngine
     }
@@ -398,6 +419,8 @@ data class Book(
         const val imgStyleFull = "FULL"
         const val imgStyleText = "TEXT"
         const val imgStyleSingle = "SINGLE"
+        const val imgEnhanceSharpen = "SHARPEN"
+        const val imgEnhanceAiSuperRes = "AI_SR"
     }
 
     @Parcelize
@@ -407,6 +430,7 @@ data class Book(
         var reversePageSwipe: Boolean = false,
         var reSegment: Boolean = false,
         var imageStyle: String? = null,
+        var imageEnhanceMode: String? = null,
         var useReplaceRule: Boolean? = null,// 正文使用净化替换规则
         var delTag: Long = 0L,//去除标签
         var ttsEngine: String? = null,

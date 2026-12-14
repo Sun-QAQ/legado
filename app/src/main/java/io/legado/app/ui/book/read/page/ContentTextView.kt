@@ -105,6 +105,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     val imagePaint by lazy {
         Paint().apply {
             isAntiAlias = AppConfig.useAntiAlias
+            isFilterBitmap = true
         }
     }
 

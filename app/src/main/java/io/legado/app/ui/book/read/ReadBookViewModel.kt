@@ -516,7 +516,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         execute {
             ReadBook.book?.let { book ->
                 val vFile = BookHelp.getImage(book, src)
-                ImageProvider.bitmapLruCache.remove(vFile.absolutePath)
+                ImageProvider.removeAllVariants(vFile.absolutePath)
                 vFile.delete()
             }
         }.onFinally {

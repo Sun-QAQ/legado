@@ -22,15 +22,23 @@ import io.legado.app.model.localBook.MobiFile
 import io.legado.app.model.localBook.PdfFile
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.FileUtils
+import io.legado.app.utils.ImageEnhanceEngine
 import io.legado.app.utils.SvgUtils
 import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.min
 
 object ImageProvider {
@@ -96,6 +104,14 @@ object ImageProvider {
 
     //单槽兜底: 超过缓存上限的gif不放进LruCache(放进去会立即被淘汰回收帧), 单独持有避免反复解码
     private var lastLargeGif: Pair<String, GifData>? = null
+
+    private val enhanceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val enhanceJobs = ConcurrentHashMap<String, Job>()
+    private val enhanceCallbacks = ConcurrentHashMap<String, CopyOnWriteArrayList<() -> Unit>>()
+
+    internal fun enhanceCacheKey(filePath: String, enhanceMode: String?): String {
+        return ImageEnhanceEngine.cacheKey(filePath, enhanceMode)
+    }
 
     class GifLruCache : LruCache<String, GifData>(gifCacheMaxSize) {
 
@@ -254,13 +270,16 @@ object ImageProvider {
     }
 
     /**
-     *获取bitmap 使用LruCache缓存
+     * 获取bitmap 使用LruCache缓存。
+     * 当当前书籍开启了图片清晰度增强（轻量级锐化或端侧 AI 超分辨率）时，
+     * 先命中增强缓存直接返回；未命中则立刻返回原图避免阻塞主线程，并在后台异步增强后回调 [onEnhanced]。
      */
     fun getImage(
         book: Book,
         src: String,
         width: Int,
-        height: Int? = null
+        height: Int? = null,
+        onEnhanced: (() -> Unit)? = null
     ): Bitmap {
         //src为空白时 可能被净化替换掉了 或者规则失效
         if (book.getUseReplaceRule() && src.isBlank()) {
@@ -269,11 +288,14 @@ object ImageProvider {
         }
         val vFile = BookHelp.getImage(book, src)
         if (!vFile.exists()) return errorBitmap
+        val enhanceMode = book.getImageEnhanceMode()
+        val enhancedKey = enhanceCacheKey(vFile.absolutePath, enhanceMode)
+        if (enhanceMode != null) {
+            getNotRecycled(enhancedKey)?.let { return it }
+        }
         //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
         //bitmapLruCache的key同一改成缓存文件的路径
-        val cacheBitmap = getNotRecycled(vFile.absolutePath)
-        if (cacheBitmap != null) return cacheBitmap
-        return kotlin.runCatching {
+        val baseBitmap = getNotRecycled(vFile.absolutePath) ?: kotlin.runCatching {
             val bitmap = BitmapUtils.decodeBitmap(vFile.absolutePath, width, height)
                 ?: SvgUtils.createBitmap(vFile.absolutePath, width, height)
                 ?: throw NoStackTraceException(appCtx.getString(R.string.error_decode_bitmap))
@@ -283,6 +305,85 @@ object ImageProvider {
             //错误图片占位,防止重复获取
             put(vFile.absolutePath, errorBitmap)
         }.getOrDefault(errorBitmap)
+
+        if (enhanceMode != null && baseBitmap != errorBitmap) {
+            scheduleImageEnhance(
+                vFile = vFile,
+                enhanceMode = enhanceMode,
+                enhancedKey = enhancedKey,
+                width = width,
+                height = height,
+                onEnhanced = onEnhanced
+            )
+        }
+        return baseBitmap
+    }
+
+    private fun scheduleImageEnhance(
+        vFile: File,
+        enhanceMode: String,
+        enhancedKey: String,
+        width: Int,
+        height: Int?,
+        onEnhanced: (() -> Unit)?
+    ) {
+        if (onEnhanced != null) {
+            val list = enhanceCallbacks.computeIfAbsent(enhancedKey) { CopyOnWriteArrayList() }
+            if (list.size < 8) {
+                list.add(onEnhanced)
+            }
+        }
+        if (enhanceJobs.containsKey(enhancedKey)) return
+
+        val job = enhanceScope.launch {
+            var sourceBitmap: Bitmap? = null
+            try {
+                // 后台独立解码临时 Bitmap，避免与 LruCache 淘汰 recycle 产生竞态
+                val decodeW = if (enhanceMode == Book.imgEnhanceAiSuperRes) {
+                    (width.coerceAtLeast(1)).coerceAtMost(1200)
+                } else {
+                    width
+                }
+                val decodeH = if (enhanceMode == Book.imgEnhanceAiSuperRes) {
+                    height?.coerceAtLeast(1)?.coerceAtMost(1200)
+                } else {
+                    height
+                }
+                sourceBitmap = BitmapUtils.decodeBitmap(vFile.absolutePath, decodeW, decodeH)
+                    ?: SvgUtils.createBitmap(vFile.absolutePath, decodeW, decodeH)
+                    ?: return@launch
+                val enhanced = ImageEnhanceEngine.enhanceBitmap(sourceBitmap, enhanceMode, vFile)
+                put(enhancedKey, enhanced)
+                val callbacks = enhanceCallbacks.remove(enhancedKey)
+                if (!callbacks.isNullOrEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        callbacks.forEach { cb -> kotlin.runCatching { cb.invoke() } }
+                    }
+                }
+            } catch (e: Throwable) {
+                putDebug("ImageProvider: enhance($enhanceMode) failed: ${e.localizedMessage}")
+            } finally {
+                sourceBitmap?.let {
+                    if (!it.isRecycled) it.recycle()
+                }
+                enhanceJobs.remove(enhancedKey)
+                enhanceCallbacks.remove(enhancedKey)
+            }
+        }
+        enhanceJobs[enhancedKey] = job
+    }
+
+    fun removeAllVariants(filePath: String) {
+        bitmapLruCache.remove(filePath)
+        bitmapLruCache.remove(enhanceCacheKey(filePath, Book.imgEnhanceSharpen))
+        bitmapLruCache.remove(enhanceCacheKey(filePath, Book.imgEnhanceAiSuperRes))
+        ImageEnhanceEngine.removeAiSrDiskCache(File(filePath))
+    }
+
+    fun cancelEnhanceTasks() {
+        enhanceJobs.values.forEach { it.cancel() }
+        enhanceJobs.clear()
+        enhanceCallbacks.clear()
     }
 
     /**
@@ -361,6 +462,7 @@ object ImageProvider {
     }
 
     fun clear() {
+        cancelEnhanceTasks()
         bitmapLruCache.evictAll()
         gifLruCache.evictAll()
         lastLargeGif?.let { (_, gifData) ->

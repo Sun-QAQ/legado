@@ -468,6 +468,11 @@ class ReadBookActivity : BaseReadBookActivity(),
         menu.findItem(R.id.menu_eye_page_turn)?.isChecked = eyePageTurnEnabled
         menu.findItem(R.id.menu_same_title_removed)?.isChecked =
             ReadBook.curTextChapter?.sameTitleRemoved == true
+        val enhanceMode = ReadBook.book?.getImageEnhanceMode()
+        menu.findItem(R.id.menu_image_sharpen)?.isChecked =
+            enhanceMode == Book.imgEnhanceSharpen
+        menu.findItem(R.id.menu_image_ai_sr)?.isChecked =
+            enhanceMode == Book.imgEnhanceAiSuperRes
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -497,6 +502,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                     R.id.menu_reverse_content -> item.isVisible = onLine
                     R.id.menu_del_ruby_tag -> item.isChecked = book.getDelTag(Book.rubyTag)
                     R.id.menu_del_h_tag -> item.isChecked = book.getDelTag(Book.hTag)
+                    R.id.menu_image_sharpen -> item.isChecked =
+                        book.getImageEnhanceMode() == Book.imgEnhanceSharpen
+                    R.id.menu_image_ai_sr -> item.isChecked =
+                        book.getImageEnhanceMode() == Book.imgEnhanceAiSuperRes
                 }
             }
         }
@@ -650,6 +659,9 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
 
+            R.id.menu_image_sharpen -> toggleBookImageEnhance(Book.imgEnhanceSharpen)
+            R.id.menu_image_ai_sr -> toggleBookImageEnhance(Book.imgEnhanceAiSuperRes)
+
             R.id.menu_get_progress -> ReadBook.book?.let {
                 viewModel.syncBookProgress(it) { progress ->
                     sureSyncProgress(progress)
@@ -687,6 +699,32 @@ class ReadBookActivity : BaseReadBookActivity(),
         ReadBook.clearTextChapter()
         binding.readView.upContent()
         viewModel.refreshContentAll(book)
+    }
+
+    private fun toggleBookImageEnhance(targetMode: String) {
+        val book = ReadBook.book ?: return
+        val activeMode = book.toggleImageEnhanceMode(targetMode)
+        ReadBook.saveRead()
+        menu?.findItem(R.id.menu_image_sharpen)?.isChecked =
+            activeMode == Book.imgEnhanceSharpen
+        menu?.findItem(R.id.menu_image_ai_sr)?.isChecked =
+            activeMode == Book.imgEnhanceAiSuperRes
+        io.legado.app.model.ImageProvider.cancelEnhanceTasks()
+        invalidateCurrentChapterImageLines()
+        binding.readView.upContent()
+    }
+
+    private fun invalidateCurrentChapterImageLines() {
+        listOf(ReadBook.prevTextChapter, ReadBook.curTextChapter, ReadBook.nextTextChapter)
+            .forEach { chapter ->
+                chapter?.pages?.forEach { page ->
+                    page.lines.forEach { line ->
+                        if (line.isImage || line.columns.any { it is io.legado.app.ui.book.read.page.entities.column.ImageColumn }) {
+                            line.canvasRecorder.invalidate()
+                        }
+                    }
+                }
+            }
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {

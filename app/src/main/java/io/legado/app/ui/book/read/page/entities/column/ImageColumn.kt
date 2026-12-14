@@ -11,6 +11,7 @@ import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextLine.Companion.emptyTextLine
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
+import java.lang.ref.WeakReference
 
 /**
  * 图片列
@@ -59,12 +60,17 @@ data class ImageColumn(
             //optimizeRender下TextLine录制到bitmap, 需标记脏以逐帧重录
             textLine.canvasRecorder.invalidate()
         } else {
+            val viewRef = WeakReference(view)
+            val lineRef = WeakReference(textLine)
             val bitmap = ImageProvider.getImage(
                 book,
                 src,
                 width,
                 height.toInt()
-            )
+            ) {
+                lineRef.get()?.canvasRecorder?.invalidate()
+                viewRef.get()?.invalidate()
+            }
 
             val rectF = if (textLine.isImage) {
                 RectF(start, 0f, end, height)

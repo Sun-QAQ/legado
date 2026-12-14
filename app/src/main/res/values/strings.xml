@@ -837,6 +837,8 @@
     <string name="crash_log">Crash log</string>
     <string name="use_zh_layout">Custom Chinese line feed</string>
     <string name="image_style">Style of Images</string>
+    <string name="image_enhance_sharpen">Lightweight Sharpening</string>
+    <string name="image_enhance_ai_sr">AI Super-Resolution</string>
     <string name="system_tts">System tts</string>
     <string name="export_type">Exported file format</string>
     <string name="checkAuthor">Check by author</string>
