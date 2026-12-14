@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
 
     override val binding by viewBinding(ActivityAiSkillManageBinding::inflate)
+    private val isLibraryMode by lazy { intent.getBooleanExtra(EXTRA_LIBRARY_MODE, false) }
     private val personaId by lazy { intent.getLongExtra(EXTRA_PERSONA_ID, AiPersona.DEFAULT_ID) }
     private var currentSkills: List<AgentSkill> = emptyList()
 
@@ -47,25 +48,42 @@ class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
     }
 
     private val adapter by lazy {
-        AiSkillAdapter(this, object : AiSkillAdapter.CallBack {
-            override fun setSkillEnabled(skill: AgentSkill, enabled: Boolean) {
-                AgentSkillPreferences.setEnabled(this@AiSkillManageActivity, personaId, skill.id, enabled)
-                refreshSkills()
-            }
+        AiSkillAdapter(
+            context = this,
+            showToggle = !isLibraryMode,
+            allowDelete = isLibraryMode,
+            callBack = object : AiSkillAdapter.CallBack {
+                override fun setSkillEnabled(skill: AgentSkill, enabled: Boolean) {
+                    if (isLibraryMode) return
+                    AgentSkillPreferences.setEnabled(this@AiSkillManageActivity, personaId, skill.id, enabled)
+                    refreshSkills()
+                }
 
-            override fun viewSkill(skill: AgentSkill) {
-                showSkillDetail(skill)
-            }
+                override fun viewSkill(skill: AgentSkill) {
+                    showSkillDetail(skill)
+                }
 
-            override fun deleteSkill(skill: AgentSkill) {
-                confirmDeleteSkill(skill)
+                override fun deleteSkill(skill: AgentSkill) {
+                    if (!isLibraryMode) return
+                    confirmDeleteSkill(skill)
+                }
             }
-        })
+        )
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.subtitle = intent.getStringExtra(EXTRA_PERSONA_NAME)
-            .orEmpty().ifBlank { getString(R.string.agent_persona_default) }
+        if (!isLibraryMode) {
+            binding.titleBar.subtitle = intent.getStringExtra(EXTRA_PERSONA_NAME)
+                .orEmpty().ifBlank { getString(R.string.agent_persona_default) }
+        }
+        binding.tvUsage.setText(
+            if (isLibraryMode) R.string.agent_skill_usage_library else R.string.agent_skill_usage
+        )
+        binding.tvEmpty.setText(
+            if (isLibraryMode) R.string.agent_skill_empty else R.string.agent_skill_empty_persona
+        )
+        binding.swtAllSkills.isVisible = !isLibraryMode
+        binding.dividerAllSkills.isVisible = !isLibraryMode
         binding.tvUsage.setTextColor(secondaryTextColor)
         binding.tvEmpty.setTextColor(secondaryTextColor)
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
@@ -78,13 +96,15 @@ class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.ai_skill_manage, menu)
+        if (isLibraryMode) {
+            menuInflater.inflate(R.menu.ai_skill_manage, menu)
+        }
         return super.onCompatCreateOptionsMenu(menu)
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_upload_skill -> launchZipPicker()
+            R.id.menu_upload_skill -> if (isLibraryMode) launchZipPicker()
         }
         return super.onCompatOptionsItemSelected(item)
     }
@@ -142,20 +162,25 @@ class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
                 AgentSkills.list(this@AiSkillManageActivity)
             }
             currentSkills = skills
-            val enabledIds = AgentSkillPreferences.enabledIds(this@AiSkillManageActivity, personaId)
-            val totalCount = skills.size
-            val enabledCount = skills.count { it.id in enabledIds }
-
-            binding.swtAllSkills.apply {
-                setOnCheckedChangeListener(null)
-                isEnabled = totalCount > 0
-                isChecked = totalCount > 0 && enabledCount == totalCount
-                text = if (enabledCount in 1 until totalCount) {
-                    getString(R.string.agent_skills_all_partial, enabledCount, totalCount)
-                } else {
-                    getString(R.string.agent_skills_all)
+            val enabledIds = if (isLibraryMode) {
+                emptySet()
+            } else {
+                AgentSkillPreferences.enabledIds(this@AiSkillManageActivity, personaId)
+            }
+            if (!isLibraryMode) {
+                val totalCount = skills.size
+                val enabledCount = skills.count { it.id in enabledIds }
+                binding.swtAllSkills.apply {
+                    setOnCheckedChangeListener(null)
+                    isEnabled = totalCount > 0
+                    isChecked = totalCount > 0 && enabledCount == totalCount
+                    text = if (enabledCount in 1 until totalCount) {
+                        getString(R.string.agent_skills_all_partial, enabledCount, totalCount)
+                    } else {
+                        getString(R.string.agent_skills_all)
+                    }
+                    setOnCheckedChangeListener(toggleAll)
                 }
-                setOnCheckedChangeListener(toggleAll)
             }
 
             binding.tvEmpty.isVisible = skills.isEmpty()
@@ -191,7 +216,6 @@ class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
                     withContext(Dispatchers.IO) {
                         AgentSkills.storage(this@AiSkillManageActivity).delete(skill.id)
                     }
-                    AgentSkillPreferences.setEnabled(this@AiSkillManageActivity, personaId, skill.id, false)
                     toastOnUi(R.string.delete)
                     refreshSkills()
                 }
@@ -200,11 +224,17 @@ class AiSkillManageActivity : BaseActivity<ActivityAiSkillManageBinding>() {
     }
 
     companion object {
+        private const val EXTRA_LIBRARY_MODE = "libraryMode"
         private const val EXTRA_PERSONA_ID = "personaId"
         private const val EXTRA_PERSONA_NAME = "personaName"
 
+        internal fun intentForLibrary(context: Context) =
+            Intent(context, AiSkillManageActivity::class.java)
+                .putExtra(EXTRA_LIBRARY_MODE, true)
+
         internal fun intent(context: Context, personaId: Long, personaName: String) =
             Intent(context, AiSkillManageActivity::class.java)
+                .putExtra(EXTRA_LIBRARY_MODE, false)
                 .putExtra(EXTRA_PERSONA_ID, personaId)
                 .putExtra(EXTRA_PERSONA_NAME, personaName)
     }

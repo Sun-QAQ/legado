@@ -559,12 +559,14 @@
     <string name="agent_tool_disabled">当前人格已关闭 %1$s</string>
     <string name="agent_tools_all">全部工具</string>
     <string name="agent_tools_all_partial">全部工具（已开启 %1$d/%2$d）</string>
-    <string name="agent_skills">Skill</string>
+    <string name="agent_skills">SKILL配置</string>
     <string name="agent_skills_all">全部 Skill</string>
     <string name="agent_skills_all_partial">全部 Skill（已开启 %1$d/%2$d）</string>
     <string name="agent_skill_upload">上传 Skill 压缩包</string>
-    <string name="agent_skill_usage">上传包含 SKILL.md 的 .zip 压缩包；启停状态仅对当前人格生效，新上传的 Skill 默认禁用。</string>
+    <string name="agent_skill_usage">仅控制当前人格的 Skill 启用与禁用状态，不影响其他人格；如需上传或删除 Skill，请前往 AI 界面菜单的「SKILL配置」。</string>
+    <string name="agent_skill_usage_library">上传或删除包含 SKILL.md 的 .zip 压缩包；新上传的 Skill 对所有人格默认禁用，请在各人格聊天界面的「SKILL配置」中单独开启。</string>
     <string name="agent_skill_empty">暂未上传任何 Skill，点击右上角「+」上传 .zip 压缩包。</string>
+    <string name="agent_skill_empty_persona">暂未上传任何 Skill，请先在 AI 界面菜单的「SKILL配置」中上传 .zip 压缩包。</string>
     <string name="agent_skill_file_count">%1$d 个文件</string>
     <string name="agent_skill_upload_success">已上传 Skill：%1$s</string>
     <string name="agent_skill_upload_failed">上传失败：%1$s</string>

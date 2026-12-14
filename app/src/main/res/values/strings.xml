@@ -563,12 +563,14 @@
     <string name="agent_tool_disabled">This persona has disabled %1$s</string>
     <string name="agent_tools_all">All tools</string>
     <string name="agent_tools_all_partial">All tools (%1$d/%2$d enabled)</string>
-    <string name="agent_skills">Skills</string>
+    <string name="agent_skills">SKILL settings</string>
     <string name="agent_skills_all">All skills</string>
     <string name="agent_skills_all_partial">All skills (%1$d/%2$d enabled)</string>
     <string name="agent_skill_upload">Upload skill zip</string>
-    <string name="agent_skill_usage">Upload a .zip package containing SKILL.md. Enable/disable states apply only to the current persona, and newly uploaded skills are disabled by default.</string>
+    <string name="agent_skill_usage">Enable or disable skills for the current persona only. To upload or delete skills, open SKILL settings from the AI tab menu.</string>
+    <string name="agent_skill_usage_library">Upload or delete .zip packages containing SKILL.md. Newly uploaded skills are disabled for all personas by default; enable them per persona in chat.</string>
     <string name="agent_skill_empty">No skills uploaded yet. Tap + in the top right to upload a .zip skill package.</string>
+    <string name="agent_skill_empty_persona">No skills uploaded yet. Upload a .zip package in SKILL settings from the AI tab menu first.</string>
     <string name="agent_skill_file_count">%1$d files</string>
     <string name="agent_skill_upload_success">Uploaded skill: %1$s</string>
     <string name="agent_skill_upload_failed">Upload failed: %1$s</string>
