@@ -53,6 +53,7 @@ object PreferKey {
     const val aiSearchSourceId = "aiSearchSourceId"
     const val aiDisabledTools = "aiDisabledTools"
     const val aiPersonaDisabledTools = "aiPersonaDisabledTools"
+    const val aiPersonaEnabledSkills = "aiPersonaEnabledSkills"
     const val enableReview = "enableReview"
     const val showRss = "showRss"
     const val bookshelfLayout = "bookshelfLayout"

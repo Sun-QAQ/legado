@@ -2289,6 +2289,13 @@ class AgentViewModel @JvmOverloads constructor(
 
     private fun disabledPersonaTools() = AgentToolPreferences.disabled(context, _currentPersonaId.value)
 
+    private fun enabledPersonaSkills() = AgentSkills.enabledSkills(context, _currentPersonaId.value)
+
+    private fun createReadSkillTool(enabledSkills: List<AgentSkill>): AgentTool? =
+        AgentSkills.readSkillTool(enabledSkills) { skillId, path ->
+            AgentSkills.storage(context).readFile(skillId, path)
+        }
+
     private suspend fun executeTool(name: String, arguments: String, sourceAgent: Boolean = false): ExecutedAgentTool {
         currentCoroutineContext().ensureActive()
         val disabled = disabledPersonaTools().let {
@@ -2296,7 +2303,10 @@ class AgentViewModel @JvmOverloads constructor(
         }
         val questionContext = bookQuestionContext.takeUnless { sourceAgent }
         val currentChapterTool = questionContext?.currentChapterTool(disabled)
-        val tool = currentChapterTool?.takeIf { it.name == name } ?: AgentTools.find(name, disabled)
+        val readSkillTool = if (sourceAgent) null else createReadSkillTool(enabledPersonaSkills())
+        val tool = currentChapterTool?.takeIf { it.name == name }
+            ?: readSkillTool?.takeIf { it.name == name }
+            ?: AgentTools.find(name, disabled)
         if (tool == null) {
             return ExecutedAgentTool("未知工具: $name")
         }
@@ -2348,6 +2358,7 @@ class AgentViewModel @JvmOverloads constructor(
             (name == "edit_book_source" && !result.startsWith("书源编辑成功")) ||
             (name == "save_book_source" && result.startsWith("书源保存失败")) ||
             (name == "create_ai_book" && result.startsWith("小说创作失败")) ||
+            (name == AgentSkills.READ_SKILL_TOOL && result.startsWith("读取 Skill 失败")) ||
             (name == "read_book_content" && (
                 result.startsWith(getString(R.string.agent_book_not_found)) ||
                     result.startsWith(getString(R.string.agent_book_no_chapters, "")) ||
@@ -2401,6 +2412,15 @@ class AgentViewModel @JvmOverloads constructor(
                         append("theme=$it")
                     }
             }.takeIf { it.isNotBlank() }
+            AgentSkills.READ_SKILL_TOOL -> buildString {
+                args.get("skill")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    append("skill=$it")
+                }
+                args.get("path")?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }?.let {
+                    if (isNotEmpty()) append(", ")
+                    append("path=$it")
+                }
+            }.takeIf { it.isNotBlank() }
             "read_book_content" -> buildString {
                 args.get("book")?.takeIf { !it.isJsonNull }?.asString?.let {
                     append("book=$it")
@@ -2449,6 +2469,11 @@ class AgentViewModel @JvmOverloads constructor(
                     result.lineSequence().firstOrNull()?.take(60)
                         ?: getString(R.string.agent_step_unknown_result)
                 }
+            }
+            AgentSkills.READ_SKILL_TOOL -> if (result.startsWith("读取 Skill 失败")) {
+                result.take(100)
+            } else {
+                "已加载 Skill 内容（${result.length} 字符）"
             }
             "debug_source_book_info", "debug_source_toc" ->
                 result.lineSequence().firstOrNull()?.take(60)
@@ -2903,19 +2928,24 @@ class AgentViewModel @JvmOverloads constructor(
     ): JsonObject {
         val disabledTools = BookSourceAgent.mainDisabledTools(disabledPersonaTools())
         val currentChapterTool = bookQuestionContext?.currentChapterTool(disabledTools)
+        val enabledSkills = enabledPersonaSkills()
+        val readSkillTool = createReadSkillTool(enabledSkills)
+        val extraTools = listOfNotNull(currentChapterTool, readSkillTool)
         val toolOverview = listOfNotNull(
             AgentTools.overview(disabledTools).takeIf { it.isNotBlank() },
-            currentChapterTool?.let { "${it.name}：${it.description}" }
+            currentChapterTool?.let { "${it.name}：${it.description}" },
+            readSkillTool?.let { "${it.name}：${it.description}" }
         ).joinToString("；")
             .ifBlank { "当前没有启用的工具。" }
         val systemPrompt = composeAgentSystemPrompt(
             currentPersonaPrompt,
             AgentPresetPreferences.selectedPrompt(context, _currentPersonaId.value),
-            toolOverview
+            toolOverview,
+            AgentSkills.buildPrompt(enabledSkills)
         ) + bookQuestionContext?.let { "\n\n${it.prompt(currentChapterTool != null)}" }.orEmpty() +
             (if (voiceCall) "\n\n" + AgentSpeechText.voiceCallInstructions else "") +
             if (fishVoice) "\n\n" + AgentSpeechText.fishInstructions else ""
-        return buildAgentRequest(supplier, requestTurns, systemPrompt, disabledTools, currentChapterTool)
+        return buildAgentRequest(supplier, requestTurns, systemPrompt, disabledTools, extraTools)
     }
 
     private fun buildAgentRequest(
@@ -2923,7 +2953,7 @@ class AgentViewModel @JvmOverloads constructor(
         requestTurns: List<AgentChatTurn>,
         systemPrompt: String,
         disabledTools: Set<String>,
-        currentChapterTool: AgentTool? = null
+        extraTools: List<AgentTool> = emptyList()
     ): JsonObject {
         val root = JsonObject()
         root.addProperty("model", supplier.model)
@@ -2953,7 +2983,7 @@ class AgentViewModel @JvmOverloads constructor(
         }
         root.add("messages", messages)
         AgentTools.toJsonArray(disabledTools).apply {
-            currentChapterTool?.let { add(it.toJson()) }
+            extraTools.forEach { add(it.toJson()) }
         }.takeIf { it.size() > 0 }?.let {
             root.add("tools", it)
         }

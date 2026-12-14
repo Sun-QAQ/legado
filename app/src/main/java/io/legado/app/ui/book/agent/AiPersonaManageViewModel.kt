@@ -15,6 +15,7 @@ class AiPersonaManageViewModel(application: Application) : BaseViewModel(applica
             val dao = appDb.aiPersonaDao
             val avatar = dao.get(aiPersona.id)?.avatar
             dao.delete(aiPersona.id)
+            AgentSkillPreferences.clearPersona(context, aiPersona.id)
             PersonaAvatarFiles.delete(context, avatar, GifAvatarStorage.FILE)
         }
     }
