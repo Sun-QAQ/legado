@@ -19,16 +19,21 @@ static def releaseTime() {
     return new Date().format("yy.MMddHH", TimeZone.getTimeZone("GMT+8"))
 }
 
+def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
 def name = "legado"
-def version = "3." + releaseTime()
-def gitCommits = {
+def appVersionProperty = providers.gradleProperty("APP_VERSION").orNull
+def version = appVersionProperty ?: (isReleaseTask ? ("3." + releaseTime()) : "3.0.0")
+def gitCommits = isReleaseTask ? {
     try {
-        def count = 'git rev-list HEAD --count'.execute().text.trim()
+        def count = providers.exec {
+            commandLine('git', 'rev-list', 'HEAD', '--count')
+        }.standardOutput.asText.get().trim()
         count ? Integer.parseInt(count) : 1
     } catch (Exception ignored) {
         1
     }
-}()
+}() : 90000
+def debugAbiFilter = providers.gradleProperty("debugAbi").orNull
 
 android {
     compileSdk = compile_sdk_version
@@ -94,12 +99,17 @@ android {
             applicationIdSuffix '.debug'
             versionNameSuffix 'debug'
             minifyEnabled false
+            if (debugAbiFilter) {
+                ndk {
+                    abiFilters.addAll(debugAbiFilter.split(',').collect { it.trim() }.findAll { !it.isEmpty() })
+                }
+            }
         }
     }
-    def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+    def enableAbiSplits = providers.gradleProperty("enableAbiSplits").map { it.toBoolean() }.getOrElse(isReleaseTask)
     splits {
         abi {
-            enable isReleaseTask
+            enable enableAbiSplits
             reset()
             include 'arm64-v8a', 'armeabi-v7a'
             universalApk true
