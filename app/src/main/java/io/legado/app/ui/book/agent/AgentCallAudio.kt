@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
@@ -54,11 +55,14 @@ internal class AgentCallAudio(
     private var player: ExoPlayer? = null
     private var ownsFocus = false
     private var speakerRequested = false
-    private val deviceCallback by lazy {
-        object : AudioDeviceCallback() {
+    private var deviceCallback: AudioDeviceCallback? = null
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun obtainDeviceCallback(): AudioDeviceCallback {
+        return deviceCallback ?: object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = updateRoute()
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = updateRoute()
-        }
+        }.also { deviceCallback = it }
     }
     var speaker = false
         private set
@@ -73,7 +77,9 @@ internal class AgentCallAudio(
         ownsFocus = true
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
         route(false)
-        if (Build.VERSION.SDK_INT >= 23) manager.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
+        if (Build.VERSION.SDK_INT >= 23) {
+            manager.registerAudioDeviceCallback(obtainDeviceCallback(), Handler(Looper.getMainLooper()))
+        }
     }
 
     private fun updateRoute() {
@@ -226,7 +232,9 @@ internal class AgentCallAudio(
         if (!ownsFocus) return
         ownsFocus = false
         try {
-            if (Build.VERSION.SDK_INT >= 23) manager.unregisterAudioDeviceCallback(deviceCallback)
+            if (Build.VERSION.SDK_INT >= 23) {
+                deviceCallback?.let { manager.unregisterAudioDeviceCallback(it) }
+            }
             if (Build.VERSION.SDK_INT >= 31) {
                 if (previousDevice == null || !manager.setCommunicationDevice(previousDevice)) {
                     manager.clearCommunicationDevice()

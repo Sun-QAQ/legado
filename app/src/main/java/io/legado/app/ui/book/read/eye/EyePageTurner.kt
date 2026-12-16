@@ -75,7 +75,7 @@ class EyePageTurner(
                 calibrationPreparing = false
                 updateTarget()
                 lastIssue = R.string.eye_page_sampling
-                status?.text = activity.getString(lastIssue, 0)
+                status?.text = activity.getString(R.string.eye_page_sampling, 0)
                 handler.postDelayed(timeout, CALIBRATION_TIMEOUT_MS)
             }
         }
@@ -168,7 +168,7 @@ class EyePageTurner(
                 else -> R.string.eye_page_sampling
             }
             val feedback = if (lastIssue == R.string.eye_page_sampling) {
-                activity.getString(lastIssue, calibration.progress)
+                activity.getString(R.string.eye_page_sampling, calibration.progress)
             } else activity.getString(lastIssue)
             status?.setTextIfNotEqual(feedback)
             if (point == null) return

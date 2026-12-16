@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rss_web_tabs">ウェブタブ</string>
+    <string name="rss_web_tabs_count">ウェブ · %1$d</string>
+    <string name="rss_minimize">最小化</string>
+    <string name="rss_close_tab">タブを閉じる</string>
+    <string name="rss_close_named_tab">タブを閉じる：%1$s</string>
+    <string name="rss_no_web_tabs">開いているウェブタブはありません</string>
+</resources>

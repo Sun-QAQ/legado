@@ -1,6 +1,8 @@
 package io.legado.app.api.controller
 
 import android.app.Application
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.google.gson.JsonParser
 import io.legado.app.R
@@ -44,12 +46,19 @@ class AiChatController(private val hermesConnectionId: String? = null) {
             withContext(Dispatchers.Main.immediate) {
                 mutex.withLock {
                     check(!closed) { "Web 服务已停止" }
-                    val agent = model ?: AgentViewModel(
-                        appCtx.applicationContext as Application,
-                        conversationPreferenceKey = conversationPreferenceKey,
-                        restoreLatestConversation = false
-                    ).also {
-                        store.put("web-ai-chat", it)
+                    val agent = model ?: ViewModelProvider(
+                        store,
+                        object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AgentViewModel(
+                                    appCtx.applicationContext as Application,
+                                    conversationPreferenceKey = conversationPreferenceKey,
+                                    restoreLatestConversation = false
+                                ) as T
+                            }
+                        }
+                    )["web-ai-chat", AgentViewModel::class.java].also {
                         model = it
                         it.startConversationHistory { saved ->
                             canAccessHermesConversation(saved.hermesStateJson, hermesConnectionId)

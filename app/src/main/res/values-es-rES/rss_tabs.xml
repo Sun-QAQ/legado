@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rss_web_tabs">Pestañas web</string>
+    <string name="rss_web_tabs_count">Web · %1$d</string>
+    <string name="rss_minimize">Minimizar</string>
+    <string name="rss_close_tab">Cerrar pestaña</string>
+    <string name="rss_close_named_tab">Cerrar pestaña: %1$s</string>
+    <string name="rss_no_web_tabs">No hay pestañas web abiertas</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rss_web_tabs">Thẻ web</string>
+    <string name="rss_web_tabs_count">Web · %1$d</string>
+    <string name="rss_minimize">Thu nhỏ</string>
+    <string name="rss_close_tab">Đóng thẻ</string>
+    <string name="rss_close_named_tab">Đóng thẻ: %1$s</string>
+    <string name="rss_no_web_tabs">Không có thẻ web nào đang mở</string>
+</resources>

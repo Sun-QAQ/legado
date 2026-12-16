@@ -73,7 +73,7 @@
                 android:ellipsize="middle"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:paddingStart="14dp"
                 android:paddingEnd="12dp"
                 android:text="@string/ai_source_select_use"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rss_web_tabs">Abas da web</string>
+    <string name="rss_web_tabs_count">Web · %1$d</string>
+    <string name="rss_minimize">Minimizar</string>
+    <string name="rss_close_tab">Fechar aba</string>
+    <string name="rss_close_named_tab">Fechar aba: %1$s</string>
+    <string name="rss_no_web_tabs">Nenhuma aba da web aberta</string>
+</resources>

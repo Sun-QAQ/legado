@@ -284,7 +284,6 @@ abstract class BaseReadBookActivity :
                         }
                         // 清除 EditText 自动 tint，让底色与弹窗一致，仅用描边区分输入区域。
                         ViewCompat.setBackgroundTintList(input, null)
-                        (input as? AppCompatEditText)?.supportBackgroundTintList = null
                         input.background = StateListDrawable().apply {
                             addState(intArrayOf(android.R.attr.state_focused), outline(palette.accent))
                             addState(intArrayOf(), outline(palette.divider))
