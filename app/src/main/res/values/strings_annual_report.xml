@@ -15,7 +15,7 @@
     <string name="annual_report_under_minute">Less than a minute</string>
     <string name="annual_report_empty_title">Your story awaits</string>
     <string name="annual_report_empty">No daily reading records are available for this year. Enable reading records to start collecting your reading moments.</string>
-    <string name="annual_report_unavailable">No annual report is available yet. Your %1$d report will be available on December 31.</string>
+    <string name="annual_report_unavailable">No annual report is available yet.</string>
     <string name="annual_report_data_note">Based on daily reading time stored on this device. Earlier unrecorded time cannot be recovered. Books with the same title are combined; read does not mean finished. Reports are saved locally.</string>
     <string name="annual_report_page">%1$d / %2$d</string>
     <string name="annual_report_signature">Reading · Journal</string>

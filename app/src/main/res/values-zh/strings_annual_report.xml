@@ -15,7 +15,7 @@
     <string name="annual_report_under_minute">不足 1 分钟</string>
     <string name="annual_report_empty_title">故事，等您翻开</string>
     <string name="annual_report_empty">这一年还没有可用的每日阅读记录。开启阅读记录后，您的阅读时光会在这里留下足迹。</string>
-    <string name="annual_report_unavailable">暂无可查看的年度报告，%1$d 年年度报告将于 12 月 31 日开放。</string>
+    <string name="annual_report_unavailable">暂无可查看的年度报告。</string>
     <string name="annual_report_data_note">仅根据本机保留的每日阅读时长生成，记录启用前的数据无法补全；同名书籍合并统计，读过不代表读完。报告保存在本机。</string>
     <string name="annual_report_page">%1$d / %2$d</string>
     <string name="annual_report_signature">阅读 · 年度手记</string>

@@ -132,7 +132,7 @@ class AnnualReadReportActivity : BaseActivity<ActivityAnnualReadReportBinding>(i
                 if (report != null) {
                     renderReport(report, covers)
                 } else {
-                    showMessage(getString(R.string.annual_report_unavailable, today.year))
+                    showMessage(R.string.annual_report_unavailable)
                 }
                 binding.scrollView.scrollTo(0, 0)
             } catch (e: CancellationException) {
@@ -149,15 +149,13 @@ class AnnualReadReportActivity : BaseActivity<ActivityAnnualReadReportBinding>(i
         }
     }
 
-    private fun showMessage(message: Int) = showMessage(getString(message))
-
-    private fun showMessage(message: String) {
+    private fun showMessage(message: Int) {
         binding.reportPager.isVisible = false
         binding.pageNavigation.isVisible = false
         binding.scrollView.isVisible = true
         binding.content.removeAllViews()
         applyPageTheme()
-        addMessage(message, reportStyle.ink)
+        addMessage(getString(message), reportStyle.ink)
     }
 
     internal fun renderReport(report: AnnualReadReport, covers: Map<String, AnnualReadReportCover> = emptyMap()) {
