@@ -48,11 +48,11 @@ class AnnualReadReportFeatureTest {
 
     private fun fixture(): AnnualReadReport {
         val year = LocalDate.now().year - 1
-        return AnnualReadReport.create(year, LocalDate.of(year, 12, 15), listOf(
+        return AnnualReadReport.create(year, LocalDate.of(year, 12, 31), listOf(
             ReadStat("山海之间", LocalDate.of(year, 1, 1).toEpochDay(), 3_600_000),
             ReadStat("长夜与星光", LocalDate.of(year, 6, 2).toEpochDay(), 7_200_000),
             ReadStat("长夜与星光", LocalDate.of(year, 6, 3).toEpochDay(), 1_800_000),
-            ReadStat("山海之间", LocalDate.of(year, 12, 15).toEpochDay(), 900_000),
+            ReadStat("山海之间", LocalDate.of(year, 12, 31).toEpochDay(), 900_000),
         ))
     }
 
@@ -107,8 +107,15 @@ class AnnualReadReportFeatureTest {
             val reopened = AnnualReadReportStore(isolated)
             assertTrue(reopened.hasReport(report.year))
             assertEquals(report, reopened.load(report.year))
-            assertTrue(report.year in reopened.years(LocalDate.of(report.year + 1, 1, 1)))
             assertFalse(report.year in reopened.years(LocalDate.of(report.year, 11, 30)))
+            assertFalse(report.year in reopened.years(LocalDate.of(report.year, 12, 30)))
+            assertTrue(report.year in reopened.years(LocalDate.of(report.year, 12, 31)))
+            assertTrue(report.year in reopened.years(LocalDate.of(report.year + 1, 1, 1)))
+            // Incomplete pre-Dec-31 snapshots must be ignored so a full-year report can be generated.
+            val partial = AnnualReadReport.create(report.year, LocalDate.of(report.year, 12, 16), emptyList())
+            reopened.save(partial)
+            assertFalse(reopened.hasReport(report.year))
+            assertNull(reopened.load(report.year))
         } finally {
             root.deleteRecursively()
         }
@@ -240,7 +247,7 @@ class AnnualReadReportFeatureTest {
                         val text = activity.pages.flatMap { texts(it) }.joinToString("\n")
                         assertTrue(text.contains("山海之间"))
                         assertTrue(text.contains("长夜与星光"))
-                        assertTrue(text.contains("${fixture().year}-12-15"))
+                        assertTrue(text.contains("${fixture().year}-12-31"))
                         val bookDuration = textViews(content).last {
                             it.text.toString() == activity.getString(R.string.annual_report_duration, 2L, 30L)
                         }

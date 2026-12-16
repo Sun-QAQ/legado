@@ -62,7 +62,7 @@ internal data class AnnualReadReport(
 
 internal object AnnualReadReportPolicy {
     fun latestYear(today: LocalDate): Int =
-        if (today.monthValue == 12) today.year else today.year - 1
+        if (today.monthValue == 12 && today.dayOfMonth == 31) today.year else today.year - 1
 
     fun shouldPrompt(today: LocalDate, promptedYear: Int, hasReport: Boolean): Boolean =
         today.monthValue == 12 && today.dayOfMonth == 31 &&

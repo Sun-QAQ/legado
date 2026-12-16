@@ -88,13 +88,28 @@ class AnnualReadReportTest {
     }
 
     @Test
-    fun `current year becomes available in December while past reports remain available`() {
+    fun `current year only becomes available on December 31 while past reports remain available`() {
         assertEquals(2025, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 1, 1)))
         assertEquals(2025, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 11, 30)))
-        assertEquals(2026, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 12, 1)))
-        assertEquals(2026, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 12, 30)))
+        assertEquals(2025, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 12, 1)))
+        assertEquals(2025, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 12, 30)))
         assertEquals(2026, AnnualReadReportPolicy.latestYear(LocalDate.of(2026, 12, 31)))
         assertEquals(2026, AnnualReadReportPolicy.latestYear(LocalDate.of(2027, 1, 1)))
+    }
+
+    @Test
+    fun `full year report covers January 1 through December 31 exclusively`() {
+        val report = AnnualReadReport.create(2026, LocalDate.of(2026, 12, 31), listOf(
+            stat("prev", "2025-12-31", 9000),
+            stat("start", "2026-01-01", 100),
+            stat("end", "2026-12-31", 200),
+            stat("next", "2027-01-01", 9000),
+        ))
+        assertEquals(300, report.totalTime)
+        assertEquals(2, report.activeDays)
+        assertEquals(LocalDate.of(2026, 12, 31).toEpochDay(), report.throughDate)
+        assertEquals(100L, report.dailyTimes!!.first())
+        assertEquals(200L, report.dailyTimes.last())
     }
 
     @Test
