@@ -639,4 +639,23 @@
     <string name="read_timeline_delete_confirm">このセッションを削除し、日別および累計の読書時間から差し引きますか？</string>
     <string name="read_timeline_delete_description">%1$s、%2$s を削除</string>
     <string name="read_timeline_clear_all">すべての読書記録、日別統計、セッションを削除しますか？保存済みの年間レポートは残ります。</string>
+    <string name="agent_call_caption_jump_latest">最新の字幕へ移動</string>
+    <string name="agent_call_caption_user">自分</string>
+    <string name="agent_skill_delete_confirm">スキル「%1$s」を削除しますか？すべてのペルソナのスキルライブラリから削除されます。</string>
+    <string name="agent_skill_empty">まだスキルがアップロードされていません。右上の「+」をタップして .zip スキルパッケージをアップロードしてください。</string>
+    <string name="agent_skill_empty_persona">まだスキルがアップロードされていません。先に AI タブメニューの「SKILL設定」から .zip パッケージをアップロードしてください。</string>
+    <string name="agent_skill_file_count">%1$d 個のファイル</string>
+    <string name="agent_skill_read_failed">スキルの読み込みに失敗しました：%1$s</string>
+    <string name="agent_skill_upload">スキル zip をアップロード</string>
+    <string name="agent_skill_upload_failed">アップロードに失敗しました：%1$s</string>
+    <string name="agent_skill_upload_success">スキルをアップロードしました：%1$s</string>
+    <string name="agent_skill_usage">現在のペルソナのスキルの有効・無効のみを制御します。スキルのアップロードや削除は、AI タブメニューの「SKILL設定」から行ってください。</string>
+    <string name="agent_skill_usage_library">SKILL.md を含む .zip パッケージをアップロードまたは削除します。新しくアップロードしたスキルは既定ですべてのペルソナで無効になっています。各ペルソナのチャット画面から有効にしてください。</string>
+    <string name="agent_skill_view">内容を表示</string>
+    <string name="agent_skills">SKILL設定</string>
+    <string name="agent_skills_all">すべてのスキル</string>
+    <string name="agent_skills_all_partial">すべてのスキル（%1$d/%2$d 有効）</string>
+    <string name="annual_report_unavailable">閲覧できる年間レポートはまだありません。</string>
+    <string name="image_enhance_ai_sr">AI 超解像</string>
+    <string name="image_enhance_sharpen">軽量シャープ化</string>
 </resources>

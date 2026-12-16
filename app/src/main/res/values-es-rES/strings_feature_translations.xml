@@ -639,4 +639,23 @@
     <string name="read_timeline_delete_confirm">¿Eliminar esta sesión y restar su duración del tiempo de lectura diario y total?</string>
     <string name="read_timeline_delete_description">Eliminar %1$s, %2$s</string>
     <string name="read_timeline_clear_all">¿Eliminar todos los registros de lectura, estadísticas diarias y sesiones? Los informes anuales guardados se conservarán.</string>
+    <string name="agent_call_caption_jump_latest">Ir a los últimos subtítulos</string>
+    <string name="agent_call_caption_user">Tú</string>
+    <string name="agent_skill_delete_confirm">¿Eliminar la skill “%1$s”? Se eliminará de la biblioteca de skills para todas las personalidades.</string>
+    <string name="agent_skill_empty">Aún no se han subido skills. Pulsa + en la esquina superior derecha para subir un paquete .zip.</string>
+    <string name="agent_skill_empty_persona">Aún no se han subido skills. Sube primero un paquete .zip en Configuración de SKILL desde el menú de la pestaña IA.</string>
+    <string name="agent_skill_file_count">%1$d archivos</string>
+    <string name="agent_skill_read_failed">Error al leer la skill: %1$s</string>
+    <string name="agent_skill_upload">Subir paquete zip de skill</string>
+    <string name="agent_skill_upload_failed">Error al subir: %1$s</string>
+    <string name="agent_skill_upload_success">Skill subida: %1$s</string>
+    <string name="agent_skill_usage">Activa o desactiva las skills solo para la personalidad actual. Para subir o eliminar skills, abre Configuración de SKILL desde el menú de la pestaña IA.</string>
+    <string name="agent_skill_usage_library">Sube o elimina paquetes .zip que contengan SKILL.md. Las skills recién subidas quedan desactivadas por defecto para todas las personalidades; actívalas por personalidad en el chat.</string>
+    <string name="agent_skill_view">Ver contenido</string>
+    <string name="agent_skills">Configuración de SKILL</string>
+    <string name="agent_skills_all">Todas las skills</string>
+    <string name="agent_skills_all_partial">Todas las skills (%1$d/%2$d activadas)</string>
+    <string name="annual_report_unavailable">Todavía no hay ningún informe anual disponible.</string>
+    <string name="image_enhance_ai_sr">Superresolución IA</string>
+    <string name="image_enhance_sharpen">Nitidez ligera</string>
 </resources>

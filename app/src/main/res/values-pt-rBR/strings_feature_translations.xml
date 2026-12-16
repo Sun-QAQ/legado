@@ -639,4 +639,23 @@
     <string name="read_timeline_delete_confirm">Excluir esta sessão e subtrair sua duração do tempo diário e total de leitura?</string>
     <string name="read_timeline_delete_description">Excluir %1$s, %2$s</string>
     <string name="read_timeline_clear_all">Excluir todos os registros de leitura, estatísticas diárias e sessões? Os relatórios anuais salvos serão mantidos.</string>
+    <string name="agent_call_caption_jump_latest">Ir para as legendas mais recentes</string>
+    <string name="agent_call_caption_user">Você</string>
+    <string name="agent_skill_delete_confirm">Excluir a skill “%1$s”? Ela será removida da biblioteca de skills para todas as personas.</string>
+    <string name="agent_skill_empty">Nenhuma skill enviada ainda. Toque em + no canto superior direito para enviar um pacote .zip.</string>
+    <string name="agent_skill_empty_persona">Nenhuma skill enviada ainda. Envie primeiro um pacote .zip em Configurações de SKILL no menu da aba IA.</string>
+    <string name="agent_skill_file_count">%1$d arquivos</string>
+    <string name="agent_skill_read_failed">Falha ao ler a skill: %1$s</string>
+    <string name="agent_skill_upload">Enviar zip de skill</string>
+    <string name="agent_skill_upload_failed">Falha no envio: %1$s</string>
+    <string name="agent_skill_upload_success">Skill enviada: %1$s</string>
+    <string name="agent_skill_usage">Ativa ou desativa skills apenas para a persona atual. Para enviar ou excluir skills, abra Configurações de SKILL no menu da aba IA.</string>
+    <string name="agent_skill_usage_library">Envie ou exclua pacotes .zip contendo SKILL.md. Skills recém-enviadas ficam desativadas por padrão para todas as personas; ative-as por persona no chat.</string>
+    <string name="agent_skill_view">Ver conteúdo</string>
+    <string name="agent_skills">Configurações de SKILL</string>
+    <string name="agent_skills_all">Todas as skills</string>
+    <string name="agent_skills_all_partial">Todas as skills (%1$d/%2$d ativadas)</string>
+    <string name="annual_report_unavailable">Ainda não há nenhum relatório anual disponível.</string>
+    <string name="image_enhance_ai_sr">Super-resolução IA</string>
+    <string name="image_enhance_sharpen">Nitidez leve</string>
 </resources>

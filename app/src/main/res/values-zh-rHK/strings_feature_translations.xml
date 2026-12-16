@@ -620,4 +620,23 @@
     <string name="read_timeline_delete_confirm">Delete this session and subtract its duration from daily and total reading time?</string>
     <string name="read_timeline_delete_description">Delete %1$s, %2$s</string>
     <string name="read_timeline_clear_all">Delete all reading records, daily statistics and sessions? Saved annual reports are kept.</string>
+    <string name="agent_call_caption_jump_latest">返回最新字幕</string>
+    <string name="agent_call_caption_user">我</string>
+    <string name="agent_skill_delete_confirm">確定刪除 Skill「%1$s」嗎？刪除後將從 Skill 庫中移除。</string>
+    <string name="agent_skill_empty">尚未上載任何 Skill，點擊右上角「+」上載 .zip 壓縮檔。</string>
+    <string name="agent_skill_empty_persona">尚未上載任何 Skill，請先在 AI 介面選單的「SKILL設定」中上載 .zip 壓縮檔。</string>
+    <string name="agent_skill_file_count">%1$d 個檔案</string>
+    <string name="agent_skill_read_failed">讀取 Skill 失敗：%1$s</string>
+    <string name="agent_skill_upload">上載 Skill 壓縮檔</string>
+    <string name="agent_skill_upload_failed">上載失敗：%1$s</string>
+    <string name="agent_skill_upload_success">已上載 Skill：%1$s</string>
+    <string name="agent_skill_usage">僅控制目前人格的 Skill 啟用與停用狀態，不影響其他人格；如需上載或刪除 Skill，請前往 AI 介面選單的「SKILL設定」。</string>
+    <string name="agent_skill_usage_library">上載或刪除包含 SKILL.md 的 .zip 壓縮檔；新上載的 Skill 對所有人格預設停用，請在各人格聊天介面的「SKILL設定」中單獨開啟。</string>
+    <string name="agent_skill_view">檢視內容</string>
+    <string name="agent_skills">SKILL設定</string>
+    <string name="agent_skills_all">全部 Skill</string>
+    <string name="agent_skills_all_partial">全部 Skill（已開啟 %1$d/%2$d）</string>
+    <string name="annual_report_unavailable">暫無可檢視的年度報告。</string>
+    <string name="image_enhance_ai_sr">AI 超解像度</string>
+    <string name="image_enhance_sharpen">輕量級銳化</string>
 </resources>

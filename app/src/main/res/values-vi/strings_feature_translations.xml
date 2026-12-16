@@ -639,4 +639,23 @@
     <string name="read_timeline_delete_confirm">Xóa phiên đọc này và trừ thời lượng của nó khỏi tổng thời gian đọc hằng ngày và toàn bộ?</string>
     <string name="read_timeline_delete_description">Xóa %1$s, %2$s</string>
     <string name="read_timeline_clear_all">Xóa toàn bộ lịch sử đọc, thống kê hằng ngày và các phiên đọc? Các báo cáo năm đã lưu sẽ được giữ lại.</string>
+    <string name="agent_call_caption_jump_latest">Đi tới phụ đề mới nhất</string>
+    <string name="agent_call_caption_user">Bạn</string>
+    <string name="agent_skill_delete_confirm">Xóa skill “%1$s”? Skill này sẽ bị xóa khỏi thư viện skill của tất cả nhân cách.</string>
+    <string name="agent_skill_empty">Chưa tải lên skill nào. Nhấn + ở góc trên bên phải để tải lên gói skill .zip.</string>
+    <string name="agent_skill_empty_persona">Chưa tải lên skill nào. Hãy tải lên gói .zip trong Cài đặt SKILL từ menu tab AI trước.</string>
+    <string name="agent_skill_file_count">%1$d tệp</string>
+    <string name="agent_skill_read_failed">Đọc skill thất bại: %1$s</string>
+    <string name="agent_skill_upload">Tải lên gói zip skill</string>
+    <string name="agent_skill_upload_failed">Tải lên thất bại: %1$s</string>
+    <string name="agent_skill_upload_success">Đã tải lên skill: %1$s</string>
+    <string name="agent_skill_usage">Chỉ bật hoặc tắt skill cho nhân cách hiện tại. Để tải lên hoặc xóa skill, hãy mở Cài đặt SKILL từ menu tab AI.</string>
+    <string name="agent_skill_usage_library">Tải lên hoặc xóa các gói .zip chứa SKILL.md. Skill mới tải lên mặc định bị tắt với mọi nhân cách; hãy bật riêng theo từng nhân cách trong cuộc trò chuyện.</string>
+    <string name="agent_skill_view">Xem nội dung</string>
+    <string name="agent_skills">Cài đặt SKILL</string>
+    <string name="agent_skills_all">Tất cả skill</string>
+    <string name="agent_skills_all_partial">Tất cả skill (đã bật %1$d/%2$d)</string>
+    <string name="annual_report_unavailable">Hiện chưa có báo cáo năm nào khả dụng.</string>
+    <string name="image_enhance_ai_sr">Siêu phân giải AI</string>
+    <string name="image_enhance_sharpen">Làm nét nhẹ</string>
 </resources>
