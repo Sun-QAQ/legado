@@ -374,7 +374,6 @@ const getContent = async (
         getMangaPages(paragraphs).at(-1)?.chapterPos || 0,
       )
     } else if (reloadChapter && !mangaMode.value) toChapterPos(chapterPos)
-    store.setContentLoading(true)
     noPoint.value = false
     store.setShowContent(true)
   } catch (error) {
@@ -442,7 +441,6 @@ const onVisibilityChange = () => {
 
 // 章节切换
 const toNextChapter = () => {
-  store.setContentLoading(true)
   const index = chapterIndex.value + 1
   if (typeof catalog.value[index] !== 'undefined') {
     ElMessage({
@@ -459,7 +457,6 @@ const toNextChapter = () => {
   }
 }
 const toPreChapter = () => {
-  store.setContentLoading(true)
   const index = chapterIndex.value - 1
   if (typeof catalog.value[index] !== 'undefined') {
     ElMessage({

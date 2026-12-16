@@ -46,7 +46,6 @@ const gotoChapter = (chapter: BookChapter) => {
   const chapterIndex = catalog.value.indexOf(chapter)
   currentChapterIndex.value = chapterIndex
   store.setPopCataVisible(false)
-  store.setContentLoading(true)
   store.saveBookProgress()
   emit('getContent', chapterIndex)
 }

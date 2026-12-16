@@ -42,7 +42,6 @@ export const useBookStore = defineStore('book', {
         isSeachBook?: boolean
       },
       popCataVisible: false,
-      contentLoading: true,
       showContent: false,
       config: default_config,
       appAccentColor: undefined as string | undefined,
@@ -145,9 +144,6 @@ export const useBookStore = defineStore('book', {
     setPopCataVisible(visible: boolean) {
       this.popCataVisible = visible
     },
-    setContentLoading(loading: boolean) {
-      this.contentLoading = loading
-    },
     setReadingBook(readingBook: typeof this.readingBook) {
       this.readingBook = readingBook
     },
@@ -176,24 +172,11 @@ export const useBookStore = defineStore('book', {
       this.appAccentColor = appAccentColor
       this.config = Object.assign({}, this.config, settings)
     },
-    setReadSettingsVisible(visible: boolean) {
-      this.readSettingsVisible = visible
-    },
     setShowContent(visible: boolean) {
       this.showContent = visible
     },
     setMiniInterface(mini: boolean) {
       this.miniInterface = mini
-    },
-    async setSearchBooks(books: SeachBook[]) {
-      books.forEach(book => {
-        const isSeachBook = this.shelf.every(
-          item => item.bookUrl !== book.bookUrl,
-        )
-        if (isSeachBook === true) {
-          this.searchBooks.push(book)
-        }
-      })
     },
     clearSearchBooks() {
       this.searchBooks = []
@@ -212,7 +195,6 @@ export const useBookStore = defineStore('book', {
         )
       }
       // 直接关闭浏览器时 http请求可能被取消
-      // return API.saveBookProgress(this.bookProgress)
       return API.saveBookProgressWithBeacon(this.bookProgress)
     },
   },

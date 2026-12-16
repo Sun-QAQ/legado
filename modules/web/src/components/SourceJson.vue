@@ -39,7 +39,6 @@ const update = (value: string) => {
       throw new Error('源类型与当前编辑器不一致')
     applying = true
     store.changeCurrentSource(source as Source, false)
-    store.changeEditTabSource(store.currentSource)
     store.jsonError = ''
   } catch (error) {
     store.jsonError =

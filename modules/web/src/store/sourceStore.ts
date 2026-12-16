@@ -24,10 +24,9 @@ export const useSourceStore = defineStore('source', {
       redoHistory: [] as Source[],
       historyReplay: false,
       draftBaseline: JSON.stringify(emptySource()),
-      editTabSource: {} as Source, // 生成序列化的json数据
       isDebuging: false,
       editorKind: sourceMode.value,
-      drafts: {} as Record<string, { current: Source; json: Source }>,
+      drafts: {} as Record<string, { current: Source }>,
     }
   },
   getters: {
@@ -55,14 +54,12 @@ export const useSourceStore = defineStore('source', {
       if (this.editorKind === sourceMode.value) return
       this.drafts[this.editorKind] = {
         current: this.currentSource,
-        json: this.editTabSource,
       }
       this.clearAllHistory()
       this.editorKind = sourceMode.value
       const draft = this.drafts[this.editorKind]
       this.currentSource =
         draft?.current || JSON.parse(JSON.stringify(emptySource()))
-      this.editTabSource = draft?.json || ({} as Source)
       this.savedSources = []
       this.isDebuging = false
       this.draftBaseline = JSON.stringify(this.currentSource)
@@ -121,9 +118,6 @@ export const useSourceStore = defineStore('source', {
       this.currentTab = tabName
       localStorage.setItem('tabName', tabName)
     },
-    changeEditTabSource(source: Source) {
-      this.editTabSource = JSON.parse(JSON.stringify(source))
-    },
     recordHistory(previous: string) {
       if (this.historyReplay) return
       this.undoHistory.push(JSON.parse(previous))
@@ -153,7 +147,6 @@ export const useSourceStore = defineStore('source', {
       this.redoHistory = []
     },
     clearEdit() {
-      this.editTabSource = {} as Source
       this.currentSource = JSON.parse(JSON.stringify(emptySource())) //复制一份新对象
     },
 

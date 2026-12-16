@@ -158,7 +158,6 @@ const push = async () => {
 
 const conver2Tab = () => {
   store.changeTabName('editTab')
-  store.changeEditTabSource(store.currentSource)
 }
 const conver2Source = () => {
   if (store.jsonError) return ElMessage.error(store.jsonError)

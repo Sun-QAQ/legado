@@ -59,10 +59,6 @@ const saveReadConfig = (config: webReadConfig) => {
   return ajax.post<LeagdoApiResponse<string>>('saveReadConfig', settings)
 }
 
-/** @deprecated: 使用`API.saveBookProgressWithBeacon`以确保在页面或者直接关闭的情况下保存进度 */
-const saveBookProgress = (bookProgress: BookProgress) =>
-  ajax.post('saveBookProgress', bookProgress)
-
 /**主要在直接关闭浏览器情况下可靠发送书籍进度 */
 const saveBookProgressWithBeacon = (bookProgress: BookProgress) => {
   if (!bookProgress) return
@@ -268,7 +264,6 @@ export default {
   exploreBooks,
   getReadConfig,
   saveReadConfig,
-  saveBookProgress,
   saveBookProgressWithBeacon,
   getBookShelf,
   getBookGroups,

@@ -4,14 +4,6 @@ export const isNullOrBlank = (string: string | null | undefined | number) =>
   (string as string).length === 0 ||
   /^\s+$/.test(string as string)
 
-export const isLegadoUrl = (/** @type {string} */ url: string) =>
-  /,\s*\{/.test(url) ||
-  !(
-    url.startsWith('http') ||
-    url.startsWith('data:') ||
-    url.startsWith('blob:')
-  )
-
 /**
  * 验证输入的URL是否符合阅读后端地址规则
  * @param allowedProtocols 允许的协议，默认`["https:", "http:"]`
