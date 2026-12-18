@@ -13,7 +13,47 @@ data class AppReleaseInfo(
     val downloadUrl: String,
     val assetUrl: String
 ) {
-    val versionName: String = name.split("_").getOrNull(2)?.removeSuffix(".apk") ?: ""
+    private val parsedMetadata: Pair<String?, String> = parseApkName(name)
+
+    /**
+     * APK 对应的 CPU 架构；通用包（universal）为 null。
+     */
+    val abi: String? = parsedMetadata.first
+
+    val versionName: String = parsedMetadata.second
+
+    companion object {
+        // 按长度降序匹配，避免 x86 先于 x86_64 或 armeabi 先于 armeabi-v7a 误匹配
+        private val KNOWN_ABIS = listOf(
+            "armeabi-v7a",
+            "arm64-v8a",
+            "armeabi",
+            "x86_64",
+            "mips64",
+            "mips",
+            "x86"
+        )
+
+        internal fun parseApkName(fileName: String): Pair<String?, String> {
+            val baseName = fileName.removeSuffix(".apk")
+            val firstSeparator = baseName.indexOf('_')
+            if (firstSeparator < 0) return null to ""
+            val secondSeparator = baseName.indexOf('_', firstSeparator + 1)
+            if (secondSeparator < 0 || secondSeparator + 1 >= baseName.length) return null to ""
+
+            val remainder = baseName.substring(secondSeparator + 1)
+            for (knownAbi in KNOWN_ABIS) {
+                val prefix = "${knownAbi}_"
+                if (remainder.startsWith(prefix)) {
+                    return knownAbi to remainder.removePrefix(prefix)
+                }
+            }
+            if (remainder.startsWith("universal_", ignoreCase = true)) {
+                return null to remainder.substring("universal_".length)
+            }
+            return null to remainder
+        }
+    }
 }
 
 enum class AppVariant {
@@ -59,7 +99,10 @@ data class Asset(
     val url: String
 ) {
     val isValid: Boolean
-        get() = (contentType == "application/vnd.android.package-archive") && (state == "uploaded")
+        get() = (state == "uploaded") && (
+            contentType == "application/vnd.android.package-archive" ||
+                (contentType == "application/octet-stream" && name.endsWith(".apk", ignoreCase = true))
+            )
 
     fun assetToAppReleaseInfo(preRelease: Boolean, note: String): AppReleaseInfo {
         val instant = Instant.parse(createdAt)
