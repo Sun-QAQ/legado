@@ -71,7 +71,7 @@
         \u3000\u3000這是一款使用Kotlin全新開發的開源的閱讀軟體，歡迎您的加入。
     </string>
     <string name="app_share_description">
-        閱讀3.0下載網址：\nhttps://github.com/Sun-QAQ/legado/releases
+        閱讀3.0下載網址：\nhttps://github.com/Sun-QAQ/legadoS/releases
     </string>
     <string name="pt_auto_refresh">自動重新整理</string>
     <string name="ps_auto_refresh">打開軟體時自動更新書籍</string>

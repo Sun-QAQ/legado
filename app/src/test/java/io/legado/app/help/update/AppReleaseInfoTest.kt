@@ -16,7 +16,7 @@ class AppReleaseInfoTest {
             createdAt = createdAt,
             note = "更新说明",
             name = fileName,
-            downloadUrl = "https://github.com/Sun-QAQ/legado/releases/download/3.26.121818/$fileName",
+            downloadUrl = "https://github.com/Sun-QAQ/legadoS/releases/download/3.26.121818/$fileName",
             assetUrl = ""
         )
     }
@@ -28,7 +28,7 @@ class AppReleaseInfoTest {
             0,
             "更新说明",
             "legado_app_3.26.092418.apk",
-            "https://github.com/Sun-QAQ/legado/releases/download/v3.26.092418/legado_app_3.26.092418.apk",
+            "https://github.com/Sun-QAQ/legadoS/releases/download/v3.26.092418/legado_app_3.26.092418.apk",
             ""
         )
 

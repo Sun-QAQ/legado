@@ -17,7 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
 
     private suspend fun getLatestRelease(): List<AppReleaseInfo> {
-        val lastReleaseUrl = "https://api.github.com/repos/Sun-QAQ/legado/releases/latest"
+        val lastReleaseUrl = "https://api.github.com/repos/Sun-QAQ/legadoS/releases/latest"
         val res = okHttpClient.newCallResponse {
             url(lastReleaseUrl)
         }
